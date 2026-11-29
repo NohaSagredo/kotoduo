@@ -1,0 +1,57 @@
+# /// script
+# dependencies = ["playwright==1.52.0"]
+# ///
+"""Recorre la app con un navegador real y guarda capturas en docs/capturas/.
+Requiere el servidor en marcha (scripts/servidor_local.py) y Chromium.
+    uv run --script scripts/capturas.py [URL]
+"""
+import os, sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
+PW = os.environ.get("KOTODUO_DEMO_PASSWORD", "Kotoduo-Demo-2026")
+OUT = Path(__file__).resolve().parent.parent / "docs" / "capturas"
+OUT.mkdir(parents=True, exist_ok=True)
+CHROMIUM = os.environ.get("CHROMIUM", str(Path.home() / ".local/bin/chromium"))
+errores = []
+
+def ingresar(page, usuario):
+    page.goto(URL + "/#/acceso")
+    page.fill("#usuario", usuario); page.fill("#clave", PW); page.click("button[type=submit]")
+    page.wait_for_selector("#barra:not([hidden])"); page.wait_for_timeout(400)
+
+with sync_playwright() as p:
+    b = p.chromium.launch(executable_path=CHROMIUM, headless=True)
+    def nueva(movil=False):
+        ctx = b.new_context(viewport={"width": 390, "height": 844} if movil else {"width": 1366, "height": 900},
+                            device_scale_factor=2, is_mobile=movil, has_touch=movil, locale="es-CL")
+        pg = ctx.new_page()
+        pg.on("console", lambda m: m.type in ("error", "warning") and errores.append(f"{m.type}: {m.text}"))
+        pg.on("pageerror", lambda e: errores.append(f"pageerror: {e}"))
+        return ctx, pg
+
+    ctx, pg = nueva(True); pg.goto(URL); pg.wait_for_selector("#usuario"); pg.wait_for_timeout(2500); pg.screenshot(path=OUT / "01_acceso_movil.png"); ctx.close()
+
+    ctx, pg = nueva(True); ingresar(pg, "lmunoz"); pg.screenshot(path=OUT / "02_operario_mi_trabajo_movil.png")
+    pg.get_by_role("button", name="Registrar producción").first.click(); pg.wait_for_timeout(200)
+    pg.screenshot(path=OUT / "10_registrar_produccion_movil.png"); ctx.close()
+    ctx, pg = nueva(True); ingresar(pg, "dlagos"); pg.screenshot(path=OUT / "03_operario_detenida_movil.png"); ctx.close()
+
+    ctx, pg = nueva(); ingresar(pg, "coordinacion"); pg.screenshot(path=OUT / "04_coordinacion_tablero.png", full_page=True)
+    pg.goto(URL + "/#/orden/1"); pg.wait_for_selector(".ruta"); pg.wait_for_timeout(300); pg.screenshot(path=OUT / "05_detalle_orden.png", full_page=True); ctx.close()
+
+    ctx, pg = nueva(); ingresar(pg, "diseno"); pg.screenshot(path=OUT / "06_diseno_bandeja.png", full_page=True); ctx.close()
+    ctx, pg = nueva(); ingresar(pg, "ventas"); pg.goto(URL + "/#/nueva"); pg.wait_for_selector("#n-codigo")
+    pg.select_option("#n-tipo", label="Bordado industrial"); pg.wait_for_timeout(200); pg.screenshot(path=OUT / "07_ventas_nueva_orden.png", full_page=True); ctx.close()
+    ctx, pg = nueva(); ingresar(pg, "admin"); pg.goto(URL + "/#/admin"); pg.wait_for_selector(".tabla"); pg.wait_for_timeout(300); pg.screenshot(path=OUT / "08_admin.png", full_page=True); ctx.close()
+    ctx, pg = nueva(True); ingresar(pg, "coordinacion"); pg.screenshot(path=OUT / "09_tablero_movil.png", full_page=True); ctx.close()
+    ctx, pg = nueva(); ingresar(pg, "coordinacion"); pg.get_by_role("button", name="Por área").click(); pg.wait_for_timeout(400)
+    pg.screenshot(path=OUT / "11_tablero_por_area.png", full_page=True); ctx.close()
+    ctx, pg = nueva(); ingresar(pg, "lmunoz"); pg.wait_for_timeout(300)
+    pg.screenshot(path=OUT / "12_operario_mi_trabajo_escritorio.png", clip={"x": 0, "y": 0, "width": 1366, "height": 600}); ctx.close()
+
+    b.close()
+
+print("\n".join(errores) or "Sin errores de consola")
+print("Capturas en", OUT)

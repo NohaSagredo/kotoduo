@@ -1,0 +1,236 @@
+# /// script
+# dependencies = ["playwright==1.52.0"]
+# ///
+"""Prueba de extremo a extremo con navegador real (Chromium) sobre la base de demostración recién creada.
+
+    uv run python scripts/servidor_local.py --reiniciar     # en otra terminal
+    uv run --script scripts/prueba_e2e.py
+
+Escribe evidencia/e2e.json con el resultado de cada paso.
+"""
+import datetime
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
+PW = os.environ.get("KOTODUO_DEMO_PASSWORD", "Kotoduo-Demo-2026")
+CHROMIUM = os.environ.get("CHROMIUM", str(Path.home() / ".local/bin/chromium"))
+RAIZ = Path(__file__).resolve().parent.parent
+pasos, errores_js = [], []
+
+
+def paso(id_, descripcion, esperado, fn):
+    t = time.perf_counter()
+    try:
+        obtenido = fn()
+        resultado = "APROBADA"
+    except Exception as e:  # noqa: BLE001
+        obtenido, resultado = str(e).splitlines()[0], "FALLIDA"
+    pasos.append({"id": id_, "descripcion": descripcion, "esperado": esperado, "obtenido": obtenido,
+                  "resultado": resultado, "duracion_s": round(time.perf_counter() - t, 2)})
+    print("✔" if resultado == "APROBADA" else "✘", id_, descripcion, "→", obtenido)
+
+
+with sync_playwright() as p:
+    nav = p.chromium.launch(executable_path=CHROMIUM, headless=True)
+
+    def pagina(movil=True):
+        ctx = nav.new_context(viewport={"width": 390, "height": 844} if movil else {"width": 1366, "height": 900},
+                              is_mobile=movil, has_touch=movil, locale="es-CL")
+        pg = ctx.new_page()
+        pg.on("pageerror", lambda e: errores_js.append(str(e)))
+        return pg
+
+    def ingresar(pg, usuario):
+        pg.goto(URL + "/#/acceso")
+        pg.fill("#usuario", usuario)
+        pg.fill("#clave", PW)
+        pg.click("button[type=submit]")
+        pg.wait_for_selector("#barra:not([hidden])")
+
+    def e2e01():
+        pg = pagina()
+        pg.goto(URL + "/#/acceso")
+        pg.fill("#usuario", "lmunoz")
+        pg.fill("#clave", "incorrecta")
+        pg.click("button[type=submit]")
+        expect(pg.locator(".error-campo")).to_have_text("Usuario o contraseña incorrectos")
+        return "mensaje genérico visible; permanece en la pantalla de acceso"
+
+    def e2e02():
+        pg = pagina()
+        ingresar(pg, "lmunoz")
+        pg.locator("article.trabajo", has_text="OT-2026-0101").get_by_role("button", name="Completar etapa").click()
+        pg.locator("#dialogo").get_by_role("button", name="Completar").click()
+        expect(pg.locator("#toast")).to_contain_text("Sigue: Revisar calidad y cortar hilos")
+        expect(pg.locator("h1")).to_have_text("No tiene trabajos para hacer ahora")
+        return "aviso: " + pg.locator("#toast").inner_text()
+
+    def e2e03():
+        pg = pagina()
+        ingresar(pg, "dlagos")
+        pg.locator("article.trabajo", has_text="Imprimir en gran formato").get_by_role("button", name="Reanudar etapa").click()
+        expect(pg.locator("#toast")).to_have_text("Etapa reanudada")
+        pg.locator("article.trabajo", has_text="Imprimir en gran formato").get_by_role("button", name="Reportar problema").click()
+        pg.locator("#dialogo").get_by_role("button", name="Detener").click()
+        expect(pg.locator("#dialogo .error-campo")).to_have_text("Describa el impedimento.")
+        pg.select_option("#dlg-cat", "insumos")
+        pg.fill("#dlg-texto", "Lona dañada, se espera reposición")
+        pg.locator("#dialogo").get_by_role("button", name="Detener").click()
+        expect(pg.locator("#toast")).to_contain_text("Etapa detenida")
+        expect(pg.locator("article.trabajo .aviso", has_text="Falta de insumos: Lona dañada")).to_be_visible()
+        return "reanudó; detener sin motivo bloqueado; con tipo y motivo queda visible en la tarjeta"
+
+    def e2e04():
+        pg = pagina()
+        ingresar(pg, "aperez")
+        tarjeta = pg.locator("article.trabajo.actual", has_text="OT-2026-0102")
+        expect(tarjeta.get_by_role("button", name="Iniciar etapa")).to_be_disabled()
+        expect(tarjeta).to_contain_text("aún no está aprobado")
+        return "botón Iniciar deshabilitado con aviso de diseño no aprobado"
+
+    def e2e05():
+        pg = pagina(False)
+        ingresar(pg, "diseno")
+        pg.locator("article.pieza-diseno", has_text="OT-2026-0102").get_by_role("button", name="Aprobar").click()
+        expect(pg.locator("#toast")).to_contain_text("aprobado")
+        # Falta el papel de sublimación: coordinación lo marca disponible antes de iniciar.
+        pc = pagina(False)
+        ingresar(pc, "coordinacion")
+        pc.fill("#f-q", "OT-2026-0102"); pc.wait_for_timeout(600)
+        pc.locator(".tabla tbody tr").first.click()
+        pc.get_by_role("tab", name="Materiales y productos").click()
+        pc.get_by_role("checkbox", name="Papel de sublimación disponible").check()
+        expect(pc.locator("#toast")).to_contain_text("Papel de sublimación: disponible")
+        pg2 = pagina()
+        ingresar(pg2, "aperez")
+        pg2.locator("article.trabajo.actual", has_text="OT-2026-0102").get_by_role("button", name="Iniciar etapa").click()
+        expect(pg2.locator("#toast")).to_have_text("Etapa iniciada")
+        return "diseño aprobado; material marcado disponible; el operario de sublimación inició la etapa"
+
+    def e2e06():
+        pg = pagina(False)
+        ingresar(pg, "ventas")
+        pg.goto(URL + "/#/nueva")
+        pg.wait_for_selector("#n-codigo")
+        pg.fill("#n-codigo", "ot-2026-0200")
+        pg.fill("#n-cliente", "Liceo Pablo Neruda")
+        pg.fill("#n-desc", "Buzos escolares bordados")
+        pg.select_option("#n-tipo", label="Bordado industrial")
+        pg.locator(".linea-form input").nth(0).fill("Buzo escolar")
+        pg.locator(".linea-form input[type=number]").fill("45")
+        pg.locator(".kv").nth(0).locator("input").nth(1).fill("S a XL")
+        pg.get_by_role("button", name="Registrar orden").click()
+        expect(pg.locator("h1")).to_have_text("OT-2026-0200")
+        expect(pg.locator(".ruta li")).to_have_count(4)
+        return "OT-2026-0200 creada (código normalizado) con 4 etapas; se abrió su detalle"
+
+    def e2e07():
+        pg = pagina(False)
+        ingresar(pg, "coordinacion")
+        pg.select_option("#f-estado", "pausada")
+        expect(pg.locator(".tabla tbody tr")).to_have_count(1)
+        pg.locator(".tabla tbody tr").first.click()
+        pg.get_by_role("tab", name="Historial").click()
+        historial = pg.locator(".card", has=pg.get_by_role("heading", name="Historial de avance"))
+        expect(historial).to_contain_text("Lona dañada")
+        return "filtro 'Detenida' → 1 orden; su historial muestra el motivo y el actor"
+
+    def e2e08():
+        pg = pagina()
+        ingresar(pg, "lmunoz")
+        pg.goto(URL + "/#/admin")
+        expect(pg.locator("#vista")).to_contain_text("Solo administración")
+        return "operación no accede a Administración"
+
+    def e2e10():
+        pg = pagina()
+        ingresar(pg, "lmunoz")
+        tarjeta = pg.locator("article.trabajo.actual", has_text="OT-2026-0101")
+        expect(tarjeta.locator(".produccion")).to_contain_text("35 de 60")
+        tarjeta.get_by_role("button", name="Registrar producción").click()
+        pg.get_by_role("button", name="Sumar 10", exact=True).click()
+        pg.locator("#dialogo").get_by_role("button", name="Sumar 1", exact=True).nth(1).click()   # 1 de merma
+        pg.locator("#dialogo").get_by_role("button", name="Registrar").click()
+        expect(pg.locator("#dialogo .error-campo")).to_have_text("Explique la causa de la merma.")
+        pg.fill("#pr-nota", "Hilo cortado")
+        pg.locator("#dialogo").get_by_role("button", name="Registrar").click()
+        expect(pg.locator("#toast")).to_contain_text("45 de 60 buenas · 3 merma")
+        expect(pg.locator("article.trabajo.actual", has_text="OT-2026-0101").locator(".produccion")).to_contain_text("45 de 60")
+        return "35→45 de 60 buenas; merma sin explicación bloqueada; con explicación registrada (3 merma)"
+
+    def e2e09():
+        pg = pagina(False)
+        ingresar(pg, "coordinacion")
+        resultado = []
+        for nombre in ("En proceso", "Detenidas", "Por iniciar", "Diseño por resolver", "Atrasadas", "Urgentes", "Listas para entregar"):
+            tarjeta = pg.locator("button.kpi", has_text=nombre)
+            n = int(tarjeta.locator("b").get_attribute("data-contar"))  # valor final; el texto anima desde 0
+            tarjeta.click()
+            expect(pg.locator("button.kpi.activo", has_text=nombre)).to_be_visible()
+            filas = pg.locator(".tabla tbody tr")
+            expect(filas).to_have_count(n) if n else expect(pg.locator(".vacio")).to_be_visible()
+            resultado.append(f"{nombre} {n}={filas.count()}")
+            tarjeta.click()  # quitar el filtro
+        return "; ".join(resultado)
+
+    def e2e11():
+        pg = pagina()
+        ingresar(pg, "aperez")
+        libre = pg.locator("article.trabajo", has_text="Imprimir papel de transferencia")
+        libre.get_by_role("button", name="Tomar este trabajo").click()
+        expect(pg.locator("#toast")).to_contain_text("quedó a su nombre")
+        tarjeta = pg.locator("article.trabajo.actual", has_text="OT-2026-0102")
+        expect(tarjeta).to_contain_text("Imprimir papel de transferencia")
+        return "la operaria tomó la etapa sin responsable de su área; pasó a su lista de trabajo actual"
+
+    def e2e13():
+        pg = pagina()
+        ingresar(pg, "lmunoz")
+        img = pg.locator("article.trabajo.actual", has_text="OT-2026-0101").locator(".miniatura img")
+        expect(img).to_be_visible()
+        pg.wait_for_function("document.querySelector('.miniatura img').naturalWidth > 0")
+        ancho = img.evaluate("i => i.naturalWidth")
+        pg.locator(".miniatura").first.click()
+        expect(pg.locator("#dialogo img.imagen-grande")).to_be_visible()
+        return f"miniatura del diseño aprobado cargada ({ancho} px de ancho); al tocarla se abre en grande"
+
+    def e2e12():
+        pg = pagina(False)
+        ingresar(pg, "coordinacion")
+        pg.locator("button.kpi", has_text="Listas para entregar").click()
+        pg.locator(".tabla tbody tr", has_text="OT-2026-0105").click()
+        pg.get_by_role("button", name="Registrar entrega").click()
+        pg.locator("#dialogo").get_by_role("button", name="Registrar entrega").click()
+        expect(pg.locator("#toast")).to_contain_text("OT-2026-0105 entregada")
+        expect(pg.locator(".siguiente.entregada")).to_contain_text("Entregada el")
+        return "orden lista → entregada; queda el registro de fecha y autor; sale del tablero"
+
+    paso("CP-E2E-01", "Ingreso con contraseña incorrecta", "Mensaje genérico, sin ingresar", e2e01)
+    paso("CP-E2E-10", "Operario registra unidades buenas y merma", "Avance actualizado; merma exige explicación", e2e10)
+    paso("CP-E2E-13", "Operario ve la imagen del diseño en su tarjeta", "Miniatura cargada y ampliable", e2e13)
+    paso("CP-E2E-02", "Operario completa su etapa desde el teléfono", "Aviso con la siguiente actividad", e2e02)
+    paso("CP-E2E-03", "Operario reanuda y detiene con motivo", "Motivo obligatorio y visible", e2e03)
+    paso("CP-E2E-11", "Operaria toma trabajo sin responsable de su área", "La etapa pasa a su nombre", e2e11)
+    paso("CP-E2E-04", "Etapa bloqueada por diseño pendiente", "Botón Iniciar deshabilitado", e2e04)
+    paso("CP-E2E-05", "Diseño aprueba, se recibe el material y producción se desbloquea", "El operario puede iniciar", e2e05)
+    paso("CP-E2E-06", "Ventas registra una orden con el formulario", "Orden con ruta de 4 etapas", e2e06)
+    paso("CP-E2E-07", "Coordinación filtra detenidas y ve el historial", "1 orden; motivo en historial", e2e07)
+    paso("CP-E2E-08", "Navegación a sección no permitida", "Mensaje de permiso", e2e08)
+    paso("CP-E2E-09", "Cada indicador del tablero filtra lo que cuenta", "N.º del indicador = filas mostradas", e2e09)
+    paso("CP-E2E-12", "Coordinación registra la entrega de una orden lista", "Orden entregada con fecha y autor", e2e12)
+    nav.close()
+
+(RAIZ / "evidencia").mkdir(exist_ok=True)
+(RAIZ / "evidencia" / "e2e.json").write_text(json.dumps({
+    "ejecutado_en": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+    "navegador": "Chromium (Playwright); viewport móvil 390x844 y escritorio 1366x900",
+    "errores_javascript": errores_js, "pasos": pasos}, ensure_ascii=False, indent=2), encoding="utf-8")
+fallidas = sum(x["resultado"] != "APROBADA" for x in pasos)
+print(f"\n{len(pasos) - fallidas}/{len(pasos)} pasos aprobados; errores JS: {len(errores_js)}")
+sys.exit(1 if fallidas or errores_js else 0)

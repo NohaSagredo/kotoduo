@@ -1,0 +1,7 @@
+.env
+__pycache__/
+.venv/
+.datos-locales/
+.pytest_cache/
+evidencia/tmp/
+kotoduo.zip

@@ -1,0 +1,116 @@
+# Kotoduo · Control de producción
+
+Aplicación web adaptable a teléfonos para que cada trabajador de Kotoduo sepa **qué trabajo le toca, en qué etapa está cada orden y cuál es la actividad y el área siguiente**, sin depender de la presencia de la encargada de producción.
+
+## Qué hace
+
+| Perfil | Puede |
+|---|---|
+| **Ventas** | Registrar órdenes (normales o urgentes) con productos, especificaciones y materiales necesarios (sin contactos ni montos); elegir el tipo de trabajo que carga la ruta; registrar versiones de diseño **con su imagen o PDF**; corregir productos mientras no comience la producción; registrar la **entrega**. |
+| **Diseño** | Revisar la bandeja de diseños **viendo la imagen** y aprobar o pedir corrección con observaciones. Sin aprobación, producción queda bloqueada. |
+| **Coordinación** | Ver el tablero (en proceso, detenidas con su causa y hace cuánto, atrasadas, urgentes, listas para entregar), ajustar y **reordenar** rutas, asignar responsables, marcar **materiales** disponibles, operar cualquier etapa, **entregar o anular** órdenes. |
+| **Operación** | Ver "Mi trabajo" con la **imagen del diseño** que debe producir: iniciar, detener con tipo de impedimento y motivo, reanudar y completar etapas; registrar unidades buenas y merma; **tomar** trabajo sin responsable de su área; al terminar ve la actividad y el área siguientes. |
+| **Administración** | Crear y desactivar cuentas, cambiar perfiles, gestionar áreas y revisar la bitácora de auditoría. |
+
+Todos los perfiles consultan el estado de cualquier orden y su historial (quién, cuándo y por qué), y dejan **notas** en la orden para avisarse entre áreas.
+
+Reglas del negocio que se cumplen en la base de datos (no solo en la pantalla): sin diseño aprobado no se produce; sin materiales no se inicia la etapa; los productos quedan fijos cuando empieza la producción; solo se entrega una orden con todas sus etapas completas; una orden entregada o anulada ya no cambia; el archivo de diseño aprobado no se puede reemplazar.
+
+## Inicio rápido
+
+### Opción A · Docker
+
+```bash
+cp .env.example .env              # completar POSTGRES_PASSWORD, APP_DB_PASSWORD y KOTODUO_DEMO_PASSWORD
+docker compose up -d --build
+docker compose run --rm api python -m app.cli demo   # datos de demostración (opcional)
+```
+
+Abrir <http://localhost:8000>. Desde un teléfono en la misma red: `http://<IP-del-equipo>:8000`.
+
+### Opción B · Sin Docker (PostgreSQL embebido)
+
+Requiere [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync
+KOTODUO_DEMO_PASSWORD='Kotoduo-Demo-2026' uv run python scripts/servidor_local.py --reiniciar
+```
+
+Detalle paso a paso, variables y solución de problemas: [docs/IMPLEMENTACION.md](docs/IMPLEMENTACION.md).
+
+### Cuentas de demostración
+
+Todas usan la contraseña definida en `KOTODUO_DEMO_PASSWORD`.
+
+| Usuario | Persona (ficticia) | Perfil | Área |
+|---|---|---|---|
+| `admin` | Administración Kotoduo | Administración | — |
+| `coordinacion` | Paula Rivas | Coordinación | — |
+| `ventas` | Tomás Vera | Ventas | — |
+| `diseno` | Camila Soto | Diseño | Diseño |
+| `lmunoz` | Luis Muñoz | Operación | Bordado |
+| `aperez` | Ana Pérez | Operación | Sublimación |
+| `dlagos` | Diego Lagos | Operación | Impresión gran formato |
+| `rjara` | Rosa Jara | Operación | Terminaciones |
+
+En producción no se carga la demostración: `python -m app.cli crear-admin --identificador ... --nombre ...`.
+
+## Pruebas
+
+```bash
+uv run pytest                                  # 105 casos: funcionales, borde, seguridad, BD, concurrencia y carga
+uv run python scripts/generar_registro.py      # actualiza docs/REGISTRO_PRUEBAS.md
+uv run --script scripts/prueba_e2e.py          # 13 pasos con navegador real (requiere el servidor local)
+```
+
+## Tecnologías
+
+| Capa | Tecnología | Motivo |
+|---|---|---|
+| Base de datos | PostgreSQL 16 | Integridad con CHECK/FK, funciones PL/pgSQL, JSONB para especificaciones variables, compatible con Amazon RDS. |
+| API | Python 3.12 · FastAPI · psycopg 3 | Validación con Pydantic, documentación OpenAPI automática (`/api/docs`), SQL parametrizado. |
+| Interfaz | HTML + CSS + JavaScript sin dependencias | Carga rápida en teléfonos, sin paso de compilación y compatible con una CSP estricta. |
+| Seguridad | Argon2id, sesiones de servidor, CSRF, CSP | Ver [docs/SEGURIDAD.md](docs/SEGURIDAD.md). |
+| Entorno | Docker Compose · uv | Mismo entorno de ejecución en cualquier equipo. |
+
+## Estructura
+
+```
+app/                 API FastAPI y frontend
+  main.py            aplicación, cabeceras de seguridad, manejo de errores
+  security.py        contraseñas, sesiones, CSRF, bloqueo por intentos, roles
+  modelos.py         validación de entrada (Pydantic)
+  routers/           auth · ordenes (etapas, diseño, historial) · admin (catálogos, cuentas)
+  cli.py             crear administrador / cargar demostración
+  static/            index.html · app.js · styles.css
+database/
+  migrations/        001 núcleo · 002 flujo completo · 003 permisos · 004 catálogo · 005 índice · 006 producción · 007 operación
+  init/              inicialización del contenedor PostgreSQL
+tests/               pruebas automatizadas (pytest) con registro de evidencia
+scripts/             servidor local, prueba E2E, capturas, generador del registro
+docs/                implementación, modelo de datos, seguridad, plan y registro de pruebas,
+                     resultados, equipo, capturas
+evidencia/           resultados.json y e2e.json de la última ejecución
+```
+
+## Documentación
+
+- [Manual de usuario](docs/MANUAL_USUARIO.md) (uso de la aplicación por perfil)
+- [Manual de uso del sistema](docs/MANUAL_USO.md) (puesta en marcha, operación diaria, respaldos y problemas)
+- [Implementación y configuración del entorno](docs/IMPLEMENTACION.md)
+- [Modelo de datos](docs/MODELO_DATOS.md)
+- [Seguridad](docs/SEGURIDAD.md)
+- [Plan de pruebas](docs/PLAN_PRUEBAS.md) · [Registro de ejecución](docs/REGISTRO_PRUEBAS.md)
+- [Resultados, discrepancias y recomendaciones](docs/RESULTADOS_Y_RECOMENDACIONES.md)
+- [Trabajo en equipo](docs/EQUIPO.md)
+
+## Créditos
+
+Identidad: marca con una "k" bordada en puntada corrida. El bermellón del hilo es el color de la acción principal; la puntada (líneas discontinuas) une las etapas y separa secciones, y el color de estado se usa solo para comunicar. Modo claro y oscuro según el sistema.
+
+Tipografías, todas con SIL Open Font License 1.1 e incluidas en `app/static/fuentes/` para que la app funcione sin internet:
+
+- [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) para títulos.
+- [Inter](https://rsms.me/inter/) para el texto.
+- [Geist Mono](https://github.com/vercel/geist-font) para códigos de orden y cifras.

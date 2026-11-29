@@ -1,0 +1,47 @@
+# Kotoduo · entorno completo: PostgreSQL 16 + API/frontend.
+#   cp .env.example .env   (definir las contraseñas)
+#   docker compose up -d --build
+#   docker compose run --rm api python -m app.cli demo      # datos de demostración (opcional)
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    # Fechas de compromiso y "atrasadas" se calculan con la hora de Chile, no UTC (AUD-04).
+    command: ["postgres", "-c", "timezone=America/Santiago"]
+    environment:
+      TZ: America/Santiago
+      POSTGRES_DB: kotoduo
+      POSTGRES_USER: kotoduo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Definir POSTGRES_PASSWORD en .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Definir APP_DB_PASSWORD en .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/migrations:/migraciones:ro
+      - ./database/init/00_inicializar.sh:/docker-entrypoint-initdb.d/00_inicializar.sh:ro
+    # Solo accesible desde este equipo (administración / respaldos).
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kotoduo -d kotoduo"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      # La API usa la cuenta de mínimo privilegio, nunca el propietario del esquema.
+      DATABASE_URL: postgresql://kotoduo_app:${APP_DB_PASSWORD}@db:5432/kotoduo
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      SESION_HORAS: ${SESION_HORAS:-10}
+      KOTODUO_DEMO_PASSWORD: ${KOTODUO_DEMO_PASSWORD:-}
+    ports:
+      # 0.0.0.0 permite entrar desde los teléfonos del taller en la misma red.
+      - "${PUERTO:-8000}:8000"
+
+volumes:
+  postgres_data:

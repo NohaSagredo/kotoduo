@@ -1,0 +1,111 @@
+{
+  "ejecutado_en": "2026-11-27T09:10:45-03:00",
+  "navegador": "Chromium (Playwright); viewport móvil 390x844 y escritorio 1366x900",
+  "errores_javascript": [],
+  "pasos": [
+    {
+      "id": "CP-E2E-01",
+      "descripcion": "Ingreso con contraseña incorrecta",
+      "esperado": "Mensaje genérico, sin ingresar",
+      "obtenido": "mensaje genérico visible; permanece en la pantalla de acceso",
+      "resultado": "APROBADA",
+      "duracion_s": 1.2
+    },
+    {
+      "id": "CP-E2E-10",
+      "descripcion": "Operario registra unidades buenas y merma",
+      "esperado": "Avance actualizado; merma exige explicación",
+      "obtenido": "35→45 de 60 buenas; merma sin explicación bloqueada; con explicación registrada (3 merma)",
+      "resultado": "APROBADA",
+      "duracion_s": 3.2
+    },
+    {
+      "id": "CP-E2E-13",
+      "descripcion": "Operario ve la imagen del diseño en su tarjeta",
+      "esperado": "Miniatura cargada y ampliable",
+      "obtenido": "miniatura del diseño aprobado cargada (960 px de ancho); al tocarla se abre en grande",
+      "resultado": "APROBADA",
+      "duracion_s": 2.06
+    },
+    {
+      "id": "CP-E2E-02",
+      "descripcion": "Operario completa su etapa desde el teléfono",
+      "esperado": "Aviso con la siguiente actividad",
+      "obtenido": "aviso: Listo. Sigue: Revisar calidad y cortar hilos",
+      "resultado": "APROBADA",
+      "duracion_s": 3.09
+    },
+    {
+      "id": "CP-E2E-03",
+      "descripcion": "Operario reanuda y detiene con motivo",
+      "esperado": "Motivo obligatorio y visible",
+      "obtenido": "reanudó; detener sin motivo bloqueado; con tipo y motivo queda visible en la tarjeta",
+      "resultado": "APROBADA",
+      "duracion_s": 3.25
+    },
+    {
+      "id": "CP-E2E-11",
+      "descripcion": "Operaria toma trabajo sin responsable de su área",
+      "esperado": "La etapa pasa a su nombre",
+      "obtenido": "la operaria tomó la etapa sin responsable de su área; pasó a su lista de trabajo actual",
+      "resultado": "APROBADA",
+      "duracion_s": 1.26
+    },
+    {
+      "id": "CP-E2E-04",
+      "descripcion": "Etapa bloqueada por diseño pendiente",
+      "esperado": "Botón Iniciar deshabilitado",
+      "obtenido": "botón Iniciar deshabilitado con aviso de diseño no aprobado",
+      "resultado": "APROBADA",
+      "duracion_s": 1.13
+    },
+    {
+      "id": "CP-E2E-05",
+      "descripcion": "Diseño aprueba, se recibe el material y producción se desbloquea",
+      "esperado": "El operario puede iniciar",
+      "obtenido": "diseño aprobado; material marcado disponible; el operario de sublimación inició la etapa",
+      "resultado": "APROBADA",
+      "duracion_s": 6.3
+    },
+    {
+      "id": "CP-E2E-06",
+      "descripcion": "Ventas registra una orden con el formulario",
+      "esperado": "Orden con ruta de 4 etapas",
+      "obtenido": "OT-2026-0200 creada (código normalizado) con 4 etapas; se abrió su detalle",
+      "resultado": "APROBADA",
+      "duracion_s": 2.23
+    },
+    {
+      "id": "CP-E2E-07",
+      "descripcion": "Coordinación filtra detenidas y ve el historial",
+      "esperado": "1 orden; motivo en historial",
+      "obtenido": "filtro 'Detenida' → 1 orden; su historial muestra el motivo y el actor",
+      "resultado": "APROBADA",
+      "duracion_s": 1.35
+    },
+    {
+      "id": "CP-E2E-08",
+      "descripcion": "Navegación a sección no permitida",
+      "esperado": "Mensaje de permiso",
+      "obtenido": "operación no accede a Administración",
+      "resultado": "APROBADA",
+      "duracion_s": 1.15
+    },
+    {
+      "id": "CP-E2E-09",
+      "descripcion": "Cada indicador del tablero filtra lo que cuenta",
+      "esperado": "N.º del indicador = filas mostradas",
+      "obtenido": "En proceso 1=1; Detenidas 1=1; Por iniciar 4=4; Diseño por resolver 3=3; Atrasadas 0=0; Urgentes 2=2; Listas para entregar 1=1",
+      "resultado": "APROBADA",
+      "duracion_s": 2.44
+    },
+    {
+      "id": "CP-E2E-12",
+      "descripcion": "Coordinación registra la entrega de una orden lista",
+      "esperado": "Orden entregada con fecha y autor",
+      "obtenido": "orden lista → entregada; queda el registro de fecha y autor; sale del tablero",
+      "resultado": "APROBADA",
+      "duracion_s": 2.54
+    }
+  ]
+}

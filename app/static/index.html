@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f2f1ee" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0c0b10" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <title>Kotoduo · Control de producción</title>
+  <link rel="icon" href="/static/icono.svg" type="image/svg+xml">
+  <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="preload" href="/static/fuentes/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fuentes/bricolage-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <div class="carga" id="carga" aria-hidden="true"></div>
+  <header class="barra" id="barra" hidden>
+    <a class="marca" href="#/inicio" aria-label="Kotoduo, inicio"><svg class="logo-svg" viewBox="0 0 40 40" aria-hidden="true"><rect class="logo-fondo" width="40" height="40" rx="12"/><path class="logo-puntada" d="M14 9.5v21M27 10 14 23.5M18.6 19.6l8.9 10.9"/><path class="logo-hebra" d="M27.5 30.5c2.6 1.6 5.6.9 6.6-2.4"/></svg><span class="marca-txt">kotoduo<small>Control de producción</small></span></a>
+    <nav class="nav" id="nav" aria-label="Secciones"></nav>
+    <div class="cuenta">
+      <button type="button" class="quiet" id="btn-cuenta" aria-haspopup="dialog"></button>
+    </div>
+  </header>
+  <main id="vista" tabindex="-1"></main>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <dialog id="dialogo"></dialog>
+  <noscript>Kotoduo necesita JavaScript habilitado.</noscript>
+</body>
+</html>

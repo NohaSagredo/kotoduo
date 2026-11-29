@@ -1,0 +1,10 @@
+{
+  "name": "Kotoduo · Control de producción",
+  "short_name": "Kotoduo",
+  "lang": "es",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f5f2",
+  "theme_color": "#17151f",
+  "icons": [{ "src": "/static/icono.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
