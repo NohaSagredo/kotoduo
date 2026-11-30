@@ -10,7 +10,7 @@
 | Estrés de lectura (20 usuarios, 400 solicitudes) | 100 % OK; p95 < 1 s | 400/400 OK; p50 ≈ 60 ms; p95 ≈ 81 ms; ≈ 320 solicitudes/s | ✅ |
 | Estrés de escritura (100 órdenes en paralelo) | 100 % creadas; p95 < 2 s | 100/100; p95 ≈ 41 ms | ✅ |
 | Volumen (5.000 órdenes / 20.000 etapas) | < 1,5 s por consulta | búsqueda 11 ms · filtro 92 ms · indicadores 89 ms · detalle 8 ms | ✅ |
-| Interfaz E2E (navegador real) | 13/13 pasos; 0 errores JS | 13/13; 0 errores JS | ✅ |
+| Interfaz E2E (navegador real) | 14/14 pasos; 0 errores JS ni bloqueos de CSP | 14/14; 0 errores JS ni bloqueos de CSP | ✅ |
 
 Las cifras de rendimiento varían levemente entre ejecuciones; el valor vigente está en [REGISTRO_PRUEBAS.md](REGISTRO_PRUEBAS.md). Se midieron en un equipo de desarrollo con servidor y cliente en la misma máquina, sin latencia de red: sirven para detectar consultas lentas, **no** como capacidad garantizada del servidor de producción.
 
@@ -26,6 +26,8 @@ Durante el desarrollo y la ejecución de pruebas, el resultado obtenido difirió
 | DISC-04 | CP-FUN-01 | Código "flujo-01" aceptado y normalizado a "FLUJO-01" | **HTTP 422** (patrón no coincide) | Pydantic valida el `pattern` **antes** de aplicar `to_upper`. | `BeforeValidator` que normaliza (trim + mayúsculas) antes de validar. | CP-FUN-01, CP-BOR-02, CP-E2E-06 |
 | DISC-05 | CP-BD-06 | Todas las claves foráneas indexadas | `usuarios.rol_id` sin índice | Omisión heredada de la migración 001. | Migración `005_indice_rol_usuarios.sql` (sin editar la 001). | CP-BD-06 |
 | DISC-06 | Reinicio antes de la prueba E2E | `--reiniciar` recrea la base | Conexión rechazada: socket inexistente | pgserver guarda en caché la instancia ya detenida y la devuelve tras borrar el directorio. | Detener con `pg_ctl` y borrar los datos antes de crear la instancia. | Ejecución de `prueba_e2e.py` |
+| DISC-07 | Prueba del visor 3D | El arte aprobado se ve sobre la prenda | Prenda sin estampado; en consola, WebAssembly y una hoja de estilos bloqueados por la CSP | model-viewer inicializa el decodificador de mallas de three.js (WebAssembly) al cargar e inserta una hoja de estilos propia; la CSP `script-src 'self'` lo impedía. | CSP con `'wasm-unsafe-eval'` (no habilita eval de JavaScript) y el hash de esa hoja exacta. La prueba E2E ahora falla ante cualquier bloqueo de CSP. | CP-E2E-14, CP-SEG-02 |
+| DISC-08 | Revisión visual del visor 3D | Polera azul marino | Se veía celeste | Los colores del modelo se escribieron en sRGB, pero glTF los interpreta en espacio lineal. | Conversión sRGB → lineal en `scripts/modelos_3d.py`. | Captura del visor; CP-E2E-14 |
 
 ### Hallazgos de la auditoría interna (26-nov-2026)
 

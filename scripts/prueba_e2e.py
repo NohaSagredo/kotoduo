@@ -37,13 +37,16 @@ def paso(id_, descripcion, esperado, fn):
 
 
 with sync_playwright() as p:
-    nav = p.chromium.launch(executable_path=CHROMIUM, headless=True)
+    # SwiftShader: WebGL por software, para que el visor 3D funcione también sin GPU.
+    nav = p.chromium.launch(executable_path=CHROMIUM, headless=True, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
 
     def pagina(movil=True):
         ctx = nav.new_context(viewport={"width": 390, "height": 844} if movil else {"width": 1366, "height": 900},
                               is_mobile=movil, has_touch=movil, locale="es-CL")
         pg = ctx.new_page()
         pg.on("pageerror", lambda e: errores_js.append(str(e)))
+        # Un bloqueo de la política de seguridad (CSP) también cuenta como error de la interfaz.
+        pg.on("console", lambda m: m.type == "error" and "Content Security Policy" in m.text and errores_js.append(m.text))
         return pg
 
     def ingresar(pg, usuario):
@@ -200,6 +203,21 @@ with sync_playwright() as p:
         expect(pg.locator("#dialogo img.imagen-grande")).to_be_visible()
         return f"miniatura del diseño aprobado cargada ({ancho} px de ancho); al tocarla se abre en grande"
 
+    def e2e14():
+        pg = pagina()
+        ingresar(pg, "lmunoz")
+        pg.locator("article.trabajo.actual", has_text="OT-2026-0101").get_by_role("button", name="Ver en 3D").click()
+        pg.wait_for_selector("#dialogo model-viewer.listo", timeout=60000)
+        arte = pg.locator("#dialogo .opcion-arte[aria-pressed=true]").inner_text()
+        textura = pg.evaluate("""() => { const m = document.querySelector('#dialogo model-viewer').model.materials;
+            return !!m.find(x => x.name === 'estampado').pbrMetallicRoughness.baseColorTexture.texture; }""")
+        assert textura, "el estampado no recibió la textura del arte"
+        pg.get_by_role("button", name="Tela Blanco").click()
+        color = pg.evaluate("""() => document.querySelector('#dialogo model-viewer').model.materials
+            .find(x => x.name === 'tela').pbrMetallicRoughness.baseColorFactor.slice(0, 3).map(v => v.toFixed(2)).join(' ')""")
+        assert all(float(v) > 0.8 for v in color.split()), f"la tela no cambió a blanco ({color})"
+        return f"polera 3D cargada con el arte '{arte}' aplicado; tela cambiada a blanco (RGB lineal {color})"
+
     def e2e12():
         pg = pagina(False)
         ingresar(pg, "coordinacion")
@@ -214,6 +232,7 @@ with sync_playwright() as p:
     paso("CP-E2E-01", "Ingreso con contraseña incorrecta", "Mensaje genérico, sin ingresar", e2e01)
     paso("CP-E2E-10", "Operario registra unidades buenas y merma", "Avance actualizado; merma exige explicación", e2e10)
     paso("CP-E2E-13", "Operario ve la imagen del diseño en su tarjeta", "Miniatura cargada y ampliable", e2e13)
+    paso("CP-E2E-14", "Operario ve el diseño aplicado al producto en 3D", "Modelo cargado, arte aplicado y color de tela cambiable", e2e14)
     paso("CP-E2E-02", "Operario completa su etapa desde el teléfono", "Aviso con la siguiente actividad", e2e02)
     paso("CP-E2E-03", "Operario reanuda y detiene con motivo", "Motivo obligatorio y visible", e2e03)
     paso("CP-E2E-11", "Operaria toma trabajo sin responsable de su área", "La etapa pasa a su nombre", e2e11)

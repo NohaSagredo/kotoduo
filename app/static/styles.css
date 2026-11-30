@@ -1295,3 +1295,70 @@ dialog h2 { font-size: 22px; letter-spacing: -.03em; }
 @media (prefers-color-scheme: dark) {
   @media (max-width: 860px) { .nav { box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .8); } }
 }
+
+/* ===================================================================================
+   Movimiento con Motion y visor 3D
+   =================================================================================== */
+/* Con Motion activo, las animaciones CSS de respaldo se apagan para no duplicarse. */
+.con-motion dialog[open] { animation: none; }
+.avance > div { transform-origin: left center; }
+
+/* Pestañas: la píldora se desliza bajo la pestaña activa. */
+.pestanas { position: relative; }
+.pestana { position: relative; z-index: 1; }
+.pildora { display: none; }
+.con-motion .pildora {
+  display: block; position: absolute; left: 0; top: 5px; bottom: 5px; width: 0; z-index: 0; border-radius: 11px;
+  background: var(--superficie); box-shadow: var(--sombra-2), 0 0 0 1px var(--linea);
+}
+.con-motion .pestana[aria-selected=true] { background: transparent; box-shadow: none; }
+
+/* Bastidor del ingreso: guía en lápiz, puntadas reveladas por la máscara y aguja con ojo. */
+.bastidor .k-guia { fill: none; stroke: #f4ede2; stroke-width: 2; stroke-dasharray: 2 6; stroke-linecap: round; opacity: .28; }
+.bastidor .k-revelado { fill: none; stroke: #fff; stroke-width: 20; stroke-linecap: round; stroke-dasharray: 1 1.01; }
+.bastidor .aguja-ojo { fill: none; stroke: #e9e4dc; stroke-width: 1.4; }
+.acceso-marca { cursor: default; }
+
+/* Botón "Ver en 3D". */
+.ver3d .ic { color: var(--hilo); }
+.ver3d.sobre-arte {
+  position: absolute; top: 12px; right: 12px; z-index: 2; min-height: 36px; padding: 6px 12px; gap: 6px;
+  border: 0; border-radius: 999px; font-size: 12.5px; color: #fff;
+  background: rgba(20, 18, 26, .82); backdrop-filter: blur(6px); box-shadow: 0 6px 16px -6px rgba(0, 0, 0, .5);
+}
+.ver3d.sobre-arte .ic { color: #ffb39c; width: 15px; height: 15px; }
+.ver3d.sobre-arte:hover { background: rgba(20, 18, 26, .92); }
+.version .ver3d { justify-self: start; }
+
+/* Visor */
+dialog.con-visor { width: min(980px, calc(100% - 32px)); }
+.visor3d {
+  position: relative; height: min(62vh, 560px); border-radius: 18px; overflow: hidden; border: 1px solid var(--linea);
+  background:
+    radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--superficie) 92%, transparent), transparent 70%),
+    radial-gradient(color-mix(in srgb, var(--texto) 8%, transparent) 1px, transparent 1.2px) 0 0 / 18px 18px,
+    var(--superficie-3);
+}
+.visor3d model-viewer { display: block; width: 100%; height: 100%; opacity: 0; --poster-color: transparent; --progress-bar-color: var(--hilo); }
+.visor3d model-viewer.listo { opacity: 1; }
+.visor3d .imagen-grande { height: 100%; }
+.visor-estado {
+  position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 14px; margin: 0;
+  font-family: var(--mono); font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--texto-2);
+}
+.visor-giro { width: 34px; height: 34px; border-radius: 50%; border: 3px dashed var(--hilo); animation: girar 1.6s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+.visor-controles { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 26px; }
+.grupo-control { display: grid; gap: 8px; min-width: 0; }
+.control-titulo { font-family: var(--mono); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--texto-3); }
+.opcion-arte { max-width: 220px; }
+.opcion-arte[aria-pressed=true] { border-color: var(--hilo); background: var(--hilo-suave); color: var(--hilo); }
+.muestra { width: 38px; min-height: 38px; height: 38px; padding: 0; border-radius: 50%; }
+.muestra span { width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18); }
+.muestra[aria-pressed=true] { border-color: transparent; box-shadow: 0 0 0 2px var(--superficie), 0 0 0 4px var(--hilo); }
+.vista-inicial { margin-left: auto; }
+.visor-ayuda { flex-basis: 100%; margin: 0; }
+@media (max-width: 860px) {
+  .visor3d { height: 56vh; }
+  .vista-inicial { margin-left: 0; }
+}

@@ -36,6 +36,8 @@ def test_xss_se_guarda_como_texto(sesiones, evidencia):
     usos = re.findall(r"\.(?:innerHTML|outerHTML)\s*=|insertAdjacentHTML\(|\beval\(|document\.write\(", js)
     assert usos == []
     assert "script-src 'self'" in csp and "unsafe-inline" not in csp
+    # El visor 3D solo necesita compilar WebAssembly: eval de JavaScript sigue prohibido.
+    assert "'unsafe-eval'" not in csp and "'wasm-unsafe-eval'" in csp
     evidencia["obtenido"] = f"almacenado literal; asignaciones innerHTML/eval/document.write en app.js: 0; CSP: {csp.split(';')[1].strip()}"
 
 

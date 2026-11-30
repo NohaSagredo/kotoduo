@@ -63,7 +63,7 @@ Verificar que Kotoduo cumple las necesidades del negocio (cada trabajador conoce
 | CU-08 Historial y auditoría | CP-FUN-10, 13 · CP-BD-02 · CP-SEG-09 · CP-E2E-07 |
 | CU-09 Administración | CP-AUT-03, 06, 08 · CP-AUZ-06 · CP-BOR-03 · CP-FUN-15 · CP-SEG-06 · CP-E2E-08 |
 | CU-10 Cambiar contraseña | CP-AUT-07 |
-| CU-12 Imagen del diseño | CP-NEG-01, 02 (5 casos), 03, 16 · CP-E2E-13 |
+| CU-12 Imagen del diseño | CP-NEG-01, 02 (5 casos), 03, 16 · CP-E2E-13, 14 (vista 3D) |
 | CU-13 Tomar trabajo | CP-NEG-04, 05 · CP-E2E-11 |
 | CU-14 Notas | CP-NEG-06 |
 | CU-15 Prioridad, entrega y anulación | CP-NEG-07, 08, 09, 10 · CP-FUN-17 · CP-E2E-09, 12 |

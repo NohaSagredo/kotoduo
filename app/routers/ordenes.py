@@ -116,8 +116,9 @@ def detalle(orden_id: int, usuario: Usuario = Depends(requiere(*TODOS)),
             conn: psycopg.Connection = Depends(conexion)) -> dict:
     orden = _orden_o_404(conn, orden_id)
     extra = conn.execute(
-        """SELECT o.requiere_diseno, u.nombre AS cerrada_por FROM ordenes_trabajo o
-           LEFT JOIN usuarios u ON u.id = o.cerrada_por WHERE o.id = %s""", (orden_id,)).fetchone()
+        """SELECT o.requiere_diseno, u.nombre AS cerrada_por, t.codigo AS tipo_codigo FROM ordenes_trabajo o
+           LEFT JOIN usuarios u ON u.id = o.cerrada_por
+           LEFT JOIN tipos_trabajo t ON t.id = o.tipo_trabajo_id WHERE o.id = %s""", (orden_id,)).fetchone()
     orden.update(extra)
     orden["cantidad_total"] = conn.execute(
         "SELECT coalesce(sum(cantidad), 0)::int AS n FROM lineas_orden WHERE orden_id = %s", (orden_id,)).fetchone()["n"]
@@ -209,14 +210,17 @@ def mi_trabajo(usuario: Usuario = Depends(requiere(*OPERAN)),
                o.prioridad, materiales_faltantes(e.id) AS materiales_faltantes,
                (SELECT count(*)::int FROM notas_orden n WHERE n.orden_id = o.id) AS notas,
                dis.archivo_id AS diseno_archivo_id, dis.tipo_mime AS diseno_tipo, dis.descripcion AS diseno_descripcion,
-               dis.version AS diseno_version
+               dis.version AS diseno_version, dis.imagenes AS diseno_imagenes,
+               (SELECT t.codigo FROM tipos_trabajo t WHERE t.id = o.tipo_trabajo_id) AS tipo_codigo
         FROM etapas_orden e
         JOIN ordenes_trabajo o ON o.id = e.orden_id
         JOIN resumen_ordenes r ON r.id = o.id
         JOIN areas a ON a.id = e.area_id
         -- El operario ve la última versión del diseño y su primer archivo (lo que debe producir).
         LEFT JOIN LATERAL (
-            SELECT d.version, d.descripcion, f.id AS archivo_id, f.tipo_mime
+            SELECT d.version, d.descripcion, f.id AS archivo_id, f.tipo_mime,
+                   (SELECT coalesce(json_agg(json_build_object('id', i.id, 'nombre', i.nombre) ORDER BY i.id), '[]')
+                    FROM archivos_diseno i WHERE i.diseno_id = d.id AND i.tipo_mime LIKE 'image/%%') AS imagenes
             FROM disenos d LEFT JOIN LATERAL (
                 SELECT id, tipo_mime FROM archivos_diseno WHERE diseno_id = d.id
                 ORDER BY (tipo_mime LIKE 'image/%%') DESC, id LIMIT 1) f ON true
@@ -394,6 +398,8 @@ def disenos_pendientes(_: Usuario = Depends(requiere(*REVISAN_DISENO, "coordinac
         """SELECT r.id AS orden_id, r.codigo, r.cliente, r.descripcion, r.fecha_compromiso, r.estado_diseno,
                   d.id AS diseno_id, d.version, d.descripcion AS diseno, d.referencia, d.observaciones,
                   d.registrado_en, r.prioridad,
+                  (SELECT t.codigo FROM ordenes_trabajo o JOIN tipos_trabajo t ON t.id = o.tipo_trabajo_id
+                   WHERE o.id = r.id) AS tipo_codigo,
                   (SELECT coalesce(json_agg(json_build_object('id', f.id, 'nombre', f.nombre, 'tipo_mime', f.tipo_mime)
                                             ORDER BY f.id), '[]')
                    FROM archivos_diseno f WHERE f.diseno_id = d.id) AS archivos

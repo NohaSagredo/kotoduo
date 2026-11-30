@@ -9,6 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.gzip import GZipMiddleware
 import psycopg
 from psycopg import errors
 
@@ -19,7 +20,11 @@ from .routers import admin, auth, operacion, ordenes
 log = logging.getLogger("kotoduo")
 ESTATICOS = Path(__file__).parent / "static"
 
-CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+# Visor 3D (model-viewer): 'wasm-unsafe-eval' permite compilar WebAssembly (decodificador de mallas
+# de three.js) sin habilitar eval de JavaScript; el hash autoriza solo la hoja de estilos fija
+# que model-viewer inserta en su componente.
+CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; "
+       "style-src 'self' 'sha256-yhlpZVZMy2vXExwTGihUWVSrOxyhMuvj+Ygg7pyBWek='; img-src 'self' data:; "
        "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'")
 
 
@@ -161,7 +166,9 @@ def crear_app(config: Config | None = None) -> FastAPI:
             conn.execute("SELECT 1")
         return {"estado": "ok"}
 
-    app.mount("/static", StaticFiles(directory=ESTATICOS), name="static")
+    # Solo los archivos estáticos se comprimen (el visor 3D baja de ~1 MB a ~280 KB). Las respuestas
+    # de la API no, para no exponer datos de sesión a ataques de compresión (BREACH).
+    app.mount("/static", GZipMiddleware(StaticFiles(directory=ESTATICOS), minimum_size=1024), name="static")
 
     @app.get("/", include_in_schema=False)
     def inicio() -> FileResponse:

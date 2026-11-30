@@ -61,7 +61,7 @@ En producción no se carga la demostración: `python -m app.cli crear-admin --id
 ```bash
 uv run pytest                                  # 105 casos: funcionales, borde, seguridad, BD, concurrencia y carga
 uv run python scripts/generar_registro.py      # actualiza docs/REGISTRO_PRUEBAS.md
-uv run --script scripts/prueba_e2e.py          # 13 pasos con navegador real (requiere el servidor local)
+uv run --script scripts/prueba_e2e.py          # 14 pasos con navegador real (requiere el servidor local)
 ```
 
 ## Tecnologías
@@ -70,7 +70,9 @@ uv run --script scripts/prueba_e2e.py          # 13 pasos con navegador real (re
 |---|---|---|
 | Base de datos | PostgreSQL 16 | Integridad con CHECK/FK, funciones PL/pgSQL, JSONB para especificaciones variables, compatible con Amazon RDS. |
 | API | Python 3.12 · FastAPI · psycopg 3 | Validación con Pydantic, documentación OpenAPI automática (`/api/docs`), SQL parametrizado. |
-| Interfaz | HTML + CSS + JavaScript sin dependencias | Carga rápida en teléfonos, sin paso de compilación y compatible con una CSP estricta. |
+| Interfaz | HTML + CSS + JavaScript, sin compilación | Carga rápida en teléfonos y compatible con una CSP estricta. Las librerías van incluidas en `app/static/vendor/` (sin CDN). |
+| Movimiento | [Motion](https://motion.dev) | Transiciones con física de resorte, la pestaña activa que se desliza y el bastidor interactivo del ingreso. Respeta "reducir movimiento". |
+| Vista 3D | [model-viewer](https://modelviewer.dev) (Google) | El arte aprobado sobre el producto (polera, camiseta, letrero, placa), con realidad aumentada en teléfonos compatibles. Se descarga solo al abrir la vista 3D. |
 | Seguridad | Argon2id, sesiones de servidor, CSRF, CSP | Ver [docs/SEGURIDAD.md](docs/SEGURIDAD.md). |
 | Entorno | Docker Compose · uv | Mismo entorno de ejecución en cualquier equipo. |
 
@@ -84,11 +86,14 @@ app/                 API FastAPI y frontend
   routers/           auth · ordenes (etapas, diseño, historial) · admin (catálogos, cuentas)
   cli.py             crear administrador / cargar demostración
   static/            index.html · app.js · styles.css
+    vendor/          Motion y model-viewer (con sus licencias)
+    modelos/         modelos 3D .glb (generados por scripts/modelos_3d.py)
+  demo/              imágenes de diseño de los datos de ejemplo (lámina y arte aislado)
 database/
   migrations/        001 núcleo · 002 flujo completo · 003 permisos · 004 catálogo · 005 índice · 006 producción · 007 operación
   init/              inicialización del contenedor PostgreSQL
 tests/               pruebas automatizadas (pytest) con registro de evidencia
-scripts/             servidor local, prueba E2E, capturas, generador del registro
+scripts/             servidor local, prueba E2E, capturas, generador del registro, modelos 3D
 docs/                implementación, modelo de datos, seguridad, plan y registro de pruebas,
                      resultados, equipo, capturas
 evidencia/           resultados.json y e2e.json de la última ejecución
@@ -114,3 +119,5 @@ Tipografías, todas con SIL Open Font License 1.1 e incluidas en `app/static/fue
 - [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) para títulos.
 - [Inter](https://rsms.me/inter/) para el texto.
 - [Geist Mono](https://github.com/vercel/geist-font) para códigos de orden y cifras.
+
+Librerías de interfaz: [Motion](https://motion.dev) (MIT) y [model-viewer](https://modelviewer.dev) (Apache 2.0), con sus licencias en `app/static/vendor/`. Los modelos 3D son propios, generados por código.

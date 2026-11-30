@@ -58,6 +58,7 @@ const ICONOS = {
   puntos: ['M12 12h.01', 'M19 12h.01', 'M5 12h.01'],
   mano: ['M18 11V6a2 2 0 0 0-4 0v5', 'M14 10V4a2 2 0 0 0-4 0v6', 'M10 10.5V6a2 2 0 0 0-4 0v8', 'M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15'],
   usuario: ['M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2', 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0'],
+  cubo: ['M12 2 21 7v10l-9 5-9-5V7z', 'm3 7 9 5 9-5', 'M12 12v10'],
   basura: ['M3 6h18', 'M8 6V4h8v2', 'M19 6l-1 14H6L5 6', 'M10 11v6', 'M14 11v6'],
 };
 function ic(nombre, clase = '') {
@@ -81,6 +82,8 @@ const logo = (clase = '') => svg('svg', { viewBox: '0 0 40 40', class: ('logo-sv
   svg('path', { class: 'logo-puntada', d: 'M14 9.5v21M27 10 14 23.5M18.6 19.6l8.9 10.9' }),
   svg('path', { class: 'logo-hebra', d: 'M27.5 30.5c2.6 1.6 5.6.9 6.6-2.4' }));
 /* Ilustración del ingreso: un bastidor de bordado con la "k" a medio coser y la aguja. */
+const K_BORDADA = 'M160 120v180M262 124 160 230M196 196l78 104';
+const K_TRAZOS = ['M160 120v180', 'M262 124 160 230', 'M196 196l78 104'];  // en el orden en que se cosen
 function ilustracionBastidor() {
   const cruces = [];
   for (let f = 0; f < 7; f++) for (let c = 0; c < 7; c++) {
@@ -88,15 +91,197 @@ function ilustracionBastidor() {
     const x = 120 + c * 26, y = 105 + f * 26;
     cruces.push(svg('path', { class: 'cruz', d: `M${x - 4} ${y - 4}l8 8M${x + 4} ${y - 4}l-8 8` }));
   }
+  // La "k" se revela con una máscara (lo ya cosido) y la aguja arrastra la hebra.
   return svg('svg', { viewBox: '0 0 560 420', class: 'bastidor', 'aria-hidden': 'true' },
+    svg('defs', {}, svg('mask', { id: 'k-cosido', maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: 560, height: 420 },
+      K_TRAZOS.map(d => svg('path', { class: 'k-revelado', d, pathLength: 1 })))),
     svg('circle', { class: 'tela', cx: 200, cy: 210, r: 168 }),
     ...cruces,
-    svg('path', { class: 'k-cosida', d: 'M160 120v180M262 124 160 230M196 196l78 104' }),
+    svg('path', { class: 'k-guia', d: K_BORDADA }),
+    svg('path', { class: 'k-cosida', d: K_BORDADA, mask: 'url(#k-cosido)' }),
     svg('path', { class: 'hebra', d: 'M274 300c40 40 110 30 150-10s90-40 120 6' }),
-    svg('path', { class: 'aguja', d: 'M544 296l-4-46' }),
+    svg('g', { class: 'aguja-g', transform: 'translate(544 296)' },
+      svg('path', { class: 'aguja', d: 'M0 0l-4-46' }), svg('circle', { class: 'aguja-ojo', cx: -3.6, cy: -40, r: 2.2 })),
     svg('circle', { class: 'aro', cx: 200, cy: 210, r: 168 }),
     svg('circle', { class: 'aro-interior', cx: 200, cy: 210, r: 156 }),
     svg('rect', { class: 'tornillo', x: 186, y: 28, width: 28, height: 30, rx: 6 }));
+}
+
+// ------------------------------------------------------------------ movimiento (Motion)
+/* Motion (motion.dev, MIT, incluida en /static/vendor) da física de resorte a las transiciones.
+   Si no cargó o la persona pidió reducir el movimiento, la app funciona igual, sin animar. */
+const sinMovimiento = () => !window.Motion || matchMedia('(prefers-reduced-motion: reduce)').matches;
+const RESORTE = { type: 'spring', stiffness: 300, damping: 28 };
+const RESORTE_SUAVE = { type: 'spring', stiffness: 170, damping: 24 };
+function mover(el, keyframes, opciones = RESORTE) {
+  if (sinMovimiento() || !el || el.length === 0) return Promise.resolve();
+  try { return Promise.resolve(window.Motion.animate(el, keyframes, opciones)).catch(() => {}); }
+  catch { return Promise.resolve(); }
+}
+if (!sinMovimiento()) document.documentElement.classList.add('con-motion');
+
+/* Entrada de pantalla: bloques y tarjetas llegan en cascada; las barras de avance se llenan. */
+function animarEntrada(vista) {
+  const seccion = vista.firstElementChild;
+  if (!seccion || sinMovimiento()) return;
+  const { stagger } = window.Motion;
+  mover([...seccion.children], { opacity: [0, 1], y: [14, 0] }, { ...RESORTE_SUAVE, delay: stagger(0.045) });
+  const piezas = [...vista.querySelectorAll('.kpi, .trabajos > *, .piezas > *, .tabla tbody tr, .kanban-col')].slice(0, 24);
+  mover(piezas, { opacity: [0, 1], y: [18, 0], scale: [0.98, 1] }, { ...RESORTE, delay: stagger(0.035, { startDelay: 0.08 }) });
+  mover(vista.querySelectorAll('.avance > div'), { scaleX: [0, 1] }, { type: 'spring', stiffness: 80, damping: 17, delay: 0.25 });
+}
+
+/* Una tarjeta de trabajo que se completa o se toma sale de la lista antes de redibujar. */
+const despedirTarjeta = (boton) => mover(boton?.closest('.trabajo'), { opacity: 0, y: -14, scale: 0.96 }, { duration: 0.26, ease: [0.4, 0, 1, 1] });
+
+/* Ingreso: la aguja sigue al cursor con un resorte y la "k" se va cosiendo. */
+function animarBastidor(raiz) {
+  const lienzo = raiz.querySelector('.bastidor');
+  if (!lienzo || sinMovimiento()) return { terminar: () => Promise.resolve() };
+  const { animate } = window.Motion;
+  const trazos = [...lienzo.querySelectorAll('.k-revelado')], aguja = lienzo.querySelector('.aguja-g'), hebra = lienzo.querySelector('.hebra');
+  const largos = trazos.map(t => t.getTotalLength()), total = largos.reduce((a, b) => a + b, 0);
+  const pos = { x: 544, y: 296 }, punta = { x: 160, y: 120 };
+  let objetivo = null, ultimo = 0;
+  // Avance de la costura (0–1) repartido en los trazos según su largo; la hebra sale del último punto cosido.
+  const coser = (avance) => {
+    let resto = avance * total;
+    trazos.forEach((t, i) => {
+      const hecho = Math.max(0, Math.min(largos[i], resto));
+      t.setAttribute('stroke-dashoffset', (1 - hecho / largos[i]).toFixed(4));
+      if (hecho > 0) { const q = t.getPointAtLength(hecho); punta.x = q.x; punta.y = q.y; }
+      resto -= largos[i];
+    });
+  };
+  coser(0);
+  animate(0, 0.62, { duration: 2.6, ease: [0.3, 0.7, 0.3, 1], delay: 0.3, onUpdate: coser });
+  const panel = raiz.querySelector('.acceso-marca');
+  panel.addEventListener('pointermove', (ev) => {
+    const m = lienzo.getScreenCTM();
+    if (!m) return;
+    const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m.inverse());
+    objetivo = { x: Math.min(548, Math.max(150, p.x)), y: Math.min(400, Math.max(90, p.y)) };
+    ultimo = performance.now();
+    animate(pos, objetivo, { type: 'spring', stiffness: 70, damping: 12 });
+  });
+  const dibujar = (t) => {
+    if (!lienzo.isConnected) return;
+    const reposo = performance.now() - ultimo > 1800;
+    const x = pos.x + (reposo ? Math.sin(t / 900) * 6 : 0), y = pos.y + (reposo ? Math.sin(t / 420) * 5 : 0);
+    aguja.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
+    const { x: px, y: py } = punta;
+    hebra.setAttribute('d', `M${px.toFixed(1)} ${py.toFixed(1)}C${(px + (x - px) * 0.25).toFixed(1)} ${(py + 60).toFixed(1)} ${(x - 50).toFixed(1)} ${(y + 70).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`);
+    requestAnimationFrame(dibujar);
+  };
+  requestAnimationFrame(dibujar);
+  return {
+    // Al ingresar: se cose el resto de la "k" y la marca da un pequeño salto.
+    terminar: () => Promise.all([
+      Promise.resolve(animate(0.62, 1, { duration: 0.5, ease: 'easeOut', onUpdate: coser })).catch(() => {}),
+      mover(raiz.querySelector('.acceso-marca .logo-svg'), { scale: [1, 1.18, 1], rotate: [0, -8, 0] }, { duration: 0.5 })]),
+  };
+}
+
+// ------------------------------------------------------------------ visor 3D (model-viewer)
+/* Modelos por tipo de trabajo (generados por scripts/modelos_3d.py). El material "estampado"
+   recibe el arte del diseño; la tela de las prendas cambia de color. */
+const MODELOS_3D = {
+  BORDADO: { archivo: 'polera', nombre: 'Polera piqué', colores: [['Azul marino', '#1f2a4f'], ['Blanco', '#f2f1ec'], ['Negro', '#1c1c21'], ['Rojo', '#a61e2a'], ['Gris', '#8e9098']] },
+  SUBLIMACION: { archivo: 'camiseta', nombre: 'Camiseta deportiva' },
+  LETRERO: { archivo: 'letrero', nombre: 'Letrero 2 × 1 m' },
+  GRABADO: { archivo: 'placa', nombre: 'Placa de acrílico' },
+};
+const imagenesDe = (archivos) => (archivos || []).filter(f => !f.tipo_mime || f.tipo_mime.startsWith('image/'));
+const tiene3D = (tipo, archivos) => !!MODELOS_3D[tipo] && imagenesDe(archivos).length > 0;
+// Se aplica el arte aislado (nombre "arte…") si existe; si no, la última imagen de la versión.
+const artePreferido = (imgs) => imgs.find(f => /^arte/i.test(f.nombre || '')) || imgs[imgs.length - 1];
+
+function soportaWebGL() {
+  try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); }
+  catch { return false; }
+}
+let cargaVisor = null;
+function cargarVisor() {
+  if (customElements.get('model-viewer')) return Promise.resolve();
+  // Se descarga solo la primera vez que alguien abre la vista 3D (no pesa en el resto de la app).
+  cargaVisor ??= import('/static/vendor/model-viewer.min.js').then(() => customElements.whenDefined('model-viewer'));
+  return cargaVisor.catch((e) => { cargaVisor = null; throw e; });
+}
+
+const botonVer3D = (tipo, archivos, titulo, clase = '') => tiene3D(tipo, archivos)
+  ? h('button', { type: 'button', class: ('ver3d ' + clase).trim(), onclick: () => verEn3D(tipo, archivos, titulo) }, ic('cubo'), 'Ver en 3D') : null;
+
+async function verEn3D(tipo, archivos, titulo) {
+  const modelo = MODELOS_3D[tipo];
+  const imgs = imagenesDe(archivos);
+  let arte = artePreferido(imgs);
+  const estado = h('p', { class: 'visor-estado', role: 'status' }, h('span', { class: 'visor-giro' }), 'Cargando vista 3D…');
+  const marco = h('div', { class: 'visor3d' }, estado);
+  const controles = h('div', { class: 'visor-controles' });
+  const d = dialogo(`${modelo.nombre} · ${titulo}`, h('div', { class: 'stack' }, marco, controles), [
+    h('button', { type: 'button', class: 'primario', text: 'Cerrar', onclick: () => d.close() })]);
+  d.classList.add('ancho', 'con-visor');
+  d.addEventListener('close', () => { d.classList.remove('ancho', 'con-visor'); marco.replaceChildren(); }, { once: true });
+
+  const respaldo = (msg) => {
+    marco.replaceChildren(h('img', { class: 'imagen-grande', src: `/api/archivos/${arte.id}`, alt: titulo }));
+    controles.replaceChildren(h('div', { class: 'aviso info' }, ic('alerta'), h('span', { text: msg })));
+  };
+  if (!soportaWebGL()) return respaldo('Este equipo no puede mostrar 3D; se muestra la imagen del diseño.');
+  try { await cargarVisor(); } catch { return respaldo('No se pudo cargar el visor 3D; se muestra la imagen del diseño.'); }
+  if (!d.open) return;
+
+  const vista = document.createElement('model-viewer');
+  const atributos = {
+    src: `/static/modelos/${modelo.archivo}.glb`, alt: `${modelo.nombre} con el diseño de ${titulo}`,
+    'camera-controls': '', 'touch-action': 'pan-y', 'interaction-prompt': 'none', 'camera-orbit': '18deg 80deg auto',
+    'shadow-intensity': '1', 'shadow-softness': '0.9', exposure: '1.05', 'environment-image': 'neutral',
+    ar: '', 'ar-modes': 'webxr scene-viewer quick-look',
+  };
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+    Object.assign(atributos, { 'auto-rotate': '', 'auto-rotate-delay': '2500', 'rotation-per-second': '14deg' });
+  for (const [k, v] of Object.entries(atributos)) vista.setAttribute(k, v);
+
+  const material = (nombre) => vista.model?.materials.find(m => m.name === nombre);
+  const aplicarArte = async (archivo) => {
+    const mat = material('estampado');
+    if (!mat) return;
+    const textura = await vista.createTexture(`/api/archivos/${archivo.id}`);
+    mat.pbrMetallicRoughness.baseColorTexture.setTexture(textura);
+    mat.pbrMetallicRoughness.setBaseColorFactor([1, 1, 1, tipo === 'GRABADO' ? 0.88 : 1]);
+  };
+  vista.addEventListener('error', () => respaldo('No se pudo abrir el modelo 3D; se muestra la imagen del diseño.'), { once: true });
+  vista.addEventListener('load', async () => {
+    try {
+      await aplicarArte(arte);
+      estado.remove();
+      vista.classList.add('listo');
+      vista.dataset.arte = String(arte.id);
+      mover(vista, { opacity: [0, 1], scale: [0.94, 1] }, RESORTE_SUAVE);
+    } catch { estado.textContent = 'No se pudo aplicar el arte al modelo.'; }
+  }, { once: true });
+  marco.replaceChildren(vista, estado);
+
+  const grupo = (titulo, ...hijos) => h('div', { class: 'grupo-control', role: 'group', 'aria-label': titulo }, h('span', { class: 'control-titulo', text: titulo }), h('div', { class: 'fila' }, hijos));
+  const elegir = (botones, actual) => botones.forEach(b => b.setAttribute('aria-pressed', b === actual ? 'true' : 'false'));
+  if (imgs.length > 1) {
+    const opciones = imgs.map(f => h('button', { type: 'button', class: 'opcion-arte mini-boton', 'aria-pressed': f === arte ? 'true' : 'false',
+      onclick: async (ev) => { arte = f; elegir(opciones, ev.currentTarget); await aplicarArte(f); vista.dataset.arte = String(f.id); } },
+      h('span', { class: 'corta', text: f.nombre || 'Imagen' })));
+    controles.append(grupo('Arte aplicado', opciones));
+  }
+  if (modelo.colores) {
+    const muestras = modelo.colores.map(([nombre, color], i) => {
+      const punto = h('span'); punto.style.background = color;
+      return h('button', { type: 'button', class: 'muestra', title: nombre, 'aria-label': 'Tela ' + nombre, 'aria-pressed': i === 0 ? 'true' : 'false',
+        onclick: (ev) => { elegir(muestras, ev.currentTarget); material('tela')?.pbrMetallicRoughness.setBaseColorFactor(color); } }, punto);
+    });
+    controles.append(grupo('Color de la tela', muestras));
+  }
+  controles.append(h('button', { type: 'button', class: 'mini-boton vista-inicial', onclick: () => {
+    vista.cameraOrbit = '18deg 80deg auto'; vista.fieldOfView = 'auto'; vista.resetTurntableRotation?.();
+  } }, ic('refrescar'), 'Vista inicial'),
+  h('p', { class: 'muted visor-ayuda', text: 'Arrastre para girar · pellizque o use la rueda para acercar.' }));
 }
 const iniciales = (nombre) => nombre.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0].toUpperCase()).join('');
 
@@ -228,6 +413,8 @@ function dialogo(titulo, contenido, botones) {
   const d = $('#dialogo');
   d.replaceChildren(h('h2', { text: titulo }), contenido, h('div', { class: 'dlg-acciones' }, botones));
   d.showModal();
+  const hoja = matchMedia('(max-width: 860px)').matches;  // en el teléfono el diálogo sube desde abajo
+  mover(d, hoja ? { y: [80, 0], opacity: [0.6, 1] } : { opacity: [0, 1], y: [14, 0], scale: [0.97, 1] }, RESORTE);
   return d;
 }
 
@@ -391,9 +578,9 @@ async function render() {
     const nodo = await ruta[1](...params);
     clearTimeout(silueta);
     if (turno !== renderando) return;  // llegó otra navegación mientras se cargaba
-    vista.classList.toggle('entrar', entrando);
+    vista.classList.toggle('entrar', entrando && !window.Motion);
     vista.replaceChildren(nodo);
-    if (entrando) { window.scrollTo({ top: 0 }); animarNumeros(vista); }
+    if (entrando) { window.scrollTo({ top: 0 }); animarEntrada(vista); animarNumeros(vista); }
   } catch (e) {
     clearTimeout(silueta);
     if (turno !== renderando) return;
@@ -408,6 +595,11 @@ function animarNumeros(raiz) {
   raiz.querySelectorAll('[data-contar]').forEach(el => {
     const final = Number(el.dataset.contar);
     if (!final) return;
+    if (window.Motion) {
+      el.textContent = '0';
+      window.Motion.animate(0, final, { duration: 0.9, ease: [0.2, 0.8, 0.2, 1], delay: 0.1, onUpdate: (v) => { el.textContent = Math.round(v); } });
+      return;
+    }
     const inicio = performance.now(), dur = 700;
     const paso = (t) => {
       const k = Math.min(1, (t - inicio) / dur);
@@ -428,18 +620,24 @@ async function vistaAcceso() {
   const clave = h('input', { id: 'clave', type: 'password', autocomplete: 'current-password', required: true, maxlength: 128 });
   const err = h('p', { class: 'error-campo', role: 'alert' });
   const boton = h('button', { type: 'submit', class: 'primario grande', text: 'Ingresar' });
+  let bastidor = { terminar: () => Promise.resolve() };
   const form = h('form', { class: 'stack', onsubmit: async (ev) => {
     ev.preventDefault(); err.textContent = ''; boton.disabled = true;
     try {
-      yo = await api('POST', '/api/sesion', { identificador: usuario.value.trim(), password: clave.value });
+      const sesion = await api('POST', '/api/sesion', { identificador: usuario.value.trim(), password: clave.value });
+      await Promise.race([bastidor.terminar(), new Promise(r => setTimeout(r, 650))]);
+      yo = sesion;
       location.hash = INICIO[yo.rol];
-    } catch (e) { err.textContent = e.message; clave.value = ''; clave.focus(); }
+    } catch (e) {
+      err.textContent = e.message; clave.value = ''; clave.focus();
+      mover(form.closest('.card'), { x: [0, -10, 9, -6, 4, 0] }, { duration: 0.42, ease: 'easeOut' });
+    }
     finally { boton.disabled = false; }
   } },
     h('div', {}, h('label', { for: 'usuario', text: 'Usuario' }), usuario),
     h('div', {}, h('label', { for: 'clave', text: 'Contraseña' }), clave),
     err, boton);
-  setTimeout(() => usuario.focus(), 0);
+  setTimeout(() => { usuario.focus(); const s = usuario.closest('.acceso'); if (s) bastidor = animarBastidor(s); }, 0);
   const punto = (icono, titulo, texto) => h('li', {}, h('span', { class: 'punto-ic' }, ic(icono)), h('div', {}, h('b', { text: titulo }), h('span', { text: texto })));
   return h('section', { class: 'acceso' },
     h('div', { class: 'acceso-marca' }, ilustracionBastidor(),
@@ -468,7 +666,7 @@ function botonesEtapa(e, { esActual, disenoOk, contexto }) {
   const completar = async (ev) => {
     const boton = ev.currentTarget;
     if (await confirmar('Completar etapa', `¿Confirma que terminó "${e.actividad}"?`, 'Completar'))
-      accion(() => api('POST', `/api/etapas/${e.id}/transicion`, { estado: 'completada' }),
+      accion(async () => { await api('POST', `/api/etapas/${e.id}/transicion`, { estado: 'completada' }); await despedirTarjeta(boton); },
         contexto?.siguiente ? `Listo. Sigue: ${contexto.siguiente}` : 'Etapa completada', boton);
   };
   const faltan = e.materiales_faltantes || [];
@@ -537,7 +735,8 @@ function tarjetaTrabajo(e) {
   const titulo = `${e.codigo} · diseño v${e.diseno_version}`;
   return h('article', { class: 'card trabajo est-' + e.estado + (e.es_actual ? ' actual' : '') + (e.prioridad === 'urgente' ? ' urgente' : '') + (destacada ? ' con-arte' : '') },
     destacada ? h('div', { class: 'arte' }, miniatura(archivo, titulo),
-      h('span', { class: 'arte-etiqueta' }, ic('diseno'), `Diseño v${e.diseno_version} · ${DISENO[e.estado_diseno]}`)) : null,
+      h('span', { class: 'arte-etiqueta' }, ic('diseno'), `Diseño v${e.diseno_version} · ${DISENO[e.estado_diseno]}`),
+      botonVer3D(e.tipo_codigo, e.diseno_imagenes, titulo, 'sobre-arte')) : null,
     h('div', { class: 'trabajo-cuerpo' },
       h('div', { class: 'fila entre' },
         h('a', { class: 'codigo', href: `#/orden/${e.orden_id}`, text: e.codigo }),
@@ -585,7 +784,7 @@ async function vistaMiTrabajo() {
           h('div', {}, h('div', { class: 'area-etiqueta', text: e.area }), h('div', { class: 'actividad', text: e.actividad }),
             h('p', { class: 'muted' }, e.cliente ? e.cliente + ' · ' : '', e.descripcion)),
           h('div', { class: 'meta' }, h('span', { class: 'meta-item' }, ic('calendario'), 'Compromiso ', h('b', { text: fmtFecha(e.fecha_compromiso) }))),
-          h('button', { class: 'primario grande', onclick: (ev) => accion(() => api('POST', `/api/etapas/${e.id}/tomar`), `"${e.actividad}" quedó a su nombre`, ev.currentTarget) },
+          h('button', { class: 'primario grande', onclick: (ev) => { const b = ev.currentTarget; accion(async () => { await api('POST', `/api/etapas/${e.id}/tomar`); await despedirTarjeta(b); }, `"${e.actividad}" quedó a su nombre`, b); } },
             ic('mano'), 'Tomar este trabajo')))))] : null);
 }
 
@@ -791,7 +990,8 @@ async function vistaDiseno() {
         h('button', { class: 'primario', text: 'Aprobar', onclick: (ev) => accion(() => api('POST', `/api/disenos/${o.diseno_id}/revision`, { decision: 'aprobado' }), `Diseño de ${o.codigo} aprobado: producción puede iniciar`, ev.currentTarget) }),
         h('button', { text: 'Pedir corrección', onclick: async (ev) => { const b = ev.currentTarget; const obs = await pedirTexto('Pedir corrección', '¿Qué debe corregirse?', { max: 500, textoBoton: 'Enviar' }); if (obs) accion(() => api('POST', `/api/disenos/${o.diseno_id}/revision`, { decision: 'rechazado', observaciones: obs }), 'Corrección solicitada', b); } }),
       ] : null,
-      o.estado_diseno !== 'pendiente' && puede.registrarDiseno() ? h('button', { onclick: () => dialogoDiseno(o.orden_id) }, ic('mas'), o.diseno_id ? 'Registrar nueva versión' : 'Registrar diseño') : null)));
+      o.estado_diseno !== 'pendiente' && puede.registrarDiseno() ? h('button', { onclick: () => dialogoDiseno(o.orden_id) }, ic('mas'), o.diseno_id ? 'Registrar nueva versión' : 'Registrar diseño') : null,
+      botonVer3D(o.tipo_codigo, o.archivos, `${o.codigo} · versión ${o.version}`))));
   return h('section', {},
     h('div', { class: 'encabezado' }, h('div', {},
       h('h1', { text: porRevisar.length ? `${porRevisar.length} ${porRevisar.length === 1 ? 'diseño espera' : 'diseños esperan'} revisión` : 'No hay diseños por revisar' }),
@@ -1122,6 +1322,7 @@ async function vistaOrden(id) {
       h('p', { text: d.descripcion }),
       d.archivos.length ? h('div', { class: 'galeria' }, d.archivos.map(f => h('figure', {}, miniatura(f, `${o.codigo} · versión ${d.version}`),
         h('figcaption', { title: 'Huella SHA-256: ' + f.sha256, text: `${f.nombre} · ${Math.max(1, Math.round(f.tamano / 1024))} KB · ${f.sha256.slice(0, 8)}` })))) : null,
+      botonVer3D(o.tipo_codigo, d.archivos, `${o.codigo} · versión ${d.version}`, 'mini-boton'),
       d.referencia ? h('p', { class: 'muted' }, 'Archivo fuente: ', d.referencia) : null,
       d.observaciones ? h('div', { class: 'aviso' }, h('b', { text: 'Observaciones: ' }), d.observaciones) : null,
       h('p', { class: 'muted', text: `Registró ${d.registrado_por} · ${fmtHora(d.registrado_en)}${d.revisado_por ? ` — revisó ${d.revisado_por} · ${fmtHora(d.revisado_en)}` : ''}` }),
@@ -1283,12 +1484,23 @@ function pestanas(o, faltantes, paneles) {
     const p = h('div', { role: 'tabpanel', id: 'panel-' + clave, 'aria-labelledby': 'tab-' + clave, class: 'panel', hidden: pestanaOrden.nombre !== clave }, paneles[clave]);
     return p;
   });
+  // La pestaña activa se marca con una píldora que se desliza (Motion); sin Motion, con CSS.
+  const pildora = h('span', { class: 'pildora', 'aria-hidden': 'true' });
+  const ubicar = (animar) => {
+    const b = botones.find(x => x.getAttribute('aria-selected') === 'true');
+    if (!b || !window.Motion || !pildora.isConnected) return;
+    window.Motion.animate(pildora, { x: b.offsetLeft, width: b.offsetWidth + 'px' }, animar && !sinMovimiento() ? RESORTE : { duration: 0 });
+  };
   function elegir(clave) {
     pestanaOrden.nombre = clave;
     botones.forEach(b => { const sel = b.id === 'tab-' + clave; b.setAttribute('aria-selected', sel); b.tabIndex = sel ? 0 : -1; });
     panelesEl.forEach(p => { p.hidden = p.id !== 'panel-' + clave; if (!p.hidden) { p.classList.remove('aparece'); void p.offsetWidth; p.classList.add('aparece'); } });
+    ubicar(true);
   }
-  cont.append(h('div', { class: 'pestanas', role: 'tablist', 'aria-label': 'Secciones de la orden' }, botones), ...panelesEl);
+  cont.append(h('div', { class: 'pestanas', role: 'tablist', 'aria-label': 'Secciones de la orden' }, pildora, botones), ...panelesEl);
+  requestAnimationFrame(() => ubicar(false));
+  const alCambiarTamano = () => { if (!pildora.isConnected) return removeEventListener('resize', alCambiarTamano); ubicar(false); };
+  addEventListener('resize', alCambiarTamano);
   return cont;
 }
 

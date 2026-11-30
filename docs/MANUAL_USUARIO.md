@@ -68,7 +68,7 @@ Su pantalla es **Mi trabajo**: lo que le toca, en qué etapa está y qué sigue.
 ### 3.1 Lo que ve
 - **Saludo y resumen:** "Tiene 1 trabajo para hacer ahora".
 - **Tarjeta del trabajo actual:**
-  - la **imagen del diseño aprobado**, para que sepa exactamente qué producir;
+  - la **imagen del diseño aprobado**, para que sepa exactamente qué producir, con el botón **Ver en 3D** (ver 7.4);
   - el código, el cliente y la actividad;
   - el avance de producción ("35 de 60 buenas", y la merma);
   - el recuadro **Después de esta etapa**, con la actividad y el área a la que pasa el trabajo cuando usted termine;
@@ -235,6 +235,19 @@ Se aceptan solo archivos reales de esos formatos: un archivo renombrado o un SVG
 - **Pedir corrección:** escriba **¿Qué debe corregirse?**. La producción queda bloqueada hasta aprobar una versión nueva.
 
 Solo cuenta la última versión. Una versión revisada ya no se modifica, y una vez iniciada la producción el diseño no cambia.
+
+### 7.4 Ver el diseño en 3D
+
+![Vista 3D de la polera con el escudo bordado](capturas/13_vista_3d.png)
+
+En los trabajos de **bordado** (polera piqué), **sublimación** (camiseta), **letreros** y **grabado** (placa de acrílico), el botón **Ver en 3D** muestra el arte aplicado sobre el producto. Aparece en la tarjeta de **Mi trabajo**, en la mesa de diseño y en cada versión del detalle de la orden.
+
+- **Arrastre** para girar y **pellizque** (o use la rueda del mouse) para acercar. **Vista inicial** vuelve al encuadre original.
+- **Arte aplicado:** si la versión tiene varias imágenes, elija cuál ver sobre el producto. Para el mejor resultado, suba además del diseño completo un **PNG del arte solo, con fondo transparente** y con un nombre que empiece por `arte` (por ejemplo `arte_escudo.png`): el visor lo usa por defecto.
+- **Color de la tela** (poleras): pruebe el arte sobre otros colores antes de producir.
+- En el bordado, el arte se ubica en el **pecho izquierdo**; en la sublimación cubre **todo el frente**; en letreros y placas, **toda la cara**.
+
+Si el equipo no puede mostrar 3D, se ve la imagen del diseño en grande.
 
 ---
 

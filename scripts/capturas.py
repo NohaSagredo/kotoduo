@@ -22,7 +22,7 @@ def ingresar(page, usuario):
     page.wait_for_selector("#barra:not([hidden])"); page.wait_for_timeout(400)
 
 with sync_playwright() as p:
-    b = p.chromium.launch(executable_path=CHROMIUM, headless=True)
+    b = p.chromium.launch(executable_path=CHROMIUM, headless=True, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
     def nueva(movil=False):
         ctx = b.new_context(viewport={"width": 390, "height": 844} if movil else {"width": 1366, "height": 900},
                             device_scale_factor=2, is_mobile=movil, has_touch=movil, locale="es-CL")
@@ -50,6 +50,12 @@ with sync_playwright() as p:
     pg.screenshot(path=OUT / "11_tablero_por_area.png", full_page=True); ctx.close()
     ctx, pg = nueva(); ingresar(pg, "lmunoz"); pg.wait_for_timeout(300)
     pg.screenshot(path=OUT / "12_operario_mi_trabajo_escritorio.png", clip={"x": 0, "y": 0, "width": 1366, "height": 600}); ctx.close()
+
+    # Vista 3D (sin giro automático, para que la captura salga de frente).
+    ctx = b.new_context(viewport={"width": 1366, "height": 900}, device_scale_factor=2, locale="es-CL", reduced_motion="reduce")
+    pg = ctx.new_page(); ingresar(pg, "coordinacion"); pg.goto(URL + "/#/orden/1"); pg.wait_for_selector(".ruta")
+    pg.get_by_role("button", name="Ver en 3D").first.click(); pg.wait_for_selector("model-viewer.listo", timeout=60000); pg.wait_for_timeout(1500)
+    pg.screenshot(path=OUT / "13_vista_3d.png"); ctx.close()
 
     b.close()
 

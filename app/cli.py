@@ -94,9 +94,12 @@ def _asignar(conn, oid, por_area: dict[str, int]):
 def _diseno(conn, oid, autor, descripcion, decision=None, revisor=None, obs=None, archivo=None):
     did = conn.execute("SELECT registrar_diseno(%s, %s, %s, %s) AS id",
                        (oid, autor, descripcion, "Carpeta compartida / Diseños / " + descripcion[:30])).fetchone()["id"]
-    if archivo:
-        conn.execute("SELECT adjuntar_archivo_diseno(%s, %s, %s, 'image/png', %s)",
-                     (did, autor, archivo, (DEMO_ARCHIVOS / archivo).read_bytes()))
+    # Primero la lámina de producción y, si existe, el arte aislado (fondo transparente)
+    # que el visor 3D aplica sobre el producto.
+    for nombre in (archivo, "arte_" + archivo if archivo else None):
+        if nombre and (DEMO_ARCHIVOS / nombre).exists():
+            conn.execute("SELECT adjuntar_archivo_diseno(%s, %s, %s, 'image/png', %s)",
+                         (did, autor, nombre, (DEMO_ARCHIVOS / nombre).read_bytes()))
     if decision:
         conn.execute("SELECT revisar_diseno(%s, %s, %s, %s)", (did, decision, revisor, obs))
 
