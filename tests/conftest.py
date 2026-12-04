@@ -52,6 +52,9 @@ def demo_cargada(uris):
     os.environ["KOTODUO_DEMO_PASSWORD"] = PASSWORD_DEMO
     from app import cli
     cli.demo()
+    # Historial sintético de semanas anteriores (lo usa la vista de indicadores).
+    with psycopg.connect(uris["propietario"], autocommit=True) as c:
+        c.execute((RAIZ / "database" / "demo" / "historico.sql").read_text(encoding="utf-8"))
     return True
 
 

@@ -1,6 +1,6 @@
 # Seguridad
 
-Controles implementados, la amenaza que mitigan y la prueba que los verifica. Referencia: OWASP Top 10 (2021).
+Controles implementados, la amenaza que mitigan y la prueba que los verifica. Referencias: OWASP Top 10 (2021), OWASP ASVS 4.0, Ley 19.628 y Ley 21.719 (protección de datos personales), Ley 21.459 (delitos informáticos).
 
 | # | Control | Amenaza (OWASP) | Dónde | Prueba |
 |---|---|---|---|---|
@@ -25,6 +25,17 @@ Controles implementados, la amenaza que mitigan y la prueba que los verifica. Re
 | 19 | **Orden cerrada inmutable:** ni la API ni la cuenta de la app pueden reabrir, editar ni avanzar una orden entregada o anulada (columna de cierre no concedida + triggers). | Integridad · repudio | migración 007 | CP-NEG-09, 10 |
 | 20 | **Toma de trabajo atómica:** un `UPDATE` condicional asigna la etapa solo si sigue sin responsable y es del área del operario. | Integridad / concurrencia | `tomar_etapa` | CP-NEG-04, 05 |
 | 17 | **Contenedor sin root**, BD publicada solo en `127.0.0.1`, secretos fuera del repositorio (`.env`). | A05 | `Dockerfile`, `compose.yaml` | revisión de configuración |
+| 21 | **Datos personales (Ley 21.719):** aviso de privacidad público; plazos de conservación (sesiones 10 h, intentos de acceso 30 días); exportación de los datos de una persona solo por administración, sin hash ni tokens y registrada en la bitácora. | Privacidad · derecho de acceso y portabilidad | `routers/admin.py`, `#/privacidad` | CP-PRI-01, 02 · CP-E2E-16 |
+| 22 | **Indicadores solo para coordinación y administración**, filtrados en el servidor. | A01 | `routers/indicadores.py` | CP-IND-04 |
+| 23 | **Aislamiento entre orígenes:** `Cross-Origin-Embedder-Policy: require-corp` y `Cross-Origin-Resource-Policy: same-origin`. | A05 · fuga de recursos entre sitios | `main.py` | CP-SEG-03 · escaneo ZAP |
+| 24 | **Dependencias sin vulnerabilidades conocidas:** auditoría con `pip-audit`, Dependabot semanal e integración continua que no deja pasar cambios en rojo. | A06 Componentes vulnerables | `.github/` | `evidencia/seguridad/pip_audit.json` |
+
+## Verificación externa
+
+| Herramienta | Resultado | Evidencia |
+|---|---|---|
+| **OWASP ZAP** (escaneo pasivo `zap-baseline` sobre la imagen Docker 1.1.0) | 0 fallos, 65 controles aprobados, 3 avisos informativos: "comentario sospechoso" (falso positivo: la palabra española *todo* en "todo dato se inserta con textContent"), "contenido no almacenable en caché" (intencional: así cada teléfono recibe la versión nueva al actualizar) y "aplicación web moderna" (informativo). | `evidencia/seguridad/zap_baseline.json` |
+| **pip-audit** (base de vulnerabilidades de PyPI/OSV) | Antes: Starlette 0.46.2 con 7 avisos publicados (AUD-07). Después de actualizar FastAPI a 0.165.1: 0 vulnerabilidades conocidas en las 27 dependencias. | `evidencia/seguridad/pip_audit.json` |
 
 ## Riesgos conocidos y pendientes
 

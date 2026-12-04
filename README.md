@@ -1,5 +1,7 @@
 # Kotoduo · Control de producción
 
+[![Pruebas](https://github.com/NohaSagredo/kotoduo/actions/workflows/pruebas.yml/badge.svg)](https://github.com/NohaSagredo/kotoduo/actions/workflows/pruebas.yml) · versión 1.1.0 · [novedades](CHANGELOG.md)
+
 Aplicación web adaptable a teléfonos para que cada trabajador de Kotoduo sepa **qué trabajo le toca, en qué etapa está cada orden y cuál es la actividad y el área siguiente**, sin depender de la presencia de la encargada de producción.
 
 ## Qué hace
@@ -8,11 +10,15 @@ Aplicación web adaptable a teléfonos para que cada trabajador de Kotoduo sepa 
 |---|---|
 | **Ventas** | Registrar órdenes (normales o urgentes) con productos, especificaciones y materiales necesarios (sin contactos ni montos); elegir el tipo de trabajo que carga la ruta; registrar versiones de diseño **con su imagen o PDF**; corregir productos mientras no comience la producción; registrar la **entrega**. |
 | **Diseño** | Revisar la bandeja de diseños **viendo la imagen** y aprobar o pedir corrección con observaciones. Sin aprobación, producción queda bloqueada. |
-| **Coordinación** | Ver el tablero (en proceso, detenidas con su causa y hace cuánto, atrasadas, urgentes, listas para entregar), ajustar y **reordenar** rutas, asignar responsables, marcar **materiales** disponibles, operar cualquier etapa, **entregar o anular** órdenes. |
+| **Coordinación** | Ver el tablero (en proceso, detenidas con su causa y hace cuánto, atrasadas, urgentes, listas para entregar), ajustar y **reordenar** rutas, asignar responsables, marcar **materiales** disponibles, operar cualquier etapa, **entregar o anular** órdenes. Revisar los **indicadores** del taller. |
 | **Operación** | Ver "Mi trabajo" con la **imagen del diseño** que debe producir: iniciar, detener con tipo de impedimento y motivo, reanudar y completar etapas; registrar unidades buenas y merma; **tomar** trabajo sin responsable de su área; al terminar ve la actividad y el área siguientes. |
-| **Administración** | Crear y desactivar cuentas, cambiar perfiles, gestionar áreas y revisar la bitácora de auditoría. |
+| **Administración** | Crear y desactivar cuentas, cambiar perfiles, gestionar áreas, revisar la bitácora de auditoría, ver los indicadores y **exportar los datos personales** de una persona cuando los pida. |
 
 Todos los perfiles consultan el estado de cualquier orden y su historial (quién, cuándo y por qué), y dejan **notas** en la orden para avisarse entre áreas.
+
+**Indicadores del taller:** cumplimiento de entregas, días del ingreso a la entrega, merma por área, causas de detención y dónde se demora el trabajo (espera, trabajo y detención por área), calculados con lo que ya se registra al trabajar. Cada gráfico trae su tabla de datos.
+
+**Privacidad (Ley 19.628 y Ley 21.719):** aviso de privacidad visible desde el ingreso, minimización de datos (de los clientes solo el nombre), plazos de conservación y exportación de los datos de una persona en un archivo JSON, que queda registrada en la bitácora.
 
 Reglas del negocio que se cumplen en la base de datos (no solo en la pantalla): sin diseño aprobado no se produce; sin materiales no se inicia la etapa; los productos quedan fijos cuando empieza la producción; solo se entrega una orden con todas sus etapas completas; una orden entregada o anulada ya no cambia; el archivo de diseño aprobado no se puede reemplazar.
 
@@ -24,6 +30,8 @@ Reglas del negocio que se cumplen en la base de datos (no solo en la pantalla): 
 cp .env.example .env              # completar POSTGRES_PASSWORD y APP_DB_PASSWORD
 docker compose up -d --build
 docker compose run --rm api python -m app.cli demo   # datos de demostración (opcional)
+# historial sintético de semanas anteriores para los indicadores (opcional)
+docker compose exec -T db psql -U kotoduo -d kotoduo -v ON_ERROR_STOP=1 < database/demo/historico.sql
 ```
 
 Abrir <http://localhost:8000>. Desde un teléfono en la misma red: `http://<IP-del-equipo>:8000`.
@@ -59,10 +67,13 @@ En producción no se carga la demostración: `python -m app.cli crear-admin --id
 ## Pruebas
 
 ```bash
-uv run pytest                                  # 105 casos: funcionales, borde, seguridad, BD, concurrencia y carga
+uv run pytest                                  # 118 casos: funcionales, borde, seguridad, BD, concurrencia, carga, indicadores y privacidad
 uv run python scripts/generar_registro.py      # actualiza docs/REGISTRO_PRUEBAS.md
-uv run --script scripts/prueba_e2e.py          # 14 pasos con navegador real (requiere el servidor local)
+uv run --script scripts/prueba_e2e.py          # 16 pasos con navegador real (requiere el servidor local)
+uvx pip-audit -r requirements.txt              # vulnerabilidades conocidas en las dependencias
 ```
+
+Cada cambio que llega a GitHub ejecuta las pruebas y construye la imagen Docker ([.github/workflows/pruebas.yml](.github/workflows/pruebas.yml)); Dependabot avisa cada semana de dependencias nuevas o con fallas de seguridad. Mantención, respaldos y evolución: [docs/PLAN_MANTENCION.md](docs/PLAN_MANTENCION.md).
 
 ## Tecnologías
 
@@ -83,7 +94,7 @@ app/                 API FastAPI y frontend
   main.py            aplicación, cabeceras de seguridad, manejo de errores
   security.py        contraseñas, sesiones, CSRF, bloqueo por intentos, roles
   modelos.py         validación de entrada (Pydantic)
-  routers/           auth · ordenes (etapas, diseño, historial) · admin (catálogos, cuentas)
+  routers/           auth · ordenes (etapas, diseño, historial) · operacion · indicadores · admin (catálogos, cuentas, datos personales)
   cli.py             crear administrador / cargar demostración
   static/            index.html · app.js · styles.css
     vendor/          Motion y model-viewer (con sus licencias)
@@ -92,11 +103,13 @@ app/                 API FastAPI y frontend
 database/
   migrations/        001 núcleo · 002 flujo completo · 003 permisos · 004 catálogo · 005 índice · 006 producción · 007 operación
   init/              inicialización del contenedor PostgreSQL
+  demo/              historico.sql: semanas anteriores sintéticas para probar los indicadores
 tests/               pruebas automatizadas (pytest) con registro de evidencia
-scripts/             servidor local, prueba E2E, capturas, generador del registro, modelos 3D
+scripts/             servidor local, respaldo diario, prueba E2E, capturas, generador del registro, modelos 3D
 docs/                implementación, modelo de datos, seguridad, plan y registro de pruebas,
                      resultados, equipo, capturas
-evidencia/           resultados.json y e2e.json de la última ejecución
+evidencia/           resultados.json y e2e.json de la última ejecución; seguridad/ (OWASP ZAP, pip-audit)
+.github/             integración continua y Dependabot
 ```
 
 ## Documentación
@@ -108,6 +121,7 @@ evidencia/           resultados.json y e2e.json de la última ejecución
 - [Seguridad](docs/SEGURIDAD.md)
 - [Plan de pruebas](docs/PLAN_PRUEBAS.md) · [Registro de ejecución](docs/REGISTRO_PRUEBAS.md)
 - [Resultados, discrepancias y recomendaciones](docs/RESULTADOS_Y_RECOMENDACIONES.md)
+- [Plan de mantención](docs/PLAN_MANTENCION.md) · [Novedades por versión](CHANGELOG.md)
 - [Trabajo en equipo](docs/EQUIPO.md)
 
 ## Créditos

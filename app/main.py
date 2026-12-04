@@ -13,9 +13,10 @@ from starlette.middleware.gzip import GZipMiddleware
 import psycopg
 from psycopg import errors
 
+from . import VERSION
 from .config import Config
 from .db import crear_pool
-from .routers import admin, auth, operacion, ordenes
+from .routers import admin, auth, indicadores, operacion, ordenes
 
 log = logging.getLogger("kotoduo")
 ESTATICOS = Path(__file__).parent / "static"
@@ -100,7 +101,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
         finally:
             app.state.pool.close()
 
-    app = FastAPI(title="Kotoduo", version="1.0.0", lifespan=ciclo,
+    app = FastAPI(title="Kotoduo", version=VERSION, lifespan=ciclo,
                   docs_url="/api/docs", redoc_url=None, openapi_url="/api/openapi.json")
     app.state.config = config
 
@@ -115,6 +116,11 @@ def crear_app(config: Config | None = None) -> FastAPI:
         h["Referrer-Policy"] = "no-referrer"
         h["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
         h["Cross-Origin-Opener-Policy"] = "same-origin"
+        # Aislamiento entre orígenes (recomendado por OWASP ZAP): la página solo incorpora recursos
+        # propios y sus archivos no pueden incrustarse desde otros sitios.
+        if not request.url.path.startswith("/api/docs"):
+            h["Cross-Origin-Embedder-Policy"] = "require-corp"
+        h["Cross-Origin-Resource-Policy"] = "same-origin"
         if config.cookie_secure:
             h["Strict-Transport-Security"] = "max-age=31536000"
         if request.url.path.startswith("/api/"):
@@ -163,12 +169,13 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(ordenes.router)
     app.include_router(operacion.router)
     app.include_router(admin.router)
+    app.include_router(indicadores.router)
 
     @app.get("/api/salud", tags=["operación"])
     def salud(request: Request) -> dict:
         with request.app.state.pool.connection() as conn:
             conn.execute("SELECT 1")
-        return {"estado": "ok"}
+        return {"estado": "ok", "version": VERSION}
 
     # Solo los archivos estáticos se comprimen (el visor 3D baja de ~1 MB a ~280 KB). Las respuestas
     # de la API no, para no exponer datos de sesión a ataques de compresión (BREACH).

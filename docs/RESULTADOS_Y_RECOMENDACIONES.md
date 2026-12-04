@@ -4,13 +4,16 @@
 
 | Criterio de aceptación (plan §8) | Esperado | Obtenido (última ejecución) | Cumple |
 |---|---|---|:-:|
-| Casos automatizados | 100 % aprobados | 105/105 aprobados | ✅ |
+| Casos automatizados | 100 % aprobados | 118/118 aprobados | ✅ |
 | Matriz de permisos | 0 operaciones fuera de atribución | 9/9 combinaciones con el código esperado; 403 en todas las no permitidas | ✅ |
 | Concurrencia (10 inicios simultáneos de la misma etapa) | 1 aceptado, 9 rechazados, 1 evento | 200 ×1, 409 ×9, 1 evento en historial | ✅ |
 | Estrés de lectura (20 usuarios, 400 solicitudes) | 100 % OK; p95 < 1 s | 400/400 OK; p50 ≈ 60 ms; p95 ≈ 81 ms; ≈ 320 solicitudes/s | ✅ |
 | Estrés de escritura (100 órdenes en paralelo) | 100 % creadas; p95 < 2 s | 100/100; p95 ≈ 41 ms | ✅ |
 | Volumen (5.000 órdenes / 20.000 etapas) | < 1,5 s por consulta | búsqueda 11 ms · filtro 92 ms · indicadores 89 ms · detalle 8 ms | ✅ |
-| Interfaz E2E (navegador real) | 14/14 pasos; 0 errores JS ni bloqueos de CSP | 14/14; 0 errores JS ni bloqueos de CSP | ✅ |
+| Interfaz E2E (navegador real) | 16/16 pasos; 0 errores JS ni bloqueos de CSP | 16/16; 0 errores JS ni bloqueos de CSP | ✅ |
+| Indicadores consistentes | Series de cada gráfico = cifras del resumen | entregas, merma y detenciones cuadran (CP-IND-02) | ✅ |
+| Dependencias | 0 vulnerabilidades conocidas | 0 en 27 paquetes (`pip-audit`), tras corregir AUD-07 | ✅ |
+| Escaneo OWASP ZAP | 0 fallos | 0 fallos, 65 controles aprobados, 3 avisos informativos | ✅ |
 
 Las cifras de rendimiento varían levemente entre ejecuciones; el valor vigente está en [REGISTRO_PRUEBAS.md](REGISTRO_PRUEBAS.md). Se midieron en un equipo de desarrollo con servidor y cliente en la misma máquina, sin latencia de red: sirven para detectar consultas lentas, **no** como capacidad garantizada del servidor de producción.
 
@@ -42,6 +45,16 @@ Revisión del proyecto completo después de tener todas las pruebas en verde, ve
 | AUD-05 | `docker compose up --build` construye la imagen | Muy probablemente fallaría: `uv.lock` (revisión 3, uv 0.12) instalado con uv 0.7.8 y `--frozen` | Versión de uv de la imagen anterior al formato del lockfile. | `requirements.txt` exportado del lockfile e instalado con pip; verificado en un entorno limpio. | Instalación limpia + importación de la app |
 | AUD-06 | Tablas de sesiones e intentos acotadas | Solo se borraban las sesiones vencidas del usuario que ingresaba | Falta de mantención global. | En cada ingreso se borran todas las sesiones vencidas y los intentos de más de 30 días. | Revisión de código |
 
+### Hallazgos de mantención (03-dic-2026)
+
+Primera aplicación del [plan de mantención](PLAN_MANTENCION.md): auditoría de dependencias, escaneo de seguridad y pruebas después de agregar los indicadores.
+
+| ID | Esperado | Obtenido | Causa | Corrección | Verificación |
+|---|---|---|---|---|---|
+| AUD-07 | 0 vulnerabilidades conocidas en las dependencias | `pip-audit`: Starlette 0.46.2 con 7 avisos publicados (PYSEC-2026-161, -248, -249, -1941, -1942, -2280, -2281) | FastAPI 0.115.12 fijaba una versión antigua de Starlette. | FastAPI 0.165.1 (Starlette 1.10.0); `requirements.txt` regenerado desde `uv.lock`; Dependabot semanal para que no vuelva a pasar. | `pip-audit` sin hallazgos; 118/118 y 16/16 |
+| AUD-08 | Escaneo OWASP ZAP sin observaciones de configuración | Aviso "Cross-Origin-Embedder-Policy ausente" en 7 respuestas | Faltaban las cabeceras de aislamiento entre orígenes. | `Cross-Origin-Embedder-Policy: require-corp` y `Cross-Origin-Resource-Policy: same-origin` (salvo `/api/docs`, que usa recursos externos). | CP-SEG-03; nuevo escaneo sin el aviso; vista 3D funcionando (CP-E2E-14) |
+| AUD-09 | Al tomar un trabajo libre aparece "… quedó a su nombre" | Con la base recién creada, el aviso no aparecía y la acción quedaba a medias (2 de 3 ejecuciones) | La animación de salida de la tarjeta se cruzaba con la de entrada y Motion no avisaba que había terminado; la acción esperaba esa animación. | Toda animación tiene un plazo máximo: nunca bloquea una acción. | CP-E2E-11 aprobado en ejecuciones repetidas |
+
 ### Errores en las propias pruebas (no en el sistema)
 
 Para ser transparentes, también se registraron fallos cuyo origen era la prueba y no la aplicación. Se corrigió la prueba solo después de confirmar que el sistema se comportaba bien:
@@ -66,6 +79,7 @@ Para ser transparentes, también se registraron fallos cuyo origen era la prueba
 - **Trazabilidad:** cada cambio de estado deja actor, fecha y motivo; el historial no se puede alterar ni con la cuenta propietaria (CP-BD-02).
 - **Defensa en profundidad:** las reglas críticas se validan en tres capas (interfaz, API y BD). Las pruebas CP-BD-01/03/05 demuestran que aunque se omitiera la API, la BD rechaza los datos o acciones inválidos.
 - **Lógica completa de la operación:** el operario ve la imagen del diseño aprobado en su tarjeta (CP-E2E-13), toma trabajo libre de su área sin esperar a coordinación (CP-NEG-04, CP-E2E-11) y no puede iniciar si faltan materiales (CP-NEG-13). La orden termina con un cierre explícito —entrega o anulación con motivo— que la deja inalterable (CP-NEG-08 a 10).
+- **Indicadores de gestión:** con el historial de demostración (sintético, 13 semanas), el sistema muestra que Confección es el área donde más se demora un trabajo y que cerca de la mitad de ese tiempo es **espera antes de comenzar**, no trabajo; la principal causa de detención es la falta de insumos. Con datos reales, estas son las preguntas que la encargada podrá responder sin planillas (CP-IND-01, CP-E2E-15).
 - **Rendimiento:** con 25 veces más órdenes de las que maneja hoy un taller de este tamaño, las consultas siguen por debajo de 100 ms.
 
 ## 4. Recomendaciones
@@ -73,13 +87,13 @@ Para ser transparentes, también se registraron fallos cuyo origen era la prueba
 | Prioridad | Recomendación | Origen |
 |---|---|---|
 | Alta | **Validar con la contraparte** las rutas modelo (migración 004) y quién aprueba el diseño; hoy son propuestas basadas en los antecedentes. | Preguntas pendientes del levantamiento |
-| Alta | **Prueba piloto de una semana** con 2–3 operarios reales y medir: consultas a la encargada por día, órdenes detenidas y tiempo de detención (el sistema ya registra los datos). | Criterio de éxito: autonomía de los trabajadores |
+| Alta | **Prueba piloto de dos semanas** con 2–3 operarios reales y medir: consultas a la encargada por día, espera por área, detenciones y entregas a tiempo (la vista Indicadores ya los calcula). | Criterio de éxito: autonomía de los trabajadores |
 | Alta | Desplegar detrás de **HTTPS** y `COOKIE_SECURE=true` antes de usarlo fuera de la red del taller. | SEGURIDAD.md |
 | Media | Migrar los trabajos vigentes del Excel con un importador CSV que reutilice las validaciones de la API. | Antecedentes: reemplazo del Excel |
 | Media | Notificaciones (correo/WhatsApp Business) cuando una etapa queda disponible o se detiene. | Reducir la dependencia de la presencia física |
-| Media | Reportes: tiempo por área, merma por área, entregas a tiempo y detenciones por tipo (los datos ya se registran: historial, producción, categorías y cierres). | Datos ya disponibles |
+| ✅ Hecho (1.1.0) | Reportes: tiempo por área, merma por área, entregas a tiempo y detenciones por tipo → vista **Indicadores**. | Datos ya disponibles |
 | Media | Configurar tipos de trabajo y rutas modelo desde Administración (hoy se cargan por migración). | Requisito inicial: plantillas configurables |
 | Baja | Código de orden sugerido, duplicar una orden repetida y hoja de trabajo imprimible con código QR. | Ahorro de digitación |
-| Media | Integración continua: ejecutar `uv run pytest` en cada *push* (GitHub Actions) para que ninguna regresión llegue a `main`. | Las discrepancias DISC-01/04 se detectaron gracias a pruebas automáticas |
+| ✅ Hecho (1.1.0) | Integración continua: pruebas y construcción de la imagen Docker en cada *push* (GitHub Actions) y Dependabot semanal. | Las discrepancias DISC-01/04 se detectaron gracias a pruebas automáticas |
 | Baja | Etapas paralelas y traspaso parcial de unidades a la etapa siguiente (hoy se registra el avance por unidades, pero la etapa siguiente empieza cuando la anterior se completa). | Fuera del alcance actual |
 | Baja | Ampliar las pruebas E2E a Firefox/Safari móvil. | Exclusión del plan |

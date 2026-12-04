@@ -31,6 +31,8 @@ Verificar que Kotoduo cumple las necesidades del negocio (cada trabajador conoce
 | CU-16 | Corregir productos y reordenar la ruta antes de producir | Ventas, coordinación |
 | CU-17 | Materiales e insumos que habilitan el inicio | Coordinación, ventas |
 | CU-18 | Detener con tipo de impedimento | Operación, coordinación |
+| CU-19 | Consultar los indicadores del taller | Coordinación, administración |
+| CU-20 | Consultar el aviso de privacidad y exportar los datos de una persona | Todos (aviso) · administración (exportación) |
 
 ## 4. Estrategia y niveles
 
@@ -44,6 +46,7 @@ Verificar que Kotoduo cumple las necesidades del negocio (cada trabajador conoce
 | Seguridad (OWASP) | Inyección SQL, XSS, cabeceras, tamaño, fugas de información | pytest | `tests/test_05_seguridad.py` |
 | Registro de producción | Reglas de cantidades y permisos | pytest | `tests/test_07_produccion.py` |
 | Operación diaria (CU-12 a 18) | Reglas de negocio, permisos, archivos maliciosos y bloqueos en la BD | pytest + psycopg | `tests/test_08_negocio.py` |
+| Indicadores y datos personales (CU-19, 20) | Cálculo, consistencia entre series, período, permisos, coherencia del historial y exportación | pytest + psycopg | `tests/test_09_gestion.py` |
 | Concurrencia | 10 solicitudes simultáneas sincronizadas con barrera | uvicorn real + hilos | `tests/test_06_concurrencia_carga.py` |
 | Estrés y volumen | 400 lecturas con 20 usuarios; 100 escrituras paralelas; 5.000 órdenes | uvicorn real + hilos | `tests/test_06_concurrencia_carga.py` |
 | Interfaz (E2E) | Recorridos con clics en navegador real, móvil y escritorio | Playwright + Chromium | `scripts/prueba_e2e.py` |
@@ -70,13 +73,15 @@ Verificar que Kotoduo cumple las necesidades del negocio (cada trabajador conoce
 | CU-16 Productos y ruta | CP-NEG-11, 12 |
 | CU-17 Materiales | CP-NEG-13, 14 · CP-E2E-05 |
 | CU-18 Tipo de detención | CP-NEG-15 · CP-E2E-03 |
+| CU-19 Indicadores | CP-IND-01, 02, 03, 04 (5 perfiles), 05 · CP-E2E-15 |
+| CU-20 Privacidad y datos personales | CP-PRI-01, 02 (3 perfiles) · CP-SEG-03 · CP-E2E-16 |
 
-Los 18 casos de uso tienen pruebas positivas y negativas. El detalle de cada caso (datos, resultado esperado y obtenido) está en el [registro de ejecución](REGISTRO_PRUEBAS.md); el docstring de cada función de prueba es su especificación.
+Los 20 casos de uso tienen pruebas positivas y negativas. El detalle de cada caso (datos, resultado esperado y obtenido) está en el [registro de ejecución](REGISTRO_PRUEBAS.md); el docstring de cada función de prueba es su especificación.
 
 ## 6. Entorno y datos de prueba
 
 - **Automatizadas:** cada ejecución crea un PostgreSQL 16 temporal, aplica las **migraciones reales** como propietario y conecta la API con la cuenta de **mínimo privilegio** `kotoduo_app`, igual que en producción. Al terminar, el servidor y sus datos se eliminan.
-- **Datos:** la carga de demostración (`app/cli.py demo`): 8 cuentas de los 5 perfiles y 6 órdenes que cubren todos los estados (en proceso, detenida, esperando diseño, diseño rechazado, completada, sin planificar). Las pruebas crean sus propios registros con prefijos (`FLUJO-`, `BORDE-`, `CARGA-`, `VOL-`) para no interferir entre sí.
+- **Datos:** la carga de demostración (`app/cli.py demo`): 8 cuentas de los 5 perfiles y 6 órdenes que cubren todos los estados (en proceso, detenida, esperando diseño, diseño rechazado, completada, sin planificar), más el historial sintético `database/demo/historico.sql` (46 órdenes cerradas en 13 semanas, semilla fija) para los indicadores. Las pruebas crean sus propios registros con prefijos (`FLUJO-`, `BORDE-`, `CARGA-`, `VOL-`) para no interferir entre sí.
 - **E2E:** servidor local reiniciado (`scripts/servidor_local.py --reiniciar`) y Chromium sin interfaz en tamaños de teléfono (390×844) y escritorio (1366×900).
 
 ## 7. Protocolo de ejecución
@@ -98,7 +103,9 @@ Los 18 casos de uso tienen pruebas positivas y negativas. El detalle de cada cas
 | Estrés de escritura (100 órdenes paralelas) | 100 % creadas; p95 < 2 s |
 | Volumen (5.000 órdenes) | Consultas del tablero y del detalle < 1,5 s |
 | Interfaz | Todos los pasos E2E aprobados y 0 errores de JavaScript |
+| Indicadores | Las series de cada gráfico suman lo mismo que las cifras del resumen |
+| Dependencias | 0 vulnerabilidades conocidas (`pip-audit`) |
 
 ## 9. Resultado de la última ejecución
 
-105/105 ejecuciones automatizadas y 13/13 pasos E2E aprobados. Ver [REGISTRO_PRUEBAS.md](REGISTRO_PRUEBAS.md) y el análisis en [RESULTADOS_Y_RECOMENDACIONES.md](RESULTADOS_Y_RECOMENDACIONES.md).
+118/118 ejecuciones automatizadas y 16/16 pasos E2E aprobados. En GitHub, las pruebas automatizadas se ejecutan en cada cambio (`.github/workflows/pruebas.yml`). Ver [REGISTRO_PRUEBAS.md](REGISTRO_PRUEBAS.md) y el análisis en [RESULTADOS_Y_RECOMENDACIONES.md](RESULTADOS_Y_RECOMENDACIONES.md).

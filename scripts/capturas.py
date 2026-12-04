@@ -44,7 +44,7 @@ with sync_playwright() as p:
     ctx, pg = nueva(); ingresar(pg, "diseno"); pg.screenshot(path=OUT / "06_diseno_bandeja.png", full_page=True); ctx.close()
     ctx, pg = nueva(); ingresar(pg, "ventas"); pg.goto(URL + "/#/nueva"); pg.wait_for_selector("#n-codigo")
     pg.select_option("#n-tipo", label="Bordado industrial"); pg.wait_for_timeout(200); pg.screenshot(path=OUT / "07_ventas_nueva_orden.png", full_page=True); ctx.close()
-    ctx, pg = nueva(); ingresar(pg, "admin"); pg.goto(URL + "/#/admin"); pg.wait_for_selector(".tabla"); pg.wait_for_timeout(300); pg.screenshot(path=OUT / "08_admin.png", full_page=True); ctx.close()
+    ctx, pg = nueva(); ingresar(pg, "admin"); pg.goto(URL + "/#/admin"); pg.wait_for_selector(".tabla"); pg.wait_for_timeout(800); pg.mouse.wheel(0, 4000); pg.wait_for_timeout(1500); pg.evaluate("scrollTo(0, 0)"); pg.mouse.move(0, 0); pg.wait_for_timeout(500); pg.screenshot(path=OUT / "08_admin.png", full_page=True); ctx.close()
     ctx, pg = nueva(True); ingresar(pg, "coordinacion"); pg.screenshot(path=OUT / "09_tablero_movil.png", full_page=True); ctx.close()
     ctx, pg = nueva(); ingresar(pg, "coordinacion"); pg.get_by_role("button", name="Por área").click(); pg.wait_for_timeout(400)
     pg.screenshot(path=OUT / "11_tablero_por_area.png", full_page=True); ctx.close()
@@ -56,6 +56,14 @@ with sync_playwright() as p:
     pg = ctx.new_page(); ingresar(pg, "coordinacion"); pg.goto(URL + "/#/orden/1"); pg.wait_for_selector(".ruta")
     pg.get_by_role("button", name="Ver en 3D").first.click(); pg.wait_for_selector("model-viewer.listo", timeout=60000); pg.wait_for_timeout(1500)
     pg.screenshot(path=OUT / "13_vista_3d.png"); ctx.close()
+
+    ctx, pg = nueva(); ingresar(pg, "coordinacion"); pg.goto(URL + "/#/indicadores"); pg.wait_for_selector(".graficos"); pg.mouse.move(0, 0); pg.wait_for_timeout(1500)
+    pg.screenshot(path=OUT / "14_indicadores.png", full_page=True); ctx.close()
+    ctx, pg = nueva(True); pg.goto(URL + "/#/privacidad"); pg.wait_for_selector(".privacidad"); pg.wait_for_timeout(800)
+    pg.screenshot(path=OUT / "15_privacidad_movil.png"); ctx.close()
+    ctx, pg = nueva(True); ingresar(pg, "coordinacion"); pg.goto(URL + "/#/indicadores"); pg.wait_for_selector(".graficos"); pg.wait_for_timeout(1500)
+    pg.evaluate("scrollTo(0, document.querySelector('.cifras').getBoundingClientRect().top + scrollY - 84)"); pg.wait_for_timeout(1200)
+    pg.screenshot(path=OUT / "16_indicadores_movil.png"); ctx.close()
 
     b.close()
 

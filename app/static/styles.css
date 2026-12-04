@@ -1567,3 +1567,75 @@ main > section > .centinela-filtros + .barra-filtros { margin-top: 20px; }
 }
 .acceso-marca h2, h1 { text-wrap: balance; }
 .acceso-marca h2 { max-width: 15ch; }
+
+/* ===================================================================================
+   Indicadores de gestión y aviso de privacidad (v1.1)
+   Series de los gráficos validadas para daltonismo (ΔE ≥ 8 en protán, deután y tritán) en
+   modo claro y oscuro. Como algunos tonos quedan bajo 3:1 sobre blanco, cada gráfico lleva
+   leyenda con texto, valores escritos y su tabla de datos.
+   =================================================================================== */
+:root {
+  --s-espera: #00b894; --s-trabajo: #257de0; --s-detenida: #f47230;
+  --s-ok: #257de0; --s-alerta: #f47230;  /* a tiempo / atrasada: azul y naranja (rojo y verde se confunden con deuteranopía) */
+}
+@media (prefers-color-scheme: dark) {
+  :root { --s-espera: #00a888; --s-trabajo: #338ced; --s-detenida: #e76624; --s-ok: #338ced; --s-alerta: #e76624; }
+}
+.cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 14px; }
+.cifra { display: grid; gap: 6px; padding: 16px 18px; border-radius: 18px; }
+.cifra-tit { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 600; color: var(--texto-2); }
+.cifra-tit .ic { width: 18px; height: 18px; color: var(--azul-2); }
+.cifra b { font-family: var(--display); font-size: 38px; font-weight: 700; letter-spacing: -.04em; line-height: 1; }
+.cifra b small { font-size: 15px; font-weight: 600; letter-spacing: 0; margin-left: 4px; color: var(--texto-2); }
+.cifra-det { font-size: 12.5px; color: var(--texto-3); }
+.hallazgo { margin-bottom: 14px; }
+.graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 14px; }
+.grafico { display: grid; align-content: start; gap: 10px; }
+.grafico h2 { margin: 0; font-size: 17px; }
+.grafico .sub { margin: 0; }
+.svg-grafico { width: 100%; height: auto; overflow: visible; font-family: inherit; }
+.svg-grafico .marca.s-espera { fill: var(--s-espera); }
+.svg-grafico .marca.s-trabajo { fill: var(--s-trabajo); }
+.svg-grafico .marca.s-detenida { fill: var(--s-detenida); }
+.svg-grafico .marca.s-ok { fill: var(--s-ok); }
+.svg-grafico .marca.s-alerta { fill: var(--s-alerta); }
+.svg-grafico .eje-etq { font-size: 13px; fill: var(--texto-2); }
+.svg-grafico .valor-etq { font-size: 13px; font-weight: 600; fill: var(--texto); }
+.svg-grafico .grilla { stroke: var(--linea); stroke-width: 1; }
+.svg-grafico .eje { stroke: var(--linea-fuerte); stroke-width: 1; }
+.svg-grafico .zona { fill: transparent; }
+.fila-grafico { outline: none; cursor: default; }
+.fila-grafico:hover .zona, .fila-grafico:focus-visible .zona { fill: color-mix(in srgb, var(--azul-2) 8%, transparent); }
+.fila-grafico:focus-visible .zona { stroke: var(--texto); stroke-width: 2; }
+.leyenda { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; color: var(--texto-2); }
+.leyenda li { display: flex; align-items: center; gap: 6px; }
+.serie-muestra { display: inline-block; flex: none; width: 12px; height: 12px; min-height: 0; padding: 0; border-radius: 3px; }
+.serie-muestra.s-espera { background: var(--s-espera); }
+.serie-muestra.s-trabajo { background: var(--s-trabajo); }
+.serie-muestra.s-detenida { background: var(--s-detenida); }
+.serie-muestra.s-ok { background: var(--s-ok); }
+.serie-muestra.s-alerta { background: var(--s-alerta); }
+.tip-grafico {
+  position: fixed; z-index: 60; transform: translate(-50%, -100%); max-width: 280px; padding: 8px 10px;
+  border-radius: 8px; background: var(--texto); color: var(--superficie); font-size: 12.5px; line-height: 1.35;
+  pointer-events: none; opacity: 0; transition: opacity .12s;
+}
+.tip-grafico.visible { opacity: 1; }
+.datos-grafico summary { cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--texto-2); }
+.datos-grafico table { margin-top: 8px; }
+.tabla.compacta th, .tabla.compacta td { padding: 6px 8px; font-size: 12.5px; }
+.vacio-grafico { padding: 24px 0; text-align: center; }
+.pie-acceso { display: flex; align-items: center; gap: 6px; margin: 14px 0 0; font-size: 12.5px; color: var(--texto-3); }
+.pie-acceso .ic { width: 16px; height: 16px; }
+.privacidad { display: grid; gap: 14px; max-width: 860px; }
+.privacidad .encabezado { margin-bottom: 0; }
+.privacidad h2 { margin: 0; font-size: 17px; }
+.privacidad p { margin: 0; line-height: 1.55; }
+.lista-texto { margin: 0; padding-left: 20px; display: grid; gap: 6px; line-height: 1.5; }
+.version-app { font-family: var(--mono); font-size: 11.5px; }
+@media (max-width: 600px) {
+  .cifras { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .cifra { padding: 14px; }
+  .cifra b { font-size: 30px; }
+  .cifra-det { font-size: 12px; }
+}

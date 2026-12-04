@@ -1,0 +1,8 @@
+{
+  "herramienta": "pip-audit (base de datos PyPI/OSV)",
+  "fecha": "2026-12-03T22:26:29-03:00",
+  "archivo": "requirements.txt",
+  "paquetes_revisados": 27,
+  "vulnerables": [],
+  "antes": "starlette 0.46.2 con 7 avisos (PYSEC-2026-161, -248, -249, -1941, -1942, -2280, -2281); corregido actualizando FastAPI 0.115.12 → 0.165.1 (Starlette 1.10.0)"
+}

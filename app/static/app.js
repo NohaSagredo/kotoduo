@@ -59,6 +59,9 @@ const ICONOS = {
   mano: ['M18 11V6a2 2 0 0 0-4 0v5', 'M14 10V4a2 2 0 0 0-4 0v6', 'M10 10.5V6a2 2 0 0 0-4 0v8', 'M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15'],
   usuario: ['M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2', 'M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0'],
   cubo: ['M12 2 21 7v10l-9 5-9-5V7z', 'm3 7 9 5 9-5', 'M12 12v10'],
+  grafico: ['M3 3v18h18', 'M7 15v2', 'M11 10v7', 'M15 12v5', 'M19 6v11'],
+  escudo: ['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10'],
+  descargar: ['M12 3v12', 'm7 10 5 5 5-5', 'M5 21h14'],
   basura: ['M3 6h18', 'M8 6V4h8v2', 'M19 6l-1 14H6L5 6', 'M10 11v6', 'M14 11v6'],
 };
 function ic(nombre, clase = '') {
@@ -112,7 +115,11 @@ const RESORTE = { type: 'spring', stiffness: 300, damping: 28 };
 const RESORTE_SUAVE = { type: 'spring', stiffness: 170, damping: 24 };
 function mover(el, keyframes, opciones = RESORTE) {
   if (sinMovimiento() || !el || el.length === 0) return Promise.resolve();
-  try { return Promise.resolve(window.Motion.animate(el, keyframes, opciones)).catch(() => {}); }
+  // Una animación nunca debe bloquear una acción: si Motion no avisa que terminó (por ejemplo, porque
+  // se cruzó con la animación de entrada del mismo elemento), se continúa igual al vencer el plazo.
+  const retraso = typeof opciones.delay === 'number' ? opciones.delay : 0.6;  // un escalonado (función) se cubre con 0,6 s
+  const plazo = new Promise(r => setTimeout(r, ((opciones.duration || 0.8) + retraso) * 1000 + 300));
+  try { return Promise.race([Promise.resolve(window.Motion.animate(el, keyframes, opciones)).catch(() => {}), plazo]); }
   catch { return Promise.resolve(); }
 }
 if (!sinMovimiento()) document.documentElement.classList.add('con-motion');
@@ -317,7 +324,7 @@ const DISENO = { sin_diseno: 'Sin diseño', pendiente: 'Por revisar', aprobado: 
 const ACCIONES = { crear: 'Creó', editar: 'Editó', agregar_etapa: 'Agregó etapa', editar_etapa: 'Modificó etapa', eliminar_etapa: 'Eliminó etapa', registrar_diseno: 'Registró diseño', revisar_diseno: 'Revisó diseño', inicio_sesion: 'Inició sesión', cierre_sesion: 'Cerró sesión', cambio_password: 'Cambió contraseña',
   tomar_etapa: 'Tomó etapa', mover_etapa: 'Reordenó etapa', entregar: 'Registró entrega', anular: 'Anuló la orden', adjuntar_archivo: 'Adjuntó archivo de diseño',
   agregar_material: 'Agregó material', marcar_material: 'Actualizó material', quitar_material: 'Quitó material',
-  agregar_producto: 'Agregó producto', editar_producto: 'Editó producto', quitar_producto: 'Quitó producto' };
+  exportar_datos: 'Exportó datos personales', agregar_producto: 'Agregó producto', editar_producto: 'Editó producto', quitar_producto: 'Quitó producto' };
 
 const puede = {
   crearOrden: () => ['administracion', 'coordinacion', 'ventas'].includes(yo?.rol),
@@ -507,11 +514,14 @@ function confirmar(titulo, mensaje, textoBoton = 'Confirmar') {
 }
 
 function dialogoCuenta() {
+  const version = h('span', { class: 'version-app', text: 'Kotoduo' });
+  apiSinCarga('GET', '/api/salud').then(r => { version.textContent = `Kotoduo v${r.version}`; }).catch(() => {});
   const actual = h('input', { type: 'password', id: 'pw-actual', autocomplete: 'current-password' });
   const nueva = h('input', { type: 'password', id: 'pw-nueva', autocomplete: 'new-password', minlength: 10 });
   const err = h('p', { class: 'error-campo' });
   const d = dialogo('Mi cuenta', h('div', { class: 'stack' },
     h('p', { class: 'sub' }, yo.nombre, ' · ', ROLES[yo.rol], ' · usuario ', h('b', { text: yo.identificador })),
+    h('p', { class: 'muted' }, h('a', { href: '#/privacidad', onclick: () => d.close(), text: 'Aviso de privacidad y sus derechos' }), ' · ', version),
     h('div', {}, h('label', { for: 'pw-actual', text: 'Contraseña actual' }), actual),
     h('div', {}, h('label', { for: 'pw-nueva', text: 'Nueva contraseña (mínimo 10 caracteres)' }), nueva, err),
   ), [
@@ -538,6 +548,7 @@ const NAV = [
   { href: '#/tablero', texto: 'Tablero', icono: 'tablero', roles: ['coordinacion', 'administracion', 'ventas', 'diseno', 'operacion'] },
   { href: '#/diseno', texto: 'Diseño', icono: 'diseno', roles: ['diseno', 'administracion', 'coordinacion', 'ventas'] },
   { href: '#/nueva', texto: 'Nueva orden', icono: 'nueva', roles: ['ventas', 'coordinacion', 'administracion'] },
+  { href: '#/indicadores', texto: 'Indicadores', icono: 'grafico', roles: ['coordinacion', 'administracion'] },
   { href: '#/admin', texto: 'Administración', icono: 'admin', roles: ['administracion'] },
 ];
 const INICIO = { operacion: '#/mi-trabajo', diseno: '#/diseno', ventas: '#/tablero', coordinacion: '#/tablero', administracion: '#/tablero' };
@@ -564,6 +575,8 @@ const RUTAS = [
   [/^#\/nueva$/, vistaNuevaOrden],
   [/^#\/orden\/(\d+)$/, vistaOrden],
   [/^#\/admin$/, vistaAdmin],
+  [/^#\/indicadores$/, vistaIndicadores],
+  [/^#\/privacidad$/, vistaPrivacidad],
 ];
 
 let renderando = 0;
@@ -578,13 +591,15 @@ function esqueleto() {
     h('div', { class: 'card stack' }, Array.from({ length: 5 }, (_, i) => linea(`${90 - i * 9}%`, 16))));
 }
 
+const PUBLICAS = ['#/acceso', '#/privacidad'];  // se ven sin iniciar sesión
+
 async function render() {
   const turno = ++renderando;
   const vista = $('#vista');
   const clave = location.hash.split('?')[0];
   entrando = clave !== rutaAnterior;
   rutaAnterior = clave;
-  if (!yo && location.hash !== '#/acceso') {
+  if (!yo && !PUBLICAS.includes(location.hash)) {
     try { yo = await api('GET', '/api/sesion'); } catch { yo = null; }
     if (!yo) { location.hash = '#/acceso'; return; }
   }
@@ -676,7 +691,8 @@ async function vistaAcceso() {
       h('div', { class: 'logo solo-movil' }, logo('claro')),
       h('h1', { text: 'Ingreso al taller' }),
       h('p', { class: 'sub', text: 'Use la cuenta que le entregó administración.' }),
-      form)));
+      form,
+      h('p', { class: 'pie-acceso' }, ic('escudo'), h('a', { href: '#/privacidad', text: 'Aviso de privacidad' }), ': qué datos guardamos y para qué.'))));
 }
 
 // ------------------------------------------------------------------ mi trabajo (operario)
@@ -1594,6 +1610,202 @@ function dialogoProducto(ordenId, linea) {
   });
 }
 
+// ------------------------------------------------------------------ indicadores de gestión
+/* Gráficos SVG dibujados con DOM (sin librerías ni innerHTML). Cada uno trae su tabla de datos
+ * (accesible y para quien no distingue colores), leyenda con texto y detalle al pasar el mouse o
+ * al enfocarlo con el teclado. Los colores se validaron para daltonismo en modo claro y oscuro. */
+let periodoIndicadores = 90;
+const num = (v, dec = 0) => v === null || v === undefined ? '—' : Number(v).toLocaleString('es-CL', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+const horas = (v) => v >= 48 ? `${num(v / 24, 1)} días` : `${num(v, 1)} h`;
+
+let tipGrafico;
+function mostrarTip(ev, texto) {
+  if (!tipGrafico) { tipGrafico = h('div', { class: 'tip-grafico', role: 'tooltip' }); document.body.append(tipGrafico); }
+  tipGrafico.textContent = texto;
+  const r = ev.currentTarget.getBoundingClientRect();
+  const x = ev.clientX ?? (r.left + r.width / 2), y = ev.clientY ?? r.top;
+  tipGrafico.style.left = Math.min(window.innerWidth - 12, Math.max(12, x)) + 'px';
+  tipGrafico.style.top = (y - 10) + 'px';
+  tipGrafico.classList.add('visible');
+}
+const ocultarTip = () => tipGrafico?.classList.remove('visible');
+/* Marca interactiva: el área sensible es la marca más un margen (o toda la fila). */
+function conTip(el, texto) {
+  el.setAttribute('tabindex', '0');
+  el.setAttribute('aria-label', texto);
+  el.addEventListener('pointermove', (ev) => mostrarTip(ev, texto));
+  el.addEventListener('pointerleave', ocultarTip);
+  el.addEventListener('focus', (ev) => mostrarTip(ev, texto));
+  el.addEventListener('blur', ocultarTip);
+  return el;
+}
+const leyenda = (series) => h('ul', { class: 'leyenda' }, series.map(([clase, texto]) =>
+  h('li', {}, h('span', { class: 'serie-muestra ' + clase, 'aria-hidden': 'true' }), texto)));
+const tablaDatos = (cabeceras, filas) => h('details', { class: 'datos-grafico' }, h('summary', { text: 'Ver tabla de datos' }),
+  h('table', { class: 'tabla compacta' }, h('thead', {}, h('tr', {}, cabeceras.map(c => h('th', { text: c })))),
+    h('tbody', {}, filas.map(f => h('tr', {}, f.map(c => h('td', { text: c })))))));
+const tarjetaGrafico = (titulo, bajada, ...contenido) => h('article', { class: 'card grafico' },
+  h('h2', { text: titulo }), h('p', { class: 'sub', text: bajada }), ...contenido);
+const sinDatos = () => h('p', { class: 'muted vacio-grafico', text: 'Sin datos en este período.' });
+
+/* Barras horizontales apiladas: una fila por categoría, segmentos separados por 2 px. */
+function barrasHorizontales(filas, series, { formato, total = true, etiqueta }) {
+  // En el teléfono el gráfico se dibuja más angosto para que el texto conserve su tamaño legible.
+  const angosto = window.innerWidth < 600;
+  const ANCHO = angosto ? 360 : 520, ETQ = angosto ? 132 : 150, FILA = 34, ALTO_BARRA = 18, DER = angosto ? 96 : 116;
+  const corta = (t) => angosto && t.length > 17 ? t.slice(0, 16) + '…' : t;
+  const max = Math.max(...filas.map(f => series.reduce((a, [k]) => a + (f[k] || 0), 0)), 0.0001);
+  const escala = (ANCHO - ETQ - DER) / max;
+  const alto = filas.length * FILA + 8;
+  const g = svg('svg', { viewBox: `0 0 ${ANCHO} ${alto}`, class: 'svg-grafico', role: 'img', 'aria-label': etiqueta });
+  filas.forEach((f, i) => {
+    const y = i * FILA + 4;
+    const fila = svg('g', { class: 'fila-grafico' });
+    fila.append(svg('text', { x: ETQ - 10, y: y + ALTO_BARRA / 2 + 1, class: 'eje-etq', 'text-anchor': 'end', 'dominant-baseline': 'middle' }, document.createTextNode(corta(f.etiqueta))));
+    let x = ETQ;
+    const visibles = series.filter(([k]) => f[k] > 0);
+    visibles.forEach(([k, clase], j) => {
+      const w = Math.max(2, f[k] * escala - (j < visibles.length - 1 ? 2 : 0));
+      // Solo el último segmento lleva las puntas redondeadas (4 px), el inicio queda en la base.
+      const ultimo = j === visibles.length - 1;
+      fila.append(svg('path', { class: 'marca ' + clase, d: ultimo
+        ? `M${x},${y}h${Math.max(0, w - 4)}a4,4 0 0 1 4,4v${ALTO_BARRA - 8}a4,4 0 0 1 -4,4h${-Math.max(0, w - 4)}z`
+        : `M${x},${y}h${w}v${ALTO_BARRA}h${-w}z` }));
+      x += w + 2;
+    });
+    if (total) fila.append(svg('text', { x: x + 6, y: y + ALTO_BARRA / 2 + 1, class: 'valor-etq', 'dominant-baseline': 'middle' }, document.createTextNode(formato(f))));
+    fila.append(svg('rect', { x: 0, y: y - 6, width: ANCHO, height: FILA, class: 'zona' }));
+    g.append(conTip(fila, `${f.etiqueta}: ${f.tip}`));
+  });
+  return g;
+}
+
+/* Columnas apiladas por semana (a tiempo abajo, atrasadas arriba). */
+function columnasSemanas(semanas) {
+  const ANCHO = window.innerWidth < 600 ? 360 : 520, ALTO = 230, IZQ = 30, ABAJO = 26, ARRIBA = 14;
+  const max = Math.max(...semanas.map(s => s.a_tiempo + s.atrasadas), 1);
+  const paso = (ANCHO - IZQ) / semanas.length, w = Math.min(36, paso - 8);
+  const ey = (v) => ALTO - ABAJO - v * (ALTO - ABAJO - ARRIBA) / max;
+  const g = svg('svg', { viewBox: `0 0 ${ANCHO} ${ALTO}`, class: 'svg-grafico', role: 'img',
+    'aria-label': 'Entregas por semana, a tiempo y atrasadas' });
+  const marcas = max <= 4 ? max : 4;
+  for (let k = 0; k <= marcas; k++) {
+    const v = Math.round(max * k / marcas), y = ey(v);
+    g.append(svg('line', { x1: IZQ, x2: ANCHO, y1: y, y2: y, class: 'grilla' }),
+      svg('text', { x: IZQ - 8, y, class: 'eje-etq', 'text-anchor': 'end', 'dominant-baseline': 'middle' }, document.createTextNode(v)));
+  }
+  semanas.forEach((s, i) => {
+    const x = IZQ + i * paso + (paso - w) / 2;
+    const col = svg('g', { class: 'fila-grafico' });
+    const yA = ey(s.a_tiempo), yT = ey(s.a_tiempo + s.atrasadas);
+    const base = ALTO - ABAJO;
+    if (s.a_tiempo) col.append(svg('path', { class: 'marca s-ok', d: s.atrasadas
+      ? `M${x},${base}V${yA}h${w}V${base}z`
+      : `M${x},${base}V${yA + 4}a4,4 0 0 1 4,-4h${w - 8}a4,4 0 0 1 4,4V${base}z` }));
+    if (s.atrasadas) {
+      const fondo = s.a_tiempo ? yA - 2 : base;
+      col.append(svg('path', { class: 'marca s-alerta', d: `M${x},${fondo}V${yT + 4}a4,4 0 0 1 4,-4h${w - 8}a4,4 0 0 1 4,4V${fondo}z` }));
+    }
+    const fecha = new Date(s.semana + 'T12:00:00');
+    if (i % Math.ceil(semanas.length / (ANCHO < 400 ? 5 : 8)) === 0)
+      col.append(svg('text', { x: x + w / 2, y: ALTO - 8, class: 'eje-etq', 'text-anchor': 'middle' },
+        document.createTextNode(fecha.toLocaleDateString('es-CL', { day: 'numeric', month: 'short' }))));
+    col.append(svg('rect', { x: IZQ + i * paso, y: ARRIBA, width: paso, height: ALTO - ARRIBA - ABAJO, class: 'zona' }));
+    g.append(conTip(col, `Semana del ${fecha.toLocaleDateString('es-CL', { day: 'numeric', month: 'long' })}: ${s.a_tiempo} a tiempo, ${s.atrasadas} atrasadas`));
+  });
+  g.append(svg('line', { x1: IZQ, x2: ANCHO, y1: ALTO - ABAJO, y2: ALTO - ABAJO, class: 'eje' }));
+  return g;
+}
+
+function cifra(titulo, valor, detalle, icono, dec = 0, sufijo = '') {
+  return h('div', { class: 'cifra card' },
+    h('span', { class: 'cifra-tit' }, ic(icono), titulo),
+    h('b', {}, valor === null ? '—' : num(valor, dec), sufijo ? h('small', { text: sufijo }) : null),
+    h('span', { class: 'cifra-det', text: detalle }));
+}
+
+async function vistaIndicadores() {
+  if (!puede.planificar()) throw new Error('Solo coordinación y administración ven los indicadores.');
+  const d = await api('GET', `/api/indicadores?dias=${periodoIndicadores}`);
+  const r = d.resumen;
+  const periodo = (dias, texto) => h('button', { type: 'button', class: 'segmento', 'aria-pressed': periodoIndicadores === dias ? 'true' : 'false',
+    onclick: () => { periodoIndicadores = dias; render(); } }, texto);
+
+  const tiempos = d.por_area.map(a => ({ etiqueta: a.area, espera: a.espera_h, trabajo: a.trabajo_h, detenida: a.detenida_h,
+    tip: `espera ${horas(a.espera_h)}, trabajo ${horas(a.trabajo_h)}, detenida ${horas(a.detenida_h)} (promedio de ${a.etapas} etapas)` }));
+  const merma = d.merma.map(m => ({ etiqueta: m.area, tasa: m.tasa, merma: m.merma, buenas: m.buenas,
+    tip: `${num(m.tasa, 1)} % de merma: ${num(m.merma)} unidades perdidas de ${num(m.buenas + m.merma)}` }));
+  const det = d.detenciones.map(x => ({ etiqueta: CATEGORIAS[x.categoria] || x.categoria, horas: x.horas, veces: x.veces,
+    tip: `${x.veces} ${x.veces === 1 ? 'detención' : 'detenciones'}, ${horas(x.horas)} en total` }));
+  const cuello = d.por_area[0];
+
+  return h('section', {},
+    h('div', { class: 'encabezado' }, h('div', {},
+      h('h1', { text: 'Indicadores del taller' }),
+      h('p', { class: 'sub', text: 'Calculados con lo que el taller ya registra al trabajar: no hay que digitar nada más.' })),
+      h('div', { class: 'segmentado', role: 'group', 'aria-label': 'Período' },
+        periodo(30, '30 días'), periodo(90, '90 días'), periodo(365, '12 meses'))),
+    h('div', { class: 'cifras' },
+      cifra('Entregas a tiempo', r.cumplimiento, `${r.a_tiempo} de ${r.entregadas} órdenes entregadas`, 'entrega', 1, '%'),
+      cifra('Del ingreso a la entrega', r.dias_promedio, 'días en promedio por orden', 'reloj', 1, 'días'),
+      cifra('Merma', r.tasa_merma, `${num(r.unidades_merma)} de ${num(r.unidades_buenas + r.unidades_merma)} unidades`, 'alerta', 1, '%'),
+      cifra('Detenciones', r.detenciones, r.anuladas ? `${r.anuladas} órdenes anuladas en el período` : 'etapas detenidas con motivo', 'pausa')),
+    cuello ? h('div', { class: 'aviso info hallazgo' }, ic('grafico'), h('span', {},
+      h('b', { text: `${cuello.area} es donde más se demora un trabajo: ` }),
+      `${horas(cuello.espera_h + cuello.trabajo_h + cuello.detenida_h)} por etapa en promedio, de las que ${horas(cuello.espera_h)} son espera antes de comenzar.`)) : null,
+    h('div', { class: 'graficos' },
+      tarjetaGrafico('Dónde se demora el trabajo', 'Promedio por etapa terminada en cada área: espera antes de iniciar, trabajo y tiempo detenida.',
+        tiempos.length ? [leyenda([['s-espera', 'Espera'], ['s-trabajo', 'Trabajo'], ['s-detenida', 'Detenida']]),
+          barrasHorizontales(tiempos, [['espera', 's-espera'], ['trabajo', 's-trabajo'], ['detenida', 's-detenida']],
+            { formato: (f) => horas(f.espera + f.trabajo + f.detenida), etiqueta: 'Tiempo promedio por área' }),
+          tablaDatos(['Área', 'Espera', 'Trabajo', 'Detenida', 'Etapas'], d.por_area.map(a => [a.area, horas(a.espera_h), horas(a.trabajo_h), horas(a.detenida_h), a.etapas]))] : sinDatos()),
+      tarjetaGrafico('Entregas por semana', 'Órdenes entregadas, según si se cumplió la fecha comprometida.',
+        d.entregas_semana.length ? [leyenda([['s-ok', 'A tiempo'], ['s-alerta', 'Atrasada']]), columnasSemanas(d.entregas_semana),
+          tablaDatos(['Semana', 'A tiempo', 'Atrasadas'], d.entregas_semana.map(s => [fmtFecha(s.semana), s.a_tiempo, s.atrasadas]))] : sinDatos()),
+      tarjetaGrafico('Merma por área', 'Porcentaje de unidades perdidas sobre lo producido.',
+        merma.length ? [barrasHorizontales(merma, [['tasa', 's-trabajo']], { formato: (f) => `${num(f.tasa, 1)} % · ${num(f.merma)} u`, etiqueta: 'Merma por área' }),
+          tablaDatos(['Área', 'Buenas', 'Merma', '% merma'], d.merma.map(m => [m.area, num(m.buenas), num(m.merma), num(m.tasa, 1) + ' %']))] : sinDatos()),
+      tarjetaGrafico('Por qué se detiene el trabajo', 'Horas detenidas según la causa informada por el operario.',
+        det.length ? [barrasHorizontales(det, [['horas', 's-trabajo']], { formato: (f) => `${horas(f.horas)} · ${f.veces} ${f.veces === 1 ? 'vez' : 'veces'}`, etiqueta: 'Horas detenidas por causa' }),
+          tablaDatos(['Causa', 'Veces', 'Horas'], det.map(x => [x.etiqueta, x.veces, num(x.horas, 1)]))] : sinDatos())));
+}
+
+// ------------------------------------------------------------------ aviso de privacidad (Ley 21.719)
+function vistaPrivacidad() {
+  const bloque = (titulo, ...contenido) => h('section', { class: 'card stack' }, h('h2', { text: titulo }), ...contenido);
+  const lista = (...items) => h('ul', { class: 'lista-texto' }, items.map(t => h('li', {}, t)));
+  return h('section', { class: 'privacidad' },
+    h('div', { class: 'encabezado' }, h('div', {},
+      h('h1', { text: 'Aviso de privacidad' }),
+      h('p', { class: 'sub', text: 'Qué datos personales guarda este sistema, para qué y cómo ejercer sus derechos (Ley 19.628 y Ley 21.719).' })),
+      h('a', { class: 'boton', href: yo ? INICIO[yo.rol] : '#/acceso' }, ic('atras'), yo ? 'Volver' : 'Volver al ingreso')),
+    bloque('Quién es responsable',
+      h('p', { text: 'Kotoduo, taller de confección y publicidad de Temuco, es responsable de los datos que se registran en este sistema. Las solicitudes se dirigen a administración del taller.' })),
+    bloque('Qué datos guardamos',
+      lista(h('span', {}, h('b', { text: 'De su cuenta: ' }), 'usuario, nombre, perfil y área. La contraseña se guarda solo como un resumen irreversible (Argon2id): nadie puede leerla.'),
+        h('span', {}, h('b', { text: 'Del acceso: ' }), 'fecha, dirección IP y resultado de cada ingreso, para detectar intentos de acceso indebido.'),
+        h('span', {}, h('b', { text: 'De su trabajo: ' }), 'quién inició, detuvo o terminó cada etapa, la producción y merma registradas, las notas y los diseños revisados.'),
+        h('span', {}, h('b', { text: 'De los clientes: ' }), 'solo el nombre de la entidad que encarga el trabajo. No se guardan RUT, teléfonos, direcciones ni montos.'))),
+    bloque('Para qué los usamos',
+      h('p', { text: 'Para organizar la producción, saber en qué etapa está cada trabajo y quién lo tiene, y proteger el acceso. El historial sirve para resolver problemas del flujo de trabajo; no se usa para vigilar a las personas ni para calcular remuneraciones.' })),
+    bloque('Cuánto tiempo',
+      lista('Las sesiones vencen a las 10 horas y se eliminan.',
+        'Los registros de ingreso se eliminan a los 30 días.',
+        'El historial de cada orden se conserva mientras exista la orden, porque es la evidencia de cómo se fabricó.',
+        'Las cuentas de quien deja la empresa se desactivan: no pueden ingresar y su historial se conserva.')),
+    bloque('Sus derechos',
+      h('p', { text: 'Puede pedir a administración:' }),
+      lista(h('span', {}, h('b', { text: 'Acceso y portabilidad: ' }), 'una copia de todos sus datos en un archivo (Administración → "Sus datos").'),
+        h('span', {}, h('b', { text: 'Rectificación: ' }), 'corregir su nombre, perfil o área.'),
+        h('span', {}, h('b', { text: 'Supresión, oposición y bloqueo: ' }), 'desactivar su cuenta. Los registros de producción en que participó se conservan, porque son necesarios para la trazabilidad de los trabajos.')),
+      h('p', { text: 'Cada exportación de datos queda en la bitácora de auditoría. Si su solicitud no es atendida, puede reclamar ante la Agencia de Protección de Datos Personales.' })),
+    bloque('Cómo se protegen',
+      lista('Cada persona tiene su propia cuenta y solo ve y hace lo que su perfil permite.',
+        'Los permisos se verifican en el servidor y otra vez en la base de datos.',
+        'En producción, la conexión va cifrada (HTTPS) y la base de datos no es accesible desde fuera del servidor.',
+        'Se respalda la base de datos todos los días.')));
+}
+
 // ------------------------------------------------------------------ administración
 async function vistaAdmin() {
   if (!puede.administrar()) throw new Error('Solo administración accede a esta sección.');
@@ -1610,6 +1822,9 @@ async function vistaAdmin() {
     h('td', { 'data-k': 'Estado' }, u.activo ? chip('completada', 'Activa') : chip('pausada', 'Desactivada')),
     h('td', { 'data-k': 'Acciones' }, h('div', { class: 'fila mini' },
       h('button', { class: 'quiet', onclick: async () => { const p = await pedirTexto('Asignar contraseña', `Nueva contraseña para ${u.nombre} (mínimo 10 caracteres)`, { max: 128, textoBoton: 'Asignar' }); if (p) accion(() => api('PATCH', `/api/admin/usuarios/${u.id}`, { password: p }), 'Contraseña asignada; se cerraron sus sesiones'); } }, ic('candado'), 'Contraseña'),
+      h('a', { class: 'boton quiet', href: `/api/admin/usuarios/${u.id}/datos`, download: `datos-${u.identificador}.json`,
+        title: 'Todos los datos personales de esta persona en un archivo (derecho de acceso, Ley 21.719)',
+        onclick: () => setTimeout(render, 800) }, ic('descargar'), 'Sus datos'),
       u.id !== yo.id ? h('button', { class: 'quiet' + (u.activo ? ' peligro' : ''), text: u.activo ? 'Desactivar' : 'Activar',
         onclick: (ev) => accion(() => api('PATCH', `/api/admin/usuarios/${u.id}`, { activo: !u.activo }), u.activo ? 'Cuenta desactivada' : 'Cuenta activada', ev.currentTarget) }) : null))));
 

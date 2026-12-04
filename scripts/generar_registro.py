@@ -22,6 +22,8 @@ GRUPOS = {
     "CP-NEG": "Operación diaria: diseño con imagen, toma de trabajo, notas, prioridad, cierre, productos, ruta, materiales y detenciones",
     "CP-CON": "Concurrencia",
     "CP-CAR": "Carga, estrés y volumen",
+    "CP-IND": "Indicadores de gestión",
+    "CP-PRI": "Protección de datos personales (Ley 21.719)",
 }
 
 

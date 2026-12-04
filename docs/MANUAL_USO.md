@@ -41,7 +41,7 @@ uv run python scripts/servidor_local.py --host 0.0.0.0
 - **No use `--reiniciar` en el día a día**: borra la base completa y carga datos de demostración.
 
 ### Comprobar que está en línea
-Abra `http://localhost:8000/api/salud`. Debe responder `{"estado":"ok"}`.
+Abra `http://localhost:8000/api/salud`. Debe responder `{"estado":"ok","version":"…"}` con la versión instalada.
 
 ---
 
@@ -121,10 +121,14 @@ Así recorre una orden el sistema, de principio a fin:
 
 La base de datos contiene todo: órdenes, historial, imágenes de diseño y cuentas. **Respalde a diario** y guarde una copia fuera del PC (disco externo o nube de la empresa).
 
-**Con Docker:**
+**Con Docker (recomendado: automático cada día):**
 ```bash
-# Respaldo (crea un archivo con la fecha)
-docker compose exec -T db pg_dump -U kotoduo -d kotoduo -Fc > respaldo_$(date +%F).dump
+scripts/respaldo.sh             # crea respaldos/kotoduo-AAAAMMDD-HHMM.dump, lo comprueba y borra los de más de 30 días
+scripts/respaldo.sh verificar   # restaura el último en una base de prueba y cuenta las órdenes
+
+# Programarlo (una vez): crontab -e
+0 21 * * * cd /opt/kotoduo && scripts/respaldo.sh >> respaldos/respaldo.log 2>&1
+0 8 * * 1  cd /opt/kotoduo && scripts/respaldo.sh verificar >> respaldos/respaldo.log 2>&1
 
 # Restauración (reemplaza los datos actuales)
 docker compose exec -T db pg_restore -U kotoduo -d kotoduo --clean < respaldo_2026-11-27.dump
@@ -143,11 +147,15 @@ $PG/pg_dump -h ~/.local/share/kotoduo/pgdata -U postgres -d kotoduo -Fc > respal
 
 ## 7. Mantenimiento
 
+Las tareas, responsables, frecuencias y herramientas están en el [plan de mantención](PLAN_MANTENCION.md). Resumen de los comandos:
+
 | Tarea | Cómo |
 |---|---|
 | Actualizar la aplicación | Respaldar, reemplazar el código y ejecutar `docker compose up -d --build api`. |
 | Aplicar una migración nueva | `docker compose exec -T db psql -U kotoduo -d kotoduo -v ON_ERROR_STOP=1 < database/migrations/00X_nombre.sql`, una vez y en orden. Respalde antes. |
-| Verificar que todo funciona | `uv run pytest` (105 pruebas) y, con el servidor encendido, `uv run --script scripts/prueba_e2e.py` (13 recorridos). |
+| Verificar que todo funciona | `uv run pytest` (118 pruebas) y, con el servidor encendido, `uv run --script scripts/prueba_e2e.py` (16 recorridos). En GitHub las pruebas corren solas en cada cambio. |
+| Buscar vulnerabilidades en las dependencias | `uvx pip-audit -r requirements.txt` (mensual; Dependabot avisa cada semana) |
+| Ver la versión instalada | `/api/salud` o **Mi cuenta** en la app |
 | Revisar actividad sospechosa | Administración → **Bitácora de auditoría**: ingresos, cambios de perfil, contraseñas asignadas, anulaciones. |
 | Consultar la base directamente | Con pgAdmin o `psql`. Con Docker: `127.0.0.1:5432`, usuario `kotoduo`. Sin Docker: en *Host* va la carpeta `~/.local/share/kotoduo/pgdata` y el usuario es `postgres`. Úselo solo para consultar: los cambios manuales se saltan la auditoría de la aplicación. |
 | Ver la documentación de la API | `http://<servidor>:8000/api/docs` |

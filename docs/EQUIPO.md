@@ -13,6 +13,10 @@ Equipo de desarrollo: Rodrigo Peña · Jorge Essus.
 | Interfaz web y diseño visual | `app/static/` | Jorge Essus | Rodrigo Peña |
 | Entorno (Docker, servidor local) | `Dockerfile`, `compose.yaml`, `scripts/servidor_local.py` | Jorge Essus | Rodrigo Peña |
 | Plan, ejecución y registro de pruebas | `tests/`, `scripts/prueba_e2e.py`, `docs/PLAN_PRUEBAS.md` | Jorge Essus | Rodrigo Peña |
+| Indicadores del taller e historial de demostración | `app/routers/indicadores.py`, `database/demo/historico.sql` | Rodrigo Peña | Jorge Essus |
+| Protección de datos personales (exportación) | `app/routers/admin.py` | Rodrigo Peña | Jorge Essus |
+| Integración continua, Dependabot y respaldos | `.github/`, `scripts/respaldo.sh` | Jorge Essus | Rodrigo Peña |
+| Plan de mantención | `docs/PLAN_MANTENCION.md`, `CHANGELOG.md` | Ambos | — |
 | Documentación | `README.md`, `docs/` | Ambos | — |
 
 Criterio de reparto: Rodrigo concentra lo que vive en el servidor (datos, reglas y seguridad) y Jorge lo que ve y valida el usuario (interfaz, entorno y pruebas). Cada uno revisa los módulos del otro (columna "Apoyo / revisión").
@@ -23,7 +27,7 @@ Criterio de reparto: Rodrigo concentra lo que vive en el servidor (datos, reglas
 |---|---|
 | Idioma | Código, comentarios, mensajes y documentación en español (requisito de la contraparte), excepto palabras reservadas del lenguaje. |
 | Ramas | `main` siempre funcional; una rama por cambio (`feature/diseno`, `fix/login-ip`). |
-| Integración | Antes de unir a `main`: `uv run pytest` sin fallos y revisión del compañero. |
+| Integración | Antes de unir a `main`: `uv run pytest` sin fallos (GitHub Actions lo comprueba en cada cambio) y revisión del compañero. |
 | Base de datos | Una migración aplicada no se edita; los cambios van en una migración nueva numerada. |
 | Pruebas | Cada caso nuevo documenta en su docstring `ID · título`, `Datos:` y `Esperado:`, y anota lo obtenido en `evidencia["obtenido"]`. |
 | Defectos | Se registran en `docs/RESULTADOS_Y_RECOMENDACIONES.md` con causa, corrección y prueba que lo verifica. |

@@ -229,6 +229,43 @@ with sync_playwright() as p:
         expect(pg.locator(".siguiente.entregada")).to_contain_text("Entregada el")
         return "orden lista → entregada; queda el registro de fecha y autor; sale del tablero"
 
+    def e2e15():
+        pg = pagina(False)
+        ingresar(pg, "coordinacion")
+        pg.locator("#nav a", has_text="Indicadores").click()
+        expect(pg.locator(".cifra")).to_have_count(4)
+        expect(pg.locator(".grafico")).to_have_count(4)
+        cumplimiento = pg.locator(".cifra", has_text="Entregas a tiempo").locator("b").inner_text()
+        filas = pg.locator(".grafico").first.locator(".fila-grafico")
+        filas.first.hover()
+        expect(pg.locator(".tip-grafico.visible")).to_contain_text("espera")
+        tabla = pg.locator(".grafico").first.locator(".datos-grafico")
+        tabla.locator("summary").click()
+        n_filas, n_tabla = filas.count(), tabla.locator("tbody tr").count()
+        assert n_filas == n_tabla and n_filas >= 5, f"{n_filas} barras vs {n_tabla} filas en la tabla"
+        hallazgo = pg.locator(".hallazgo b").inner_text()
+        pg.get_by_role("button", name="12 meses").click()
+        expect(pg.get_by_role("button", name="12 meses")).to_have_attribute("aria-pressed", "true")
+        return f"4 cifras y 4 gráficos; cumplimiento {cumplimiento.replace(chr(10), ' ')}; {n_filas} áreas = {n_tabla} filas de la tabla; detalle al pasar el mouse; hallazgo: {hallazgo}"
+
+    def e2e16():
+        pg = pagina()
+        pg.goto(URL + "/#/acceso")
+        pg.get_by_role("link", name="Aviso de privacidad").click()
+        expect(pg.locator(".privacidad h1")).to_have_text("Aviso de privacidad")
+        secciones = pg.locator(".privacidad h2").count()
+        assert pg.locator("#barra").is_hidden(), "la barra no debería mostrarse sin sesión"
+        adm = pagina(False)
+        ingresar(adm, "admin")
+        adm.goto(URL + "/#/admin")
+        with adm.expect_download() as descarga:
+            adm.locator(".tabla tbody tr", has_text="lmunoz").get_by_role("link", name="Sus datos").click()
+        ruta = descarga.value.path()
+        datos = json.loads(Path(ruta).read_text(encoding="utf-8"))
+        assert datos["cuenta"]["identificador"] == "lmunoz" and "password_hash" not in json.dumps(datos)
+        return (f"aviso visible sin sesión ({secciones} secciones); admin descarga {descarga.value.suggested_filename} "
+                f"con {len(datos['cambios_de_etapa'])} cambios de etapa y sin hash de contraseña")
+
     paso("CP-E2E-01", "Ingreso con contraseña incorrecta", "Mensaje genérico, sin ingresar", e2e01)
     paso("CP-E2E-10", "Operario registra unidades buenas y merma", "Avance actualizado; merma exige explicación", e2e10)
     paso("CP-E2E-13", "Operario ve la imagen del diseño en su tarjeta", "Miniatura cargada y ampliable", e2e13)
@@ -243,6 +280,8 @@ with sync_playwright() as p:
     paso("CP-E2E-08", "Navegación a sección no permitida", "Mensaje de permiso", e2e08)
     paso("CP-E2E-09", "Cada indicador del tablero filtra lo que cuenta", "N.º del indicador = filas mostradas", e2e09)
     paso("CP-E2E-12", "Coordinación registra la entrega de una orden lista", "Orden entregada con fecha y autor", e2e12)
+    paso("CP-E2E-15", "Coordinación revisa los indicadores del taller", "Cifras, 4 gráficos con detalle y tabla equivalente", e2e15)
+    paso("CP-E2E-16", "Aviso de privacidad y exportación de datos personales", "Aviso público; archivo JSON sin contraseña", e2e16)
     nav.close()
 
 (RAIZ / "evidencia").mkdir(exist_ok=True)

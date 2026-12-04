@@ -1,0 +1,28 @@
+# Dependabot revisa cada semana si hay versiones nuevas (y avisos de seguridad) de:
+#   - las librerías de Python (uv.lock),
+#   - la imagen base de Docker,
+#   - las acciones de GitHub usadas por la integración continua.
+# Abre una solicitud de cambio por grupo; las pruebas se ejecutan solas y se instala solo si pasan.
+# Al actualizar uv.lock, regenerar requirements.txt (ver Dockerfile): la integración continua lo comprueba.
+version: 2
+updates:
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      timezone: "America/Santiago"
+    groups:
+      python:
+        patterns: ["*"]
+    open-pull-requests-limit: 5
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      timezone: "America/Santiago"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"

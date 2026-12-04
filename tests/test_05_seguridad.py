@@ -44,14 +44,17 @@ def test_xss_se_guarda_como_texto(sesiones, evidencia):
 def test_cabeceras_seguridad(app, evidencia):
     """CP-SEG-03 · Cabeceras de seguridad HTTP
     Datos: GET / y GET /api/salud.
-    Esperado: CSP, X-Content-Type-Options=nosniff, X-Frame-Options=DENY, Referrer-Policy=no-referrer; API con Cache-Control=no-store."""
+    Esperado: CSP, X-Content-Type-Options=nosniff, X-Frame-Options=DENY, Referrer-Policy=no-referrer, aislamiento COEP/CORP; API con Cache-Control=no-store y la versión instalada."""
     c = TestClient(app)
     h = c.get("/").headers
     api = c.get("/api/salud").headers
     assert h["x-content-type-options"] == "nosniff" and h["x-frame-options"] == "DENY"
     assert h["referrer-policy"] == "no-referrer" and "frame-ancestors 'none'" in h["content-security-policy"]
+    assert h["cross-origin-embedder-policy"] == "require-corp" and h["cross-origin-resource-policy"] == "same-origin"
     assert api["cache-control"] == "no-store"
-    evidencia["obtenido"] = (f"nosniff, DENY, no-referrer, CSP con frame-ancestors 'none'; API Cache-Control={api['cache-control']}")
+    version = c.get("/api/salud").json()["version"]
+    evidencia["obtenido"] = (f"nosniff, DENY, no-referrer, CSP con frame-ancestors 'none', COEP require-corp, CORP same-origin; "
+                             f"API Cache-Control={api['cache-control']}; versión {version}")
 
 
 def test_cuerpo_excesivo(sesiones, evidencia):

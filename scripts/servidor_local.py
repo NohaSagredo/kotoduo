@@ -5,7 +5,7 @@
 
 Usa un PostgreSQL 16 embebido (pgserver) con datos en ~/.local/share/kotoduo/pgdata, aplica las
 migraciones con el usuario propietario, conecta la API con la cuenta kotoduo_app y,
-si la base está vacía, carga los datos de demostración.
+si la base está vacía, carga los datos de demostración y su historial (database/demo/historico.sql).
 La contraseña de las cuentas demo es "demo", o la definida en KOTODUO_DEMO_PASSWORD.
 """
 
@@ -74,6 +74,10 @@ def main() -> None:
     if vacia:
         from app import cli
         cli.demo()
+        # Semanas anteriores ya cerradas, para que "Indicadores" muestre tendencias (datos sintéticos).
+        with psycopg.connect(propietario, autocommit=True) as c:
+            c.execute((RAIZ / "database" / "demo" / "historico.sql").read_text(encoding="utf-8"))
+        print("Historial de demostración cargado.")
 
     print(f"\nKotoduo disponible en http://{args.host}:{args.puerto}  (Ctrl+C para detener)\n")
     uvicorn.run("app.main:crear_app", factory=True, host=args.host, port=args.puerto, log_level="info")

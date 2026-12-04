@@ -1,0 +1,61 @@
+# Integración continua: cada cambio que llega a GitHub se verifica solo.
+#   1. pruebas: las pruebas automatizadas contra un PostgreSQL 16 real (migraciones + cuenta de mínimo privilegio).
+#   2. imagen: la imagen Docker se construye y la API responde /api/salud.
+# Si algo falla, el cambio queda marcado en rojo y no debe instalarse en el taller.
+name: Pruebas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pruebas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.12"
+      - name: Instalar dependencias (versiones exactas de uv.lock)
+        run: uv sync --frozen
+      - name: requirements.txt coincide con uv.lock
+        run: |
+          uv export --frozen --no-dev --no-hashes --no-emit-project -o /tmp/requirements.txt
+          diff <(grep -v '^#' requirements.txt) <(grep -v '^#' /tmp/requirements.txt)
+      - name: Pruebas automatizadas
+        env:
+          TZ: America/Santiago
+        run: uv run pytest -q
+      - name: Guardar evidencia
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidencia-pruebas
+          path: evidencia/resultados.json
+
+  imagen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Levantar base de datos y API con Docker Compose
+        run: |
+          printf 'POSTGRES_PASSWORD=ci-%s\nAPP_DB_PASSWORD=ci-%s\n' "$RANDOM$RANDOM" "$RANDOM$RANDOM" > .env
+          docker compose up -d --build --wait
+          curl -fsS http://localhost:8000/api/salud
+      - name: Cargar datos de demostración e historial
+        run: |
+          docker compose run --rm api python -m app.cli demo
+          docker compose exec -T db psql -U kotoduo -d kotoduo -v ON_ERROR_STOP=1 < database/demo/historico.sql
+      - name: Registros si falla
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Apagar
+        if: always()
+        run: docker compose down -v

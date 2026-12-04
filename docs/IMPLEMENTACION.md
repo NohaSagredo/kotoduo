@@ -58,12 +58,13 @@ Guía para instalar Kotoduo desde cero, repetir la instalación y mantenerla.
 3. **Cargar datos** (elegir uno):
    ```bash
    docker compose run --rm api python -m app.cli demo                                   # demostración
+   docker compose exec -T db psql -U kotoduo -d kotoduo -v ON_ERROR_STOP=1 < database/demo/historico.sql  # historial para los indicadores (opcional)
    docker compose run --rm -it api python -m app.cli crear-admin --identificador admin --nombre "Administración"  # producción
    ```
 
 4. **Verificar.**
    ```bash
-   curl http://localhost:8000/api/salud      # {"estado":"ok"}
+   curl http://localhost:8000/api/salud      # {"estado":"ok","version":"1.1.0"}
    ```
    Abrir <http://localhost:8000> e ingresar. La documentación de la API está en <http://localhost:8000/api/docs>.
 
@@ -77,10 +78,13 @@ Guía para instalar Kotoduo desde cero, repetir la instalación y mantenerla.
 | Detener / iniciar | `docker compose stop` / `docker compose start` |
 | Actualizar el código | `docker compose up -d --build api` |
 | Cambiar dependencias | `uv add paquete` y luego `uv export --frozen --no-dev --no-hashes --no-emit-project -o requirements.txt` (la imagen instala desde `requirements.txt`) |
-| Respaldo | `docker compose exec -T db pg_dump -U kotoduo -d kotoduo -Fc > respaldo_$(date +%F).dump` |
+| Respaldo (comprobado, con retención de 30 días) | `scripts/respaldo.sh` → `respaldos/kotoduo-AAAAMMDD-HHMM.dump`; programarlo a diario con cron ([plan de mantención](PLAN_MANTENCION.md), sección 7) |
+| Probar la restauración | `scripts/respaldo.sh verificar` (restaura el último respaldo en una base temporal y cuenta las órdenes) |
 | Restaurar | `docker compose exec -T db pg_restore -U kotoduo -d kotoduo --clean < respaldo.dump` |
 | Nueva migración en una base existente | `docker compose exec -T db psql -U kotoduo -d kotoduo -v ON_ERROR_STOP=1 < database/migrations/00X_nombre.sql` |
 | Borrar todo y partir de cero | `docker compose down -v` (elimina el volumen de datos) |
+
+> Esta instalación se verifica en cada cambio en GitHub (`.github/workflows/pruebas.yml`: construye la imagen, levanta ambos contenedores y carga la demostración) y se probó completa el 03-dic-2026: construcción, migraciones, demostración, historial, respaldo y restauración (52 órdenes restauradas).
 
 > Las migraciones se aplican automáticamente **solo** con un volumen vacío. En una base existente, cada migración nueva se aplica una vez, en orden, con el comando de la tabla.
 

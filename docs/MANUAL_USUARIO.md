@@ -44,16 +44,17 @@ Guía para las personas que usan Kotoduo en el taller, ordenada por perfil. Cada
 - **Su sesión dura un turno** (10 horas). Si ve "Su sesión terminó. Ingrese nuevamente.", vuelva a ingresar.
 - **Cambiar su contraseña:** toque su nombre (abajo a la izquierda en el computador, o el círculo con sus iniciales arriba a la derecha en el teléfono) → **Mi cuenta** → **Cambiar contraseña**. La nueva debe tener al menos 10 caracteres. Al cambiarla se cierran sus otras sesiones abiertas.
 - **Salir:** en **Mi cuenta** → **Cerrar sesión**. Hágalo siempre en equipos compartidos.
+- **Sus datos personales:** el enlace **Aviso de privacidad** (bajo el botón Ingresar, o en **Mi cuenta**) explica qué datos guarda el sistema, para qué, por cuánto tiempo y cómo pedir una copia o su corrección. En **Mi cuenta** también se ve la versión instalada.
 
 **Menú según el perfil:**
 
-| Perfil | Mi trabajo | Tablero | Diseño | Nueva orden | Administración |
-|---|:-:|:-:|:-:|:-:|:-:|
-| Operación | ✔ | ✔ | | | |
-| Diseño | | ✔ | ✔ | | |
-| Ventas | | ✔ | ✔ | ✔ | |
-| Coordinación | ✔ | ✔ | ✔ | ✔ | |
-| Administración | ✔ | ✔ | ✔ | ✔ | ✔ |
+| Perfil | Mi trabajo | Tablero | Diseño | Nueva orden | Indicadores | Administración |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| Operación | ✔ | ✔ | | | | |
+| Diseño | | ✔ | ✔ | | | |
+| Ventas | | ✔ | ✔ | ✔ | | |
+| Coordinación | ✔ | ✔ | ✔ | ✔ | ✔ | |
+| Administración | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
 
 En el teléfono el menú está en la barra inferior.
 
@@ -162,6 +163,23 @@ En ambos casos la orden sale del tablero y de "Mi trabajo". **No se puede deshac
 ### 4.6 Mi trabajo
 Coordinación también puede ejecutar etapas y registrar producción desde **Mi trabajo**, igual que operación.
 
+### 4.7 Indicadores del taller
+
+![Indicadores](capturas/14_indicadores.png)
+
+Menú **Indicadores** (coordinación y administración). Se calculan solos con lo que el taller registra al trabajar; elija el período arriba a la derecha (**30 días**, **90 días** o **12 meses**).
+
+| Qué muestra | Para qué sirve |
+|---|---|
+| **Entregas a tiempo** (%), **Del ingreso a la entrega** (días), **Merma** (%) y **Detenciones** | Ver de un vistazo si se cumple al cliente y cuánto se pierde. |
+| Aviso **"… es donde más se demora un trabajo"** | El área que más tiempo suma por etapa: el primer lugar donde mirar. |
+| **Dónde se demora el trabajo** | Por área: **Espera** (desde que la etapa queda disponible hasta que alguien la inicia), **Trabajo** y **Detenida**. Mucha espera indica falta de personas o de prioridad en esa área. |
+| **Entregas por semana** | Órdenes entregadas a tiempo y atrasadas cada semana. |
+| **Merma por área** | Porcentaje de unidades perdidas y cuántas. |
+| **Por qué se detiene el trabajo** | Horas detenidas y veces, según la causa que informó el operario. |
+
+Pase el mouse (o el foco del teclado) sobre una barra para ver el detalle. **Ver tabla de datos**, bajo cada gráfico, muestra las mismas cifras en una tabla.
+
 ---
 
 ## 5. Detalle de una orden (todos los perfiles)
@@ -264,7 +282,9 @@ Menú **Administración** (cuentas, perfiles y áreas).
 | Olvidó su contraseña | **Asignar contraseña** en su fila. Se cierran sus sesiones abiertas. |
 | Persona que deja la empresa | **Desactivar**. La cuenta no se borra: su historial se conserva. Se puede volver a **Activar**. |
 | Áreas | Cree un área con **Código del área** (por ejemplo `SER`) y **Nombre del área** (por ejemplo "Serigrafía"). Las áreas se desactivan, no se borran. |
-| Bitácora de auditoría | Los últimos 30 eventos administrativos: ingresos, cuentas creadas, cambios de perfil, anulaciones… No se puede modificar. |
+| Bitácora de auditoría | Los últimos 30 eventos administrativos: ingresos, cuentas creadas, cambios de perfil, anulaciones, exportaciones de datos… No se puede modificar. |
+| Una persona pide sus datos | **Sus datos** en su fila descarga un archivo con todo lo que el sistema guarda de ella (cuenta, accesos, etapas, producción, notas, diseños). Entrégueselo solo a esa persona. La exportación queda en la bitácora. |
+| Una persona pide corregir o eliminar sus datos | Corrija nombre, perfil o área en su fila. Para "eliminar", **Desactive** la cuenta: no puede volver a ingresar; los registros de producción en que participó se conservan por trazabilidad (así lo explica el aviso de privacidad). |
 
 ---
 

@@ -1,6 +1,11 @@
 """Catálogos (áreas, tipos de trabajo, personas) y administración de cuentas."""
 
+from datetime import datetime
+import re
+
 from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse
 import psycopg
 
 from ..db import auditar, conexion
@@ -139,3 +144,64 @@ def auditoria(limite: int = Query(default=100, ge=1, le=500), _: Usuario = Depen
         """SELECT au.id, au.ocurrido_en, au.accion, au.entidad, au.entidad_id, au.detalle, u.nombre AS actor
            FROM auditoria au LEFT JOIN usuarios u ON u.id = au.actor_id
            ORDER BY au.ocurrido_en DESC, au.id DESC LIMIT %s""", (limite,)).fetchall()
+
+
+# --------------------------------------------------------------------------- datos personales
+
+# Cuánto de cada registro se incluye en la exportación (los más recientes primero).
+LIMITE_EXPORTACION = 2000
+
+
+@router.get("/admin/usuarios/{usuario_id}/datos")
+def exportar_datos(usuario_id: int, admin: Usuario = Depends(solo_admin),
+                   conn: psycopg.Connection = Depends(conexion)) -> JSONResponse:
+    """Todos los datos personales que el sistema guarda de una persona, en un archivo JSON.
+
+    Atiende el derecho de acceso y portabilidad de la Ley 21.719: la persona (o administración
+    a su pedido) obtiene su cuenta, sus accesos y lo que registró en el taller.
+    Nunca incluye el hash de la contraseña ni los tokens de sesión.
+    """
+    cuenta = _usuario(conn, usuario_id)
+    lim = {"id": usuario_id, "lim": LIMITE_EXPORTACION}
+
+    def filas(sql: str) -> list[dict]:
+        return conn.execute(sql + " LIMIT %(lim)s", lim).fetchall()
+
+    datos = {
+        "generado_en": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "finalidad": "Seguimiento de la producción del taller (aviso de privacidad de Kotoduo).",
+        "cuenta": cuenta,
+        "sesiones_abiertas": filas(
+            "SELECT creada_en, expira_en FROM sesiones WHERE usuario_id = %(id)s ORDER BY creada_en DESC"),
+        "intentos_de_acceso": filas(
+            """SELECT ocurrido_en, exitoso, host(ip) AS ip FROM intentos_acceso
+               WHERE lower(identificador) = lower((SELECT identificador FROM usuarios WHERE id = %(id)s))
+               ORDER BY ocurrido_en DESC"""),
+        "ordenes_creadas": filas(
+            "SELECT codigo, creada_en FROM ordenes_trabajo WHERE creada_por = %(id)s ORDER BY creada_en DESC"),
+        "cambios_de_etapa": filas(
+            """SELECT o.codigo, e.actividad, h.estado_anterior, h.estado_nuevo, h.motivo, h.categoria, h.ocurrido_en
+               FROM historial_etapas h JOIN etapas_orden e ON e.id = h.etapa_id
+               JOIN ordenes_trabajo o ON o.id = e.orden_id
+               WHERE h.actor_id = %(id)s ORDER BY h.ocurrido_en DESC"""),
+        "registros_de_produccion": filas(
+            """SELECT o.codigo, e.actividad, r.buenas, r.merma, r.nota, r.ocurrido_en
+               FROM registros_produccion r JOIN etapas_orden e ON e.id = r.etapa_id
+               JOIN ordenes_trabajo o ON o.id = e.orden_id
+               WHERE r.actor_id = %(id)s ORDER BY r.ocurrido_en DESC"""),
+        "disenos": filas(
+            """SELECT o.codigo, d.version, d.descripcion, d.estado,
+                      d.registrado_por = %(id)s AS registro, d.revisado_por = %(id)s AS reviso,
+                      d.registrado_en, d.revisado_en
+               FROM disenos d JOIN ordenes_trabajo o ON o.id = d.orden_id
+               WHERE d.registrado_por = %(id)s OR d.revisado_por = %(id)s ORDER BY d.registrado_en DESC"""),
+        "notas": filas(
+            """SELECT o.codigo, n.texto, n.creada_en FROM notas_orden n JOIN ordenes_trabajo o ON o.id = n.orden_id
+               WHERE n.autor_id = %(id)s ORDER BY n.creada_en DESC"""),
+        "acciones_en_bitacora": filas(
+            """SELECT accion, entidad, entidad_id, ocurrido_en FROM auditoria
+               WHERE actor_id = %(id)s ORDER BY ocurrido_en DESC"""),
+    }
+    auditar(conn, admin.id, "exportar_datos", "usuario", usuario_id)
+    nombre = "datos-" + re.sub(r"[^A-Za-z0-9._-]", "_", cuenta["identificador"]) + ".json"
+    return JSONResponse(jsonable_encoder(datos), headers={"Content-Disposition": f'attachment; filename="{nombre}"'})

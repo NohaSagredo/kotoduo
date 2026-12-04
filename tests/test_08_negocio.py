@@ -160,7 +160,8 @@ def test_entrega_de_orden_terminada(sesiones, evidencia):
     r5 = v.post(f"/api/ordenes/{o5['id']}/cierre", json={"cierre": "entregada"})
     r4 = v.post(f"/api/ordenes/{o4['id']}/cierre", json={"cierre": "entregada"})
     en_tablero = [x["codigo"] for x in v.get("/api/ordenes").json()]
-    entregadas = [x["codigo"] for x in v.get("/api/ordenes", params={"estado": "entregada"}).json()]
+    # q=OT-2026-01 deja fuera el historial de demostración (OT-2026-00xx), ya entregado.
+    entregadas = [x["codigo"] for x in v.get("/api/ordenes", params={"estado": "entregada", "q": "OT-2026-01"}).json()]
     assert r5.status_code == 200 and r5.json()["estado"] == "entregada" and r4.status_code == 409
     assert "OT-2026-0105" not in en_tablero and entregadas == ["OT-2026-0105"]
     evidencia["obtenido"] = f"0105 {r5.status_code} → {r5.json()['estado']}; 0104 {r4.status_code}: {r4.json()['detail']}; filtro entregada = {entregadas}"
