@@ -91,6 +91,8 @@ Este plan asegura que el sistema siga funcionando, seguro y útil para el taller
 
 **Volver atrás** si algo falla: `git checkout <versión anterior>` y `docker compose up -d --build api`; si la migración ya modificó datos, restaurar el respaldo del paso 1.
 
+**En AWS la instalación es automática** (`docs/DESPLIEGUE_AWS.md`): cuando coordinación valida una versión, el responsable técnico la **publica con una etiqueta** (`git tag -a v1.3.0` y `git push origin v1.3.0`). Esa noche, a las 22:00, el servidor la instala solo si la integración continua está en verde. Antes respalda en S3 y, si la versión nueva no responde, vuelve a la anterior. Los pasos 1 a 5 se hacen sin intervención; el aviso al taller (paso 6) sigue siendo manual.
+
 ## 7. Respaldos y recuperación
 
 | Objetivo | Valor | Cómo se cumple |

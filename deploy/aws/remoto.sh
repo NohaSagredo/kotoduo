@@ -7,12 +7,24 @@
 #   remoto.sh respaldo        # pg_dump comprobado y copia a S3
 #   remoto.sh verificar       # restaura el último respaldo de S3 en una base temporal y cuenta órdenes
 #   remoto.sh estado          # contenedores, salud y últimas líneas del registro
+#   remoto.sh auto            # actualización automática (cron 22:00 y al encender): ver actualizar_auto
+#   remoto.sh auto-activar 1  # 1 = activada (por defecto); 0 = desactivada
 set -euo pipefail
+
+# La actualización automática cambia este mismo archivo con git checkout. Bash lee el script a medida
+# que avanza, así que esa tarea corre desde una copia fija.
+if [ "${1:-}" = auto ] && [ -z "${KOTODUO_COPIA:-}" ]; then
+    copia=$(mktemp /tmp/kotoduo-auto.XXXXXX)
+    cp "$0" "$copia"
+    KOTODUO_COPIA=1 exec bash "$copia" "$@"
+fi
 
 RAIZ=/opt/kotoduo
 cd "$RAIZ"
 COMPOSE=(docker compose --project-directory "$RAIZ" -f deploy/aws/compose.yaml)
 PG_IMAGEN=postgres:16
+REPO_API=https://api.github.com/repos/NohaSagredo/kotoduo
+DESACTIVADA=/etc/kotoduo/auto-desactivada
 ahora() { date '+%F %T'; }
 
 token=$(curl -fsS -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 60')
@@ -64,14 +76,63 @@ ALTER ROLE kotoduo_app WITH LOGIN PASSWORD :'pass';
 SQL
 }
 
-programar_respaldos() {
+programar_tareas() {
     cat > /etc/cron.d/kotoduo <<EOF
-# Kotoduo: respaldo diario a S3 (21:00) y prueba de restauración semanal (lunes 08:00), hora de Chile.
+# Kotoduo, hora de Chile: respaldo diario a S3 (21:00), prueba de restauración semanal (lunes 08:00)
+# y actualización automática (22:00, fuera del horario del taller, y 3 minutos después de encender).
 CRON_TZ=America/Santiago
 0 21 * * * root $RAIZ/deploy/aws/remoto.sh respaldo >> /var/log/kotoduo-respaldo.log 2>&1
 0 8 * * 1 root $RAIZ/deploy/aws/remoto.sh verificar >> /var/log/kotoduo-respaldo.log 2>&1
+0 22 * * * root $RAIZ/deploy/aws/remoto.sh auto >> /var/log/kotoduo-actualizacion.log 2>&1
+@reboot root sleep 180 && $RAIZ/deploy/aws/remoto.sh auto >> /var/log/kotoduo-actualizacion.log 2>&1
 EOF
     chmod 644 /etc/cron.d/kotoduo
+}
+
+# Verde = todas las comprobaciones de GitHub Actions de ese commit terminaron con éxito (pruebas,
+# E2E en los tres navegadores e imagen). Sin comprobaciones, o con alguna pendiente o fallida: no.
+ci_verde() {
+    curl -fsS -H 'Accept: application/vnd.github+json' "$REPO_API/commits/$1/check-runs?per_page=100" | python3 -c '
+import json, sys
+corridas = json.load(sys.stdin)["check_runs"]
+malas = ["%s=%s" % (c["name"], c["conclusion"] or c["status"]) for c in corridas if c["conclusion"] != "success"]
+print("sin comprobaciones" if not corridas else ", ".join(malas) or "verde")
+sys.exit(0 if corridas and not malas else 1)'
+}
+
+# Instala sola la versión publicada más nueva (etiqueta vX.Y.Z), con cuatro resguardos:
+#   1. solo etiquetas, nunca cada cambio de main;  2. solo si CI está en verde para ese commit;
+#   3. respaldo a S3 antes de migrar;  4. si la versión nueva no responde, vuelve a la anterior.
+actualizar_auto() {
+    exec 9> /run/kotoduo-auto.lock
+    flock -n 9 || { echo "$(ahora) ya hay una actualización en curso"; return 0; }
+    if [ -f "$DESACTIVADA" ]; then echo "$(ahora) actualización automática desactivada"; return 0; fi
+    git fetch -q --tags --force origin
+    local ultima sha previo
+    ultima=$(git tag -l 'v[0-9]*' --sort=-v:refname | head -n 1)
+    [ -n "$ultima" ] || { echo "$(ahora) no hay versiones publicadas"; return 0; }
+    sha=$(git rev-list -n 1 "$ultima")
+    previo=$(git rev-parse HEAD)
+    # Ya instalada, o lo instalado es más nuevo (p. ej., main instalado a mano): nada que hacer.
+    if git merge-base --is-ancestor "$sha" "$previo"; then
+        echo "$(ahora) al día ($(git describe --tags --always))"; return 0
+    fi
+    local ci
+    if ! ci=$(ci_verde "$sha"); then
+        echo "$(ahora) $ultima no se instala: CI no está en verde ($ci)"; return 0
+    fi
+    echo "$(ahora) instalando $ultima (CI verde) sobre $(git describe --tags --always)"
+    "$RAIZ/deploy/aws/remoto.sh" respaldo
+    git checkout -q --detach "$ultima"
+    if "$RAIZ/deploy/aws/remoto.sh" instalar; then
+        echo "$(ahora) ACTUALIZADO a $ultima"
+    else
+        echo "$(ahora) ERROR: $ultima no quedó funcionando; se vuelve a $previo"
+        git checkout -q --detach "$previo"
+        "$RAIZ/deploy/aws/remoto.sh" instalar
+        echo "$(ahora) VUELTA ATRÁS completada. Si $ultima alcanzó a migrar la base, restaurar el respaldo recién subido a S3."
+        return 1
+    fi
 }
 
 salud() {
@@ -86,12 +147,15 @@ salud() {
 
 case "${1:-}" in
     instalar)
-        while [ ! -f /var/run/kotoduo-listo ]; do echo "esperando la preparación de la máquina"; sleep 10; done
+        # En el primer arranque, user-data aún puede estar instalando Docker.
+        until docker compose version > /dev/null 2>&1 && docker info > /dev/null 2>&1; do
+            echo "esperando la preparación de la máquina"; sleep 10
+        done
         escribir_env
         migrar
         "${COMPOSE[@]}" up -d --build --remove-orphans
         docker image prune -f > /dev/null
-        programar_respaldos
+        programar_tareas
         salud
         echo "$(ahora) instalación lista en https://$(grep '^SITIO=' .env | cut -d= -f2)"
         ;;
@@ -129,10 +193,24 @@ case "${1:-}" in
         rm -f "/tmp/$ultimo"
         echo "$(ahora) restauración OK: $ultimo → $ordenes órdenes"
         ;;
+    auto)
+        trap 'rm -f "$0"' EXIT   # la copia temporal
+        actualizar_auto
+        ;;
+    auto-activar)
+        mkdir -p "$(dirname "$DESACTIVADA")"
+        case "${2:?usar 1 o 0}" in
+            1) rm -f "$DESACTIVADA"; echo "$(ahora) actualización automática activada" ;;
+            0) touch "$DESACTIVADA"; echo "$(ahora) actualización automática desactivada" ;;
+        esac
+        ;;
     estado)
         "${COMPOSE[@]}" ps
         salud
-        tail -n 5 /var/log/kotoduo-respaldo.log 2>/dev/null || true
+        echo "Versión instalada: $(git describe --tags --always)"
+        echo "Actualización automática: $([ -f "$DESACTIVADA" ] && echo desactivada || echo activada)"
+        tail -n 3 /var/log/kotoduo-respaldo.log 2>/dev/null || true
+        tail -n 3 /var/log/kotoduo-actualizacion.log 2>/dev/null || true
         ;;
     *)
         sed -n '2,10p' "$0"; exit 1 ;;

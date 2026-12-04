@@ -63,9 +63,36 @@ deploy/aws/desplegar.sh demo                               # opcional: base de d
 | Acceso rápido para una presentación | `deploy/aws/desplegar.sh acceso-rapido 1` y **después** `acceso-rapido 0` |
 | Eliminar todo | `deploy/aws/desplegar.sh borrar` (la base deja una copia final; el bucket de respaldos se conserva) |
 
+| Actualización automática | `deploy/aws/desplegar.sh auto 1` / `auto 0` · forzarla ya: `actualizar-ahora` |
+
 `instalar` aplica solo las migraciones que faltan (quedan registradas en `public.migraciones_aplicadas`).
 Antes de instalar en horario de trabajo, seguir `docs/PLAN_MANTENCION.md` (respaldo, validación de
 coordinación, aviso al taller).
+
+## Actualización automática desde GitHub
+
+El servidor se actualiza solo, pero **únicamente con versiones publicadas y probadas**:
+
+1. **Solo etiquetas de versión** (`v1.3.0`), nunca cada cambio que llega a `main`.
+2. **Solo con CI en verde**: el servidor consulta la API pública de GitHub y exige que todas las
+   comprobaciones de ese commit (pruebas, E2E en Chromium, Firefox y WebKit, e imagen) hayan pasado.
+   Si alguna falló o sigue en curso, no instala y vuelve a intentarlo en la siguiente revisión.
+3. **Respaldo a S3 antes** de aplicar migraciones.
+4. **Vuelta atrás**: si la versión nueva no responde, reinstala la anterior. Si la nueva alcanzó a
+   migrar la base, se restaura el respaldo del paso 3.
+5. **Fuera del horario del taller**: revisa a las 22:00 y 3 minutos después de encender la máquina.
+6. **Registro**: `/var/log/kotoduo-actualizacion.log` y `desplegar.sh estado` muestran qué versión
+   quedó instalada y cuándo.
+
+No usa credenciales de AWS ni de GitHub (el repositorio es público), por lo que funciona también con
+las credenciales temporales de AWS Academy.
+
+Para publicar una versión (después de la validación de coordinación, ver `docs/PLAN_MANTENCION.md`):
+
+```bash
+git tag -a v1.3.0 -m "Kotoduo 1.3.0"
+git push origin v1.3.0      # esa noche el servidor la instala, si CI está en verde
+```
 
 ## Seguridad en la nube
 

@@ -7,7 +7,9 @@
 #   deploy/aws/desplegar.sh demo               # carga la base de demostración (solo con la base vacía)
 #   deploy/aws/desplegar.sh acceso-rapido 1|0  # tarjetas de demostración en el ingreso (apagar después de presentar)
 #   deploy/aws/desplegar.sh respaldo|verificar # respaldo a S3 / prueba de restauración
-#   deploy/aws/desplegar.sh estado             # recursos, contenedores y salud
+#   deploy/aws/desplegar.sh estado             # recursos, contenedores, salud y versión instalada
+#   deploy/aws/desplegar.sh auto 1|0           # activa o desactiva la actualización automática
+#   deploy/aws/desplegar.sh actualizar-ahora   # ejecuta ya la actualización automática (sin esperar a las 22:00)
 #   deploy/aws/desplegar.sh detener|iniciar    # apaga o enciende EC2 y RDS (ahorra créditos; la IP fija se conserva)
 #   deploy/aws/desplegar.sh borrar             # elimina la pila (RDS deja una copia final; S3 se conserva)
 #
@@ -79,6 +81,8 @@ case "${1:-}" in
     demo) remoto demo ;;
     acceso-rapido) remoto acceso-rapido "${2:?usar 1 o 0}" ;;
     respaldo|verificar) remoto "$1" ;;
+    auto) remoto auto-activar "${2:?usar 1 o 0}" ;;
+    actualizar-ahora) remoto auto ;;
     estado)
         aws cloudformation describe-stacks --stack-name "$PILA" --query 'Stacks[0].[StackStatus,Outputs]' --output table
         aws rds describe-db-instances --db-instance-identifier kotoduo-bd --query 'DBInstances[0].DBInstanceStatus' --output text
@@ -104,5 +108,5 @@ case "${1:-}" in
         aws cloudformation wait stack-delete-complete --stack-name "$PILA"
         echo "Pila eliminada. El bucket de respaldos se conserva (bórrelo a mano si ya no se necesita)."
         ;;
-    *) sed -n '2,15p' "$0"; exit 1 ;;
+    *) sed -n '2,17p' "$0"; exit 1 ;;
 esac
