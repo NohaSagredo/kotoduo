@@ -68,8 +68,10 @@ Se implementan en la BD y no solo en la API, para que ningún cliente (ni un err
 | `cerrar_orden(orden, cierre, actor, motivo)` | Entregar: ventas, coordinación o administración, solo con todas las etapas completadas. Anular: coordinación o administración, con motivo. Definitivo. |
 | `adjuntar_archivo_diseno(diseno, actor, nombre, tipo, contenido)` | Perfiles que registran diseño; solo en la versión por revisar; máx. 4 archivos; calcula el SHA-256. |
 | `materiales_faltantes(etapa)` | Materiales no disponibles que impiden iniciar la etapa. |
+| `agregar_material(orden, actor, etapa, descripcion, cantidad, disponible)` · `quitar_material(material, actor)` | Ventas, coordinación o administración; ventas solo si ninguna etapa comenzó y sin marcarlo disponible; nadie, si la etapa del material ya comenzó (un material general es de la primera etapa). Migración 009. |
+| `marcar_material(material, actor, disponible)` | Solo coordinación y administración: marcarlo disponible es lo que desbloquea la etapa. |
 
-Las funciones que modifican (`cambiar_estado_etapa`, `registrar_diseno`, `revisar_diseno`, `registrar_produccion`, `cerrar_orden`, `adjuntar_archivo_diseno`) son `SECURITY DEFINER` con `search_path` fijo: la cuenta de la aplicación puede ejecutarlas, pero no tiene permiso para modificar directamente `etapas_orden.estado`, el cierre de la orden, `historial_etapas`, `disenos` ni `archivos_diseno`.
+Las funciones que modifican (`cambiar_estado_etapa`, `registrar_diseno`, `revisar_diseno`, `registrar_produccion`, `cerrar_orden`, `adjuntar_archivo_diseno` y las de materiales) son `SECURITY DEFINER` con `search_path` fijo: la cuenta de la aplicación puede ejecutarlas, pero no tiene permiso para modificar directamente `etapas_orden.estado`, el cierre de la orden, `historial_etapas`, `disenos`, `archivos_diseno` ni `materiales_orden`.
 
 ## Normalización
 
@@ -99,7 +101,7 @@ Las funciones que modifican (`cambiar_estado_etapa`, `registrar_diseno`, `revisa
 | plantilla_etapas | ✓ | ✓ | — | ✓ (la ruta modelo se reemplaza completa) |
 | historial_etapas, disenos, registros_produccion, archivos_diseno | ✓ | — (solo vía funciones) | — | — |
 | notas_orden | ✓ | ✓ | — | — |
-| materiales_orden | ✓ | ✓ | disponible, actualizado_por, actualizado_en | ✓ |
+| materiales_orden | ✓ | — (solo vía funciones) | — | — |
 | sesiones, intentos_acceso | ✓ | ✓ | — | ✓ |
 | auditoria | ✓ | ✓ | — | — |
 | tipos_trabajo, plantilla_etapas, roles | ✓ | — | — | — |

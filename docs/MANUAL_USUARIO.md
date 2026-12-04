@@ -178,7 +178,8 @@ En el detalle de la orden, **Hoja de trabajo** muestra una hoja lista para impri
 ### 4.4 Materiales e insumos
 En la pestaña **Materiales y productos**:
 - **Agregar material:** escribe el material, la cantidad (por ejemplo "2 conos") y, si quieres, **Se necesita para**: la etapa que lo requiere.
-- Marca la casilla cuando el material esté **disponible**. Mientras falte, **la etapa que lo necesita no se puede iniciar** y la orden muestra "N faltan".
+- Marca la casilla cuando el material esté **disponible** en el taller. Mientras falte, **la etapa que lo necesita no se puede iniciar** y la orden muestra "N faltan". Solo coordinación y administración marcan esta casilla.
+- Puedes agregar o quitar materiales de una etapa que todavía no comienza. Los de una etapa iniciada quedan fijos (un material «para iniciar la orden» pertenece a la primera etapa).
 
 ### 4.5 Atender detenciones
 Te llega un aviso en la campana. También puedes tocar el indicador **Detenidas**: cada orden muestra el tipo, el motivo y desde cuándo está detenida. Resuelve el problema y avisa al operario, o reanuda tú la etapa desde el detalle de la orden.
@@ -266,6 +267,8 @@ Para pasar a Kotoduo los trabajos que hoy están en la planilla Excel:
 
 ### 6.3 Corregir una orden
 Mientras la producción no comience, ventas puede **Editar datos** y corregir productos (**Editar producto**, **Quitar producto**). Cuando empieza la producción, los productos quedan fijos ("La producción ya comenzó: los productos quedan fijos.").
+
+Ventas también anota los **materiales** que ya conoce al tomar el pedido (por ejemplo, que el cliente trae sus propias poleras). Quedan como "falta": coordinación confirma cuando llegan al taller. Una vez iniciada la producción, los materiales los ajusta coordinación.
 
 ### 6.4 Diseño y entrega
 - Ventas puede **subir el diseño** con su imagen (sección 7.2), por ejemplo el que envió el cliente.

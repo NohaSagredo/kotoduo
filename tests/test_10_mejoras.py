@@ -8,6 +8,7 @@ import zlib
 
 from fastapi.testclient import TestClient
 from PIL import ExifTags, Image
+import psycopg
 import pytest
 import segno
 
@@ -393,3 +394,76 @@ def test_comparar_piloto(sesiones, uris, tmp_path, evidencia):
     assert "✅ mejora" in filas["Consultas a la encargada por día"]
     assert "Entregas a tiempo" in filas and "| 82 % |" in filas["Entregas a tiempo"]
     evidencia["obtenido"] = "; ".join(filas[k].strip("| ").replace(" | ", " → ") for k in ("Entregas a tiempo", "Consultas a la encargada por día"))
+
+
+# ---------------------------------------------------------------- permisos sobre materiales (1.2.2)
+
+def _materiales(s, oid):
+    return {m["descripcion"]: m for m in s.get(f"/api/ordenes/{oid}").json()["materiales"]}
+
+
+def test_ventas_materiales_antes_de_producir(sesiones, evidencia):
+    """CP-MEJ-17 · Ventas anota materiales al tomar el pedido, pero no los marca disponibles
+    Datos: ventas crea MAT-V1 con "Poleras del cliente" (falta) y otra orden con un material disponible; agrega "Hilo dorado", intenta marcarlo disponible y lo quita.
+    Esperado: 201; 403 al crear con material disponible; 201 al agregar; 403 al marcar; 204 al quitar; coordinación sí lo marca (200)."""
+    v, c = sesiones("ventas"), sesiones("coordinacion")
+    base = {"descripcion": "Prueba materiales", "requiere_diseno": False, "lineas": [{"producto": "Polera", "cantidad": 5}]}
+    r_crear = v.post("/api/ordenes", json={**base, "codigo": "MAT-V1", "materiales": [{"descripcion": "Poleras del cliente"}]})
+    r_disp = v.post("/api/ordenes", json={**base, "codigo": "MAT-V2", "materiales": [{"descripcion": "Tela", "disponible": True}]})
+    oid = r_crear.json()["id"]
+    r_agregar = v.post(f"/api/ordenes/{oid}/materiales", json={"descripcion": "Hilo dorado"})
+    mid = _materiales(v, oid)["Hilo dorado"]["id"]
+    r_marcar = v.patch(f"/api/materiales/{mid}", json={"disponible": True})
+    r_quitar = v.delete(f"/api/materiales/{mid}")
+    poleras = _materiales(c, oid)["Poleras del cliente"]
+    r_coord = c.patch(f"/api/materiales/{poleras['id']}", json={"disponible": True})
+    codigos = (r_crear.status_code, r_disp.status_code, r_agregar.status_code, r_marcar.status_code, r_quitar.status_code, r_coord.status_code)
+    assert codigos == (201, 403, 201, 403, 204, 200), codigos
+    assert not poleras["disponible"] and "Hilo dorado" not in _materiales(v, oid)
+    assert v.get("/api/ordenes", params={"q": "MAT-V2"}).json() == []   # se rechazó completa
+    evidencia["obtenido"] = (f"crear {r_crear.status_code}; con disponible {r_disp.status_code} ({r_disp.json()['detail']}); "
+                             f"agregar {r_agregar.status_code}; marcar {r_marcar.status_code} ({r_marcar.json()['detail']}); "
+                             f"quitar {r_quitar.status_code}; coordinación marca {r_coord.status_code}")
+
+
+def test_materiales_con_produccion_iniciada(sesiones, evidencia):
+    """CP-MEJ-18 · Con la producción iniciada, ventas ya no toca los materiales y nadie cambia los de una etapa que comenzó
+    Datos: MAT-P1 con Paso 1 (CON) y Paso 2 (TER); material general "Gabardina" (disponible) y "Etiquetas" para el Paso 2; se inicia el Paso 1.
+    Esperado: ventas 403 al agregar y al quitar; coordinación 409 al agregar o quitar en el Paso 1 (o general), 201/204 en el Paso 2."""
+    v, c = sesiones("ventas"), sesiones("coordinacion")
+    o = _orden(c, "MAT-P1", [("CON", ""), ("TER", "")])
+    p1, p2 = o["etapas"][0]["id"], o["etapas"][1]["id"]
+    assert c.post(f"/api/ordenes/{o['id']}/materiales", json={"descripcion": "Gabardina", "disponible": True}).status_code == 201
+    assert c.post(f"/api/ordenes/{o['id']}/materiales", json={"descripcion": "Etiquetas", "etapa_id": p2}).status_code == 201
+    assert _mover(c, p1, "en_proceso").status_code == 200
+    mats = _materiales(c, o["id"])
+    r = {
+        "ventas agrega": v.post(f"/api/ordenes/{o['id']}/materiales", json={"descripcion": "Botones", "etapa_id": p2}),
+        "ventas quita": v.delete(f"/api/materiales/{mats['Etiquetas']['id']}"),
+        "coord agrega Paso 1": c.post(f"/api/ordenes/{o['id']}/materiales", json={"descripcion": "Hilo", "etapa_id": p1}),
+        "coord agrega general": c.post(f"/api/ordenes/{o['id']}/materiales", json={"descripcion": "Hilo"}),
+        "coord quita general": c.delete(f"/api/materiales/{mats['Gabardina']['id']}"),
+        "coord agrega Paso 2": c.post(f"/api/ordenes/{o['id']}/materiales", json={"descripcion": "Botones", "etapa_id": p2}),
+        "coord quita Paso 2": c.delete(f"/api/materiales/{mats['Etiquetas']['id']}"),
+    }
+    codigos = {k: x.status_code for k, x in r.items()}
+    assert list(codigos.values()) == [403, 403, 409, 409, 409, 201, 204], codigos
+    assert "coordinación" in r["ventas agrega"].json()["detail"] and "ya comenzó" in r["coord agrega Paso 1"].json()["detail"]
+    evidencia["obtenido"] = "; ".join(f"{k} {v}" for k, v in codigos.items())
+
+
+def test_materiales_solo_por_funciones(bd_app, evidencia):
+    """CP-MEJ-19 · La cuenta de la aplicación no escribe materiales directo y la función valida el perfil
+    Datos: con la cuenta kotoduo_app: INSERT, UPDATE y DELETE directos en materiales_orden; marcar_material con el id de ventas.
+    Esperado: sin privilegio en los tres; la función rechaza a ventas aunque se la llame directo."""
+    obtenido = []
+    for sql in ("INSERT INTO materiales_orden (orden_id, descripcion, actualizado_por) SELECT id, 'x', creada_por FROM ordenes_trabajo LIMIT 1",
+                "UPDATE materiales_orden SET disponible = true",
+                "DELETE FROM materiales_orden"):
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):
+            bd_app.execute(sql)
+        obtenido.append(sql.split()[0])
+    with pytest.raises(psycopg.errors.InsufficientPrivilege, match="Solo coordinación"):
+        bd_app.execute("""SELECT marcar_material((SELECT min(id) FROM materiales_orden),
+                                                 (SELECT id FROM usuarios WHERE identificador = 'ventas'), true)""")
+    evidencia["obtenido"] = f"{', '.join(obtenido)} directos sin privilegio; marcar_material con ventas: rechazado por la función"

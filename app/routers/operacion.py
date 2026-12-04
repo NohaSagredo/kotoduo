@@ -153,11 +153,13 @@ def agregar_nota(orden_id: int, datos: NotaNueva, usuario: Usuario = Depends(req
 @router.post("/ordenes/{orden_id}/materiales", status_code=201)
 def agregar_material(orden_id: int, datos: MaterialNuevo, usuario: Usuario = Depends(requiere(*CREAN_ORDENES)),
                      conn: psycopg.Connection = Depends(conexion)) -> dict:
+    # Ventas: solo antes de que empiece la producción y sin marcarlo disponible;
+    # coordinación y administración: mientras la etapa del material no comience (función en la BD).
     _bloquear_orden(conn, orden_id)
-    fila = conn.execute(
-        """INSERT INTO materiales_orden (orden_id, etapa_id, descripcion, cantidad, disponible, actualizado_por)
-           VALUES (%s, %s, %s, %s, %s, %s) RETURNING id, descripcion, cantidad, disponible, etapa_id""",
-        (orden_id, datos.etapa_id, datos.descripcion, datos.cantidad, datos.disponible, usuario.id)).fetchone()
+    nuevo = conn.execute("SELECT agregar_material(%s, %s, %s, %s, %s, %s) AS id",
+                         (orden_id, usuario.id, datos.etapa_id, datos.descripcion, datos.cantidad, datos.disponible)).fetchone()["id"]
+    fila = conn.execute("SELECT id, descripcion, cantidad, disponible, etapa_id FROM materiales_orden WHERE id = %s",
+                        (nuevo,)).fetchone()
     auditar(conn, usuario.id, "agregar_material", "orden", orden_id, {"material_id": fila["id"], "descripcion": datos.descripcion})
     return fila
 
@@ -170,12 +172,12 @@ def _material_o_404(conn: psycopg.Connection, material_id: int) -> dict:
 
 
 @router.patch("/materiales/{material_id}")
-def marcar_material(material_id: int, datos: MaterialCambio, usuario: Usuario = Depends(requiere(*CREAN_ORDENES)),
+def marcar_material(material_id: int, datos: MaterialCambio, usuario: Usuario = Depends(requiere(*PLANIFICAN)),
                     conn: psycopg.Connection = Depends(conexion)) -> dict:
+    # Marcarlo disponible desbloquea la etapa: lo confirma coordinación, que sabe si el insumo llegó.
     m = _material_o_404(conn, material_id)
-    fila = conn.execute(
-        """UPDATE materiales_orden SET disponible = %s, actualizado_por = %s, actualizado_en = now()
-           WHERE id = %s RETURNING id, descripcion, disponible""", (datos.disponible, usuario.id, material_id)).fetchone()
+    conn.execute("SELECT marcar_material(%s, %s, %s)", (material_id, usuario.id, datos.disponible))
+    fila = conn.execute("SELECT id, descripcion, disponible FROM materiales_orden WHERE id = %s", (material_id,)).fetchone()
     auditar(conn, usuario.id, "marcar_material", "orden", m["orden_id"],
             {"material_id": material_id, "disponible": datos.disponible})
     return fila
@@ -185,7 +187,7 @@ def marcar_material(material_id: int, datos: MaterialCambio, usuario: Usuario = 
 def quitar_material(material_id: int, usuario: Usuario = Depends(requiere(*CREAN_ORDENES)),
                     conn: psycopg.Connection = Depends(conexion)) -> Response:
     m = _material_o_404(conn, material_id)
-    conn.execute("DELETE FROM materiales_orden WHERE id = %s", (material_id,))
+    conn.execute("SELECT quitar_material(%s, %s)", (material_id, usuario.id))
     auditar(conn, usuario.id, "quitar_material", "orden", m["orden_id"], {"descripcion": m["descripcion"]})
     return Response(status_code=204)
 

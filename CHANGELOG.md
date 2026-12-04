@@ -3,6 +3,13 @@
 El proyecto usa versiones semánticas `MAYOR.MENOR.PARCHE`:
 **MAYOR** cuando un cambio obliga a modificar datos o procedimientos existentes, **MENOR** cuando se agregan funciones compatibles y **PARCHE** para correcciones. La versión instalada se ve en `/api/salud` y en *Mi cuenta*.
 
+## 1.2.2 · 2026-12-04
+
+### Seguridad
+- **Materiales con permisos según el momento**: marcar un material como disponible (lo que desbloquea una etapa) lo hacen solo coordinación y administración. Ventas agrega o quita materiales únicamente mientras la orden no empieza producción, y siempre quedan como «falta». Nadie cambia los materiales de una etapa que ya comenzó (un material general pertenece a la primera etapa). Antes, ventas podía marcar, agregar o quitar materiales de una orden en producción.
+- La cuenta de la aplicación ya no escribe directo en `materiales_orden`: lo hace con funciones de la base de datos que validan el perfil (`agregar_material`, `marcar_material`, `quitar_material`).
+- Migración `009_permisos_materiales.sql` (instalaciones existentes: ver [docs/IMPLEMENTACION.md](docs/IMPLEMENTACION.md)).
+
 ## 1.2.1 · 2026-12-04
 
 ### Mejorado

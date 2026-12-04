@@ -444,6 +444,20 @@ with sync_playwright() as p:
         expect(tarjeta.get_by_role("button", name="Agregar imagen")).to_be_visible()
         return "desde el encabezado de la mesa: orden elegida, imagen con vista previa; la versión queda por revisar con su imagen"
 
+    def e2e26():
+        pg = pagina(False)
+        ingresar(pg, "ventas")
+        pg.fill("#f-q", "OT-2026-0101"); pg.wait_for_timeout(600)
+        pg.locator(".tabla tbody tr").first.click()
+        pg.get_by_role("tab", name="Materiales y productos").click()
+        bloque = pg.locator(".b-materiales")
+        expect(bloque).to_contain_text("los materiales los ajusta coordinación")
+        expect(bloque.get_by_role("checkbox")).to_have_count(0)
+        expect(bloque.get_by_role("button", name="Agregar material")).to_have_count(0)
+        expect(bloque.locator("button[aria-label^='Quitar']")).to_have_count(0)
+        n = bloque.locator("ul.materiales li").count()
+        return f"orden en producción: ventas ve {n} materiales sin casillas, sin agregar ni quitar, y el aviso de que los ajusta coordinación"
+
     paso("CP-E2E-01", "Ingreso con contraseña incorrecta", "Mensaje genérico, sin ingresar", e2e01)
     paso("CP-E2E-10", "Operario registra unidades buenas y merma", "Avance actualizado; merma exige explicación", e2e10)
     paso("CP-E2E-13", "Operario ve la imagen del diseño en su tarjeta", "Miniatura cargada y ampliable", e2e13)
@@ -469,6 +483,7 @@ with sync_playwright() as p:
     paso("CP-E2E-23", "Coordinación descarga los indicadores para Excel", "CSV con BOM y las cifras de la vista", e2e23)
     paso("CP-E2E-24", "La app abre sin conexión y lo avisa", "Service worker activo; aviso de sin conexión", e2e24)
     paso("CP-E2E-25", "Diseño sube una versión con su imagen desde la mesa", "Orden elegida; versión por revisar con su imagen", e2e25)
+    paso("CP-E2E-26", "Ventas consulta los materiales de una orden en producción", "Solo lectura; aviso de que los ajusta coordinación", e2e26)
     nav.close()
 
 (RAIZ / "evidencia").mkdir(exist_ok=True)

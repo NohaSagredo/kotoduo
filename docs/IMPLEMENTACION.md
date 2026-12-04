@@ -106,6 +106,10 @@ Guía para instalar Kotoduo desde cero, repetir la instalación y mantenerla.
 `docker compose exec -T db psql -U kotoduo -d kotoduo -v ON_ERROR_STOP=1 < database/migrations/008_mejoras_taller.sql`
 y `docker compose up -d --build api`. Las rutas existentes siguen funcionando igual (todas las etapas quedan secuenciales) y las imágenes ya subidas se muestran al taller en su tamaño original hasta que se suba una versión nueva.
 
+**Actualizar a 1.2.2:** respaldo, luego
+`docker compose exec -T db psql -U kotoduo -d kotoduo -v ON_ERROR_STOP=1 < database/migrations/009_permisos_materiales.sql`
+y `docker compose up -d --build api`. Los materiales existentes no cambian; solo cambia quién puede modificarlos.
+
 ## 4. Instalación sin Docker (opción B)
 
 ```bash
@@ -145,6 +149,7 @@ Opciones: `--reiniciar` (borra la base local y la recrea, útil antes de una dem
 | `006_registro_produccion.sql` | Unidades buenas y merma por etapa (función `registrar_produccion`, solo inserción). |
 | `007_operacion_completa.sql` | Archivos de diseño (imagen/PDF con SHA-256), prioridad, entrega y anulación, notas, materiales que bloquean el inicio, categoría de la detención, productos congelados al iniciar. |
 | `008_mejoras_taller.sql` | Copia reducida de las imágenes para el taller; rutas modelo editables (permisos de administración); etapas en paralelo y traspaso parcial (funciones `motivo_espera`, `unidades_recibidas`, `inicio_grupo`), con las reglas en `cambiar_estado_etapa` y `registrar_produccion`. |
+| `009_permisos_materiales.sql` | Materiales solo mediante funciones (`agregar_material`, `marcar_material`, `quitar_material`): marcar disponible, solo coordinación y administración; ventas, solo antes de que empiece la producción; nadie cambia los de una etapa iniciada. |
 
 Regla del equipo: una migración aplicada **no se edita**; los cambios van en una migración nueva.
 

@@ -295,9 +295,9 @@ def insertar_orden(conn: psycopg.Connection, datos: OrdenNueva, usuario: Usuario
     for m in datos.materiales:
         if m.etapa_id is not None:
             raise HTTPException(422, "Al crear la orden los materiales son generales; asígnalos a una etapa después")
-        conn.execute(
-            """INSERT INTO materiales_orden (orden_id, descripcion, cantidad, disponible, actualizado_por)
-               VALUES (%s, %s, %s, %s, %s)""", (orden_id, m.descripcion, m.cantidad, m.disponible, usuario.id))
+        # La función valida el perfil: ventas no puede dejarlo como disponible.
+        conn.execute("SELECT agregar_material(%s, %s, NULL, %s, %s, %s)",
+                     (orden_id, usuario.id, m.descripcion, m.cantidad, m.disponible))
     auditar(conn, usuario.id, "crear", "orden", orden_id,
             {"codigo": datos.codigo, "lineas": len(datos.lineas), "etapas_plantilla": len(plantilla),
              "prioridad": datos.prioridad, "materiales": len(datos.materiales),

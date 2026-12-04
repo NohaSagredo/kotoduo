@@ -125,8 +125,7 @@ def _nota(conn, oid, autor, texto):
 def _material(conn, oid, autor, descripcion, cantidad, disponible, posicion=None):
     etapa = conn.execute("SELECT id FROM etapas_orden WHERE orden_id = %s AND posicion = %s",
                          (oid, posicion)).fetchone()["id"] if posicion else None
-    conn.execute("""INSERT INTO materiales_orden (orden_id, etapa_id, descripcion, cantidad, disponible, actualizado_por)
-                    VALUES (%s, %s, %s, %s, %s, %s)""", (oid, etapa, descripcion, cantidad, disponible, autor))
+    conn.execute("SELECT agregar_material(%s, %s, %s, %s, %s, %s)", (oid, autor, etapa, descripcion, cantidad, disponible))
 
 
 def _producir(conn, oid, posicion, registros):

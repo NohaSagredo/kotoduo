@@ -1652,30 +1652,41 @@ async function vistaOrden(id) {
       ? h('button', { class: vigente ? '' : 'primario', onclick: () => dialogoDiseno(o.id) }, ic('subir'), vigente ? 'Subir nueva versión' : 'Subir diseño') : null);
 
   // --- materiales
+  // Quién toca los materiales y cuándo (la base de datos aplica la misma regla):
+  // ventas solo antes de que empiece la producción; coordinación y administración mientras la etapa
+  // del material no comience (un material general pertenece a la primera etapa); marcar disponible,
+  // solo coordinación y administración.
   const pendientes = o.etapas.filter(e => e.estado === 'pendiente');
+  const primera = o.etapas.reduce((a, e) => (!a || e.posicion < a.posicion ? e : a), null);
+  const etapaLibre = (etapaId) => { const e = etapaId ? o.etapas.find(x => x.id === etapaId) : primera; return !e || e.estado === 'pendiente'; };
+  const cambiaMateriales = !cerrada && (puede.planificar() || (puede.crearOrden() && sinIniciar));
+  const marcaMateriales = !cerrada && puede.planificar();
   let formMaterial = null;
-  if (editable) {
+  if (cambiaMateriales && pendientes.length) {
     const desc = h('input', { maxlength: 120, placeholder: 'Material o insumo', 'aria-label': 'Material' });
     const cant = h('input', { maxlength: 40, placeholder: 'Cantidad', 'aria-label': 'Cantidad' });
-    const etapa = h('select', { 'aria-label': 'Se necesita para' }, h('option', { value: '', text: 'Para iniciar la orden' }),
+    const etapa = h('select', { 'aria-label': 'Se necesita para' }, etapaLibre(null) ? h('option', { value: '', text: 'Para iniciar la orden' }) : null,
       pendientes.map(e => h('option', { value: e.id, text: 'Para: ' + e.actividad })));
     formMaterial = h('form', { class: 'stack', onsubmit: (ev) => { ev.preventDefault(); if (!desc.value.trim()) return aviso('Escribe el material', true);
       accion(() => api('POST', `/api/ordenes/${o.id}/materiales`, { descripcion: desc.value.trim(), cantidad: cant.value.trim() || null, etapa_id: etapa.value ? Number(etapa.value) : null }), 'Material agregado'); } },
       h('div', { class: 'grid2' }, desc, cant), etapa, h('button', { type: 'submit' }, ic('mas'), 'Agregar material'));
   }
   const faltantes = o.materiales.filter(m => !m.disponible).length;
-  const bloqueMateriales = (o.materiales.length || editable) ? h('div', { class: 'card stack b-materiales' },
+  const bloqueMateriales = (o.materiales.length || cambiaMateriales) ? h('div', { class: 'card stack b-materiales' },
     h('div', { class: 'fila entre' }, h('h2', { text: 'Materiales e insumos' }),
       o.materiales.length ? chip(faltantes ? 'pausada' : 'completada', faltantes ? `${faltantes} ${faltantes === 1 ? 'falta' : 'faltan'}` : 'Todo disponible') : null),
     o.materiales.length ? h('ul', { class: 'materiales' }, o.materiales.map(m => h('li', { class: m.disponible ? 'ok' : 'falta' },
-      editable ? h('input', { type: 'checkbox', checked: m.disponible, 'aria-label': `${m.descripcion} disponible`,
+      marcaMateriales ? h('input', { type: 'checkbox', checked: m.disponible, 'aria-label': `${m.descripcion} disponible`,
         onchange: (ev) => accion(() => api('PATCH', `/api/materiales/${m.id}`, { disponible: ev.target.checked }), ev.target.checked ? `${m.descripcion}: disponible` : `${m.descripcion}: marcado como faltante`) })
         : h('span', { class: 'marca-material', text: m.disponible ? '✓' : '!' }),
       h('div', {}, h('b', { text: m.descripcion }), m.cantidad ? ' · ' + m.cantidad : '',
         h('div', { class: 'muted', text: `${m.etapa ? 'Para: ' + m.etapa : 'Para iniciar la orden'} · ${m.disponible ? 'disponible' : 'falta'} · ${m.actualizado_por}` })),
-      editable ? h('button', { class: 'quiet peligro icono', title: 'Quitar', 'aria-label': 'Quitar ' + m.descripcion,
+      cambiaMateriales && etapaLibre(m.etapa_id) ? h('button', { class: 'quiet peligro icono', title: 'Quitar', 'aria-label': 'Quitar ' + m.descripcion,
         onclick: (ev) => accion(() => api('DELETE', `/api/materiales/${m.id}`), 'Material quitado', ev.currentTarget) }, ic('basura')) : null)))
       : h('p', { class: 'muted', text: 'Sin materiales registrados.' }),
+    !cerrada && puede.crearOrden() && !puede.planificar() ? h('p', { class: 'muted', text: sinIniciar
+      ? 'Coordinación confirma cuando cada material llega al taller.'
+      : 'La producción ya comenzó: los materiales los ajusta coordinación.' }) : null,
     formMaterial) : null;
 
   // --- productos
