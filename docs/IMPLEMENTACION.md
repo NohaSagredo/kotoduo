@@ -117,6 +117,8 @@ uv sync                                                         # dependencias e
 uv run python scripts/servidor_local.py                         # cuentas de ejemplo con contraseña "demo"
 ```
 
+**Presentaciones:** `--acceso-rapido` (o `KOTODUO_ACCESO_RAPIDO=1`) muestra en el ingreso una tarjeta por cuenta activa que completa el usuario y la contraseña de demostración. Entrega esa contraseña a quien abra la página, por eso viene apagado y **nunca** se activa en una instalación con cuentas reales.
+
 El script:
 
 1. Inicia un PostgreSQL 16 embebido (`pgserver`) con datos en `~/.local/share/kotoduo/pgdata` (fuera del proyecto, porque pgserver no admite espacios en la ruta; se cambia con `KOTODUO_DATOS_LOCALES`).

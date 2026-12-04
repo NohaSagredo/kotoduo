@@ -53,6 +53,8 @@ uv sync
 uv run python scripts/servidor_local.py --reiniciar
 ```
 
+Para una presentación, `--acceso-rapido` agrega al ingreso una tarjeta por cuenta de demostración que entra con un toque. Está apagado por defecto y no debe usarse con cuentas reales.
+
 Detalle paso a paso, variables y solución de problemas: [docs/IMPLEMENTACION.md](docs/IMPLEMENTACION.md).
 
 ### Cuentas de demostración

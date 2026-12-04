@@ -1,4 +1,5 @@
 import math
+import os
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 import psycopg
@@ -54,6 +55,24 @@ def iniciar(datos: Login, request: Request, response: Response,
     auditar(conn, fila["id"], "inicio_sesion", "usuario", fila["id"], {"ip": ip})
     return {"id": fila["id"], "identificador": fila["identificador"], "nombre": fila["nombre"],
             "rol": fila["rol"], "area_id": fila["area_id"], "csrf": csrf}
+
+
+# Orden en que aparecen las tarjetas: el recorrido de una orden por el taller.
+ORDEN_ROLES = ("ventas", "diseno", "coordinacion", "operacion", "administracion")
+
+
+@router.get("/acceso-rapido")
+def acceso_rapido(request: Request, conn: psycopg.Connection = Depends(conexion)) -> dict:
+    """Cuentas de demostración para ingresar con un toque. Desactivado salvo KOTODUO_ACCESO_RAPIDO."""
+    if not request.app.state.config.acceso_rapido:
+        raise HTTPException(404, "No disponible")
+    cuentas = conn.execute(
+        """SELECT u.identificador, u.nombre, r.codigo AS rol, a.nombre AS area
+           FROM usuarios u JOIN roles r ON r.id = u.rol_id LEFT JOIN areas a ON a.id = u.area_id
+           WHERE u.activo
+           ORDER BY array_position(%s::text[], r.codigo), u.nombre""", (list(ORDEN_ROLES),)).fetchall()
+    # La contraseña es la de la carga de demostración (cli.demo); si alguien la cambió, esa tarjeta falla.
+    return {"password": os.environ.get("KOTODUO_DEMO_PASSWORD") or "demo", "cuentas": cuentas}
 
 
 @router.get("")

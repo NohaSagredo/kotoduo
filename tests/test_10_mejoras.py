@@ -467,3 +467,25 @@ def test_materiales_solo_por_funciones(bd_app, evidencia):
         bd_app.execute("""SELECT marcar_material((SELECT min(id) FROM materiales_orden),
                                                  (SELECT id FROM usuarios WHERE identificador = 'ventas'), true)""")
     evidencia["obtenido"] = f"{', '.join(obtenido)} directos sin privilegio; marcar_material con ventas: rechazado por la función"
+
+
+def test_acceso_rapido_solo_en_demostracion(app, evidencia):
+    """CP-MEJ-20 · Las tarjetas de acceso rápido existen solo si se activan para una presentación
+    Datos: GET /api/sesion/acceso-rapido con la configuración por defecto; luego con acceso_rapido activado, ingreso con la cuenta «ventas» y la contraseña entregada.
+    Esperado: 404 por defecto; activado, las cuentas activas en el orden del recorrido (ventas primero) y el ingreso con esos datos responde 200."""
+    from dataclasses import replace
+    cliente = TestClient(app)
+    r_off = cliente.get("/api/sesion/acceso-rapido")
+    original = app.state.config
+    app.state.config = replace(original, acceso_rapido=True)
+    try:
+        datos = cliente.get("/api/sesion/acceso-rapido").json()
+    finally:
+        app.state.config = original
+    primera = datos["cuentas"][0]
+    ventas = next(c for c in datos["cuentas"] if c["identificador"] == "ventas")  # otras pruebas crean cuentas con otra clave
+    r_in = TestClient(app).post("/api/sesion", json={"identificador": ventas["identificador"], "password": datos["password"]})
+    assert (r_off.status_code, primera["rol"], r_in.status_code) == (404, "ventas", 200), r_in.text
+    assert {"administracion", "operacion"} <= {c["rol"] for c in datos["cuentas"]}
+    evidencia["obtenido"] = (f"por defecto {r_off.status_code}; activado: {len(datos['cuentas'])} cuentas, la primera "
+                             f"de {primera['rol']}; ingreso con «ventas» y la clave entregada {r_in.status_code}")

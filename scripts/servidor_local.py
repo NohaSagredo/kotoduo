@@ -37,6 +37,8 @@ def main() -> None:
     p.add_argument("--reiniciar", action="store_true", help="eliminar la base local antes de iniciar")
     p.add_argument("--puerto", type=int, default=8000)
     p.add_argument("--host", default="127.0.0.1", help="0.0.0.0 para probar desde un teléfono en la misma red")
+    p.add_argument("--acceso-rapido", action="store_true",
+                   help="presentaciones: tarjetas en el ingreso para entrar con cada cuenta de demostración")
     args = p.parse_args()
 
     if args.reiniciar and DATOS.exists():
@@ -69,6 +71,9 @@ def main() -> None:
 
     os.environ["DATABASE_URL"] = app_uri
     os.environ.setdefault("COOKIE_SECURE", "false")  # HTTP local; en producción va detrás de HTTPS
+    if args.acceso_rapido:
+        os.environ["KOTODUO_ACCESO_RAPIDO"] = "1"
+        print("Acceso rápido activado: el ingreso muestra las cuentas de demostración.")
     with psycopg.connect(app_uri) as c:
         vacia = c.execute("SELECT count(*) FROM kotoduo.usuarios").fetchone()[0] == 0
     if vacia:

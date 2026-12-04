@@ -791,6 +791,9 @@ async function vistaAcceso() {
     h('div', {}, h('label', { for: 'clave', text: 'Contraseña' }), clave),
     err, boton);
   setTimeout(() => { usuario.focus(); const s = usuario.closest('.acceso'); if (s) bastidor = animarBastidor(s); }, 0);
+  const rapido = await tarjetasAccesoRapido((identificador, password) => {
+    usuario.value = identificador; clave.value = password; form.requestSubmit();
+  });
   const punto = (icono, titulo, texto) => h('li', {}, h('span', { class: 'punto-ic' }, ic(icono)), h('div', {}, h('b', { text: titulo }), h('span', { text: texto })));
   return h('section', { class: 'acceso' },
     h('div', { class: 'acceso-marca' }, ilustracionBastidor(),
@@ -807,10 +810,31 @@ async function vistaAcceso() {
       h('p', { class: 'sub', text: 'Usa la cuenta que te entregó administración.' }),
       form,
       h('p', { class: 'pie-acceso' }, ic('escudo'), h('span', {}, h('a', { href: '#/privacidad', text: 'Aviso de privacidad' }), ': qué datos guardamos y para qué.'))),
-      h('ul', { class: 'puntos puntos-movil' },
+      rapido,
+      rapido ? null : h('ul', { class: 'puntos puntos-movil' },
         punto('trabajo', 'Tu trabajo de hoy', 'Lo que te toca y qué sigue.'),
         punto('diseno', 'El diseño aprobado', 'La imagen exacta que hay que producir.'),
         punto('campana', 'Avisos al instante', 'Cuando algo cambia, te enteras.'))));
+}
+
+// Presentaciones con la base de demostración: una tarjeta por cuenta que entra con un toque.
+// El servidor solo las entrega si se inició con --acceso-rapido (KOTODUO_ACCESO_RAPIDO).
+async function tarjetasAccesoRapido(entrar) {
+  let datos;
+  try {
+    const r = await fetch('/api/sesion/acceso-rapido', { credentials: 'same-origin' });
+    if (!r.ok) return null;
+    datos = await r.json();
+  } catch { return null; }
+  if (!datos.cuentas?.length) return null;
+  return h('div', { class: 'card acceso-rapido' },
+    h('div', { class: 'fila entre' }, h('h2', { text: 'Acceso rápido' }), h('span', { class: 'etiqueta-demo', text: 'Demostración' })),
+    h('p', { class: 'muted', text: 'Toca una cuenta para entrar con ella.' }),
+    h('div', { class: 'cuentas-rapidas' }, datos.cuentas.map(c => h('button', {
+      type: 'button', class: 'cuenta-rapida rol-' + c.rol, 'aria-label': `Entrar como ${c.nombre}, ${ROLES[c.rol]}`,
+      onclick: () => entrar(c.identificador, datos.password) },
+      h('span', { class: 'avatar', text: iniciales(c.nombre) }),
+      h('span', { class: 'cuenta-texto' }, h('b', { text: c.nombre }), h('small', { text: ROLES[c.rol] + (c.area && c.area !== ROLES[c.rol] ? ' · ' + c.area : '') }))))));
 }
 
 // ------------------------------------------------------------------ mi trabajo (operario)

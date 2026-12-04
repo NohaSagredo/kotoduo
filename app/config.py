@@ -28,6 +28,9 @@ class Config:
     # Dirección con que se abre la app (p. ej., https://taller.kotoduo.cl). Se usa en el código QR
     # de la hoja de trabajo; si no se define, se usa la dirección con que se pidió la hoja.
     url_publica: str | None = None
+    # Solo para presentaciones con la base de demostración: la pantalla de ingreso muestra una
+    # tarjeta por cuenta que completa usuario y contraseña. Nunca activarlo con cuentas reales.
+    acceso_rapido: bool = False
 
     @classmethod
     def desde_entorno(cls) -> "Config":
@@ -43,4 +46,5 @@ class Config:
             login_ventana_min=int(os.environ.get("LOGIN_VENTANA_MIN", "15")),
             login_fallos_demora=int(os.environ.get("LOGIN_FALLOS_DEMORA", "10")),
             url_publica=(os.environ.get("URL_PUBLICA") or "").strip().rstrip("/") or None,
+            acceso_rapido=_bool("KOTODUO_ACCESO_RAPIDO", False),
         )
