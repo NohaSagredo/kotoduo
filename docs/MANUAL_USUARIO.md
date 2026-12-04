@@ -51,7 +51,7 @@ Guía para las personas que usan Kotoduo en el taller, ordenada por perfil. Cada
 
 ### 2.1 Avisos
 
-![Avisos](capturas/16_avisos.png)
+![Avisos](capturas/18_avisos.png)
 
 La **campana** junto a tu nombre muestra cuántos avisos nuevos tienes. Al tocarla ves los de los últimos tres días; cada uno abre su orden.
 
@@ -171,7 +171,7 @@ Una etapa ya iniciada no se puede quitar, mover, cambiar de área ni de forma de
 
 ### 4.3 Hoja de trabajo con QR
 
-![Hoja de trabajo](capturas/15_hoja_trabajo.png)
+![Hoja de trabajo](capturas/17_hoja_trabajo.png)
 
 En el detalle de la orden, **Hoja de trabajo** muestra una hoja lista para imprimir (A4) con el código QR, los datos de la orden, los productos, la ruta con columnas para anotar unidades y visto bueno, el diseño vigente y los materiales. Toca **Imprimir**. La hoja acompaña al trabajo por el taller; lo vigente siempre está en el sistema, al que se llega escaneando el QR.
 
@@ -255,7 +255,7 @@ Toca **Registrar orden**. Si falta un dato, el campo se marca con el motivo ("Es
 
 ### 6.2 Importar órdenes desde la planilla
 
-![Importar planilla](capturas/17_importar_planilla.png)
+![Importar planilla](capturas/19_importar_planilla.png)
 
 Para pasar a Kotoduo los trabajos que hoy están en la planilla Excel:
 
@@ -331,7 +331,7 @@ Menú **Administración** (cuentas, perfiles, áreas y tipos de trabajo).
 
 ### 8.1 Tipos de trabajo y rutas modelo
 
-![Tipos de trabajo](capturas/18_tipos_trabajo.png)
+![Tipos de trabajo](capturas/20_tipos_trabajo.png)
 
 Cada tipo de trabajo (Bordado industrial, Sublimación…) tiene una **ruta modelo**: las etapas que se copian a cada orden nueva de ese tipo.
 

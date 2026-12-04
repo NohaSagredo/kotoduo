@@ -1797,7 +1797,6 @@ main > section > .centinela-filtros + .barra-filtros { margin-top: 20px; }
 .anillo-valor { stroke: var(--azul-2); stroke-linecap: round; transition: stroke-dasharray .6s var(--suave); }
 .anillo.lleno .anillo-valor { stroke: var(--ok); }
 .anillo .avance-num { position: relative; font-family: var(--mono); font-size: 10.5px; font-weight: 600; color: var(--texto-2); letter-spacing: -.02em; }
-.tabla tbody tr.urgente td:first-child { box-shadow: inset 3px 0 0 var(--alerta); }
 
 /* ---------- campana: se nota cuando hay algo nuevo */
 #btn-avisos.con-nuevos .ic { animation: campanita 2.4s var(--suave) 1s 2; transform-origin: 50% 10%; }
@@ -1865,4 +1864,11 @@ main > section > .centinela-filtros + .barra-filtros { margin-top: 20px; }
 @media (prefers-reduced-motion: reduce) {
   #btn-avisos.con-nuevos .ic, #btn-avisos .insignia, .puntos-movil li { animation: none; }
   .trabajo:hover, .pieza-diseno:hover, .cifra:hover, .kpi:hover { transform: none; }
+}
+/* La vista previa de la importación cabe en el diálogo sin cortar columnas. */
+.resultado-importacion .tabla.compacta { min-width: 0; width: 100%; }
+@media (max-width: 860px) {
+  /* En el teléfono cada orden es una tarjeta: sin anchos mínimos de columna. */
+  .tabla .col-etapa, .tabla .etapa-flujo, .tabla.compacta .etapa-flujo { min-width: 0; max-width: 100%; }
+  .tabla tbody tr:hover td { background: transparent; }
 }

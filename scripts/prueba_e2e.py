@@ -210,12 +210,20 @@ with sync_playwright() as p:
         expect(tarjeta).to_contain_text("Imprimir papel de transferencia")
         return "la operaria tomó la etapa sin responsable de su área; pasó a su lista de trabajo actual"
 
+    def esperar_imagen(pg, img, segundos=15):
+        # Sondeo desde Python: no evalúa texto como código, así no choca con la CSP de la app.
+        for _ in range(segundos * 10):
+            if img.evaluate("i => i.complete && i.naturalWidth > 0"):
+                return
+            pg.wait_for_timeout(100)
+        raise AssertionError("la imagen no terminó de cargar")
+
     def e2e13():
         pg = pagina()
         ingresar(pg, "lmunoz")
         img = pg.locator("article.trabajo.actual", has_text="OT-2026-0101").locator(".miniatura img")
         expect(img).to_be_visible()
-        pg.wait_for_function("document.querySelector('.miniatura img').naturalWidth > 0")
+        esperar_imagen(pg, img)
         ancho = img.evaluate("i => i.naturalWidth")
         pg.locator(".miniatura").first.click()
         expect(pg.locator("#dialogo img.imagen-grande")).to_be_visible()
@@ -225,7 +233,12 @@ with sync_playwright() as p:
         pg = pagina()
         ingresar(pg, "lmunoz")
         pg.locator("article.trabajo.actual", has_text="OT-2026-0101").get_by_role("button", name="Ver en 3D").click()
-        pg.wait_for_selector("#dialogo model-viewer.listo", timeout=60000)
+        pg.wait_for_selector("#dialogo model-viewer.listo, #dialogo img.imagen-grande", timeout=60000)
+        if pg.locator("#dialogo img.imagen-grande").count():
+            # Equipo sin WebGL (p. ej. un servidor sin GPU): la app debe caer a la imagen y avisarlo.
+            expect(pg.locator("#dialogo .aviso")).to_contain_text("no puede mostrar 3D")
+            esperar_imagen(pg, pg.locator("#dialogo img.imagen-grande"))
+            return "navegador sin WebGL: en vez del 3D se muestra la imagen del diseño con el aviso correspondiente"
         arte = pg.locator("#dialogo .opcion-arte[aria-pressed=true]").inner_text()
         textura = pg.evaluate("""() => { const m = document.querySelector('#dialogo model-viewer').model.materials;
             return !!m.find(x => x.name === 'estampado').pbrMetallicRoughness.baseColorTexture.texture; }""")
@@ -306,7 +319,7 @@ with sync_playwright() as p:
         pg.goto(f"{URL}/#/orden/{id_orden(pg, 'OT-2026-0101')}")
         pg.get_by_role("link", name="Hoja de trabajo").click()
         expect(pg.locator(".hoja h1")).to_contain_text("OT-2026-0101")
-        pg.wait_for_function("document.querySelector('.hoja-qr img').naturalWidth > 0")
+        esperar_imagen(pg, pg.locator(".hoja-qr img"))
         etapas = pg.locator(".hoja-tabla.ruta tbody tr").count()
         pg.emulate_media(media="print")
         expect(pg.locator("#barra")).to_be_hidden()

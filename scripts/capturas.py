@@ -45,7 +45,9 @@ with sync_playwright() as p:
     ctx, pg = nueva(); ingresar(pg, "ventas"); pg.goto(URL + "/#/nueva"); pg.wait_for_selector("#n-codigo")
     pg.select_option("#n-tipo", label="Bordado industrial"); pg.wait_for_timeout(200); pg.screenshot(path=OUT / "07_ventas_nueva_orden.png", full_page=True); ctx.close()
     ctx, pg = nueva(); ingresar(pg, "admin"); pg.goto(URL + "/#/admin"); pg.wait_for_selector(".tabla"); pg.wait_for_timeout(800); pg.mouse.wheel(0, 4000); pg.wait_for_timeout(1500); pg.evaluate("scrollTo(0, 0)"); pg.mouse.move(0, 0); pg.wait_for_timeout(500); pg.screenshot(path=OUT / "08_admin.png", full_page=True); ctx.close()
-    ctx, pg = nueva(True); ingresar(pg, "coordinacion"); pg.screenshot(path=OUT / "09_tablero_movil.png", full_page=True); ctx.close()
+    ctx, pg = nueva(True); ingresar(pg, "coordinacion"); pg.wait_for_selector(".tabla tbody tr")
+    pg.evaluate("scrollTo(0, document.querySelector('.tabla tbody tr').getBoundingClientRect().top + scrollY - 300)"); pg.wait_for_timeout(1200)
+    pg.screenshot(path=OUT / "09_tablero_movil.png"); ctx.close()
     ctx, pg = nueva(); ingresar(pg, "coordinacion"); pg.get_by_role("button", name="Por área").click(); pg.wait_for_timeout(400)
     pg.screenshot(path=OUT / "11_tablero_por_area.png", full_page=True); ctx.close()
     ctx, pg = nueva(); ingresar(pg, "lmunoz"); pg.wait_for_timeout(300)
@@ -64,6 +66,26 @@ with sync_playwright() as p:
     ctx, pg = nueva(True); ingresar(pg, "coordinacion"); pg.goto(URL + "/#/indicadores"); pg.wait_for_selector(".graficos"); pg.wait_for_timeout(1500)
     pg.evaluate("scrollTo(0, document.querySelector('.cifras').getBoundingClientRect().top + scrollY - 84)"); pg.wait_for_timeout(1200)
     pg.screenshot(path=OUT / "16_indicadores_movil.png"); ctx.close()
+
+    # Hoja de trabajo imprimible con QR.
+    ctx, pg = nueva(); ingresar(pg, "coordinacion"); pg.goto(URL + "/#/orden/1/imprimir"); pg.wait_for_selector(".hoja")
+    pg.wait_for_function("document.querySelector('.hoja-qr img').naturalWidth > 0"); pg.wait_for_timeout(500)
+    pg.screenshot(path=OUT / "17_hoja_trabajo.png", full_page=True); ctx.close()
+    # Avisos de la campana.
+    ctx, pg = nueva(); ingresar(pg, "coordinacion"); pg.wait_for_selector("#btn-avisos .insignia", timeout=15000)
+    pg.locator("#btn-avisos").click(); pg.wait_for_selector("#dialogo .lista-avisos li"); pg.wait_for_timeout(600)
+    pg.screenshot(path=OUT / "18_avisos.png"); ctx.close()
+    # Importación desde la planilla: revisión previa con la plantilla descargable.
+    ctx, pg = nueva(); ingresar(pg, "ventas"); plantilla = pg.request.get(URL + "/api/ordenes/plantilla.csv").body()
+    pg.goto(URL + "/#/nueva"); pg.get_by_role("button", name="Importar planilla").click()
+    pg.set_input_files("#imp-archivo", files=[{"name": "ordenes.csv", "mimeType": "text/csv", "buffer": plantilla}])
+    pg.wait_for_selector("#dialogo .resultado-importacion tbody tr"); pg.wait_for_timeout(500)
+    pg.screenshot(path=OUT / "19_importar_planilla.png"); ctx.close()
+    # Tipos de trabajo y rutas modelo (Administración).
+    ctx, pg = nueva(); ingresar(pg, "admin"); pg.goto(URL + "/#/admin"); pg.wait_for_selector(".lista-tipos")
+    tarjeta = pg.locator(".card:has(> .lista-tipos), .card:has(.lista-tipos)").last
+    tarjeta.scroll_into_view_if_needed(); pg.mouse.move(0, 0); pg.wait_for_timeout(800)
+    tarjeta.screenshot(path=OUT / "20_tipos_trabajo.png"); ctx.close()
 
     b.close()
 

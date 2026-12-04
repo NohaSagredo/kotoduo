@@ -1402,7 +1402,7 @@ function dialogoImportar() {
   let contenido = null;
   const mostrar = (r) => {
     const n = r.ordenes.length;
-    resultado.replaceChildren(
+    resultado.replaceChildren(...[
       h('p', {}, h('b', { text: `${n} ${n === 1 ? 'orden lista' : 'órdenes listas'} para importar` }),
         r.errores.length ? ` · ${r.errores.length} ${r.errores.length === 1 ? 'fila con error' : 'filas con errores'}: corrígelas en la planilla y vuelve a elegir el archivo.` : ''),
       r.errores.length ? h('ul', { class: 'errores-importacion' }, r.errores.map(e => h('li', {}, h('b', { text: `Fila ${e.fila}${e.codigo ? ' · ' + e.codigo : ''}: ` }), e.mensaje))) : null,
@@ -1410,7 +1410,7 @@ function dialogoImportar() {
         h('thead', {}, h('tr', {}, ['Fila', 'Código', 'Cliente', 'Tipo', 'Compromiso', 'Unidades'].map(t => h('th', { text: t })))),
         h('tbody', {}, r.ordenes.map(o => h('tr', {}, h('td', { text: o.fila }), h('td', {}, h('b', { text: o.codigo }), o.prioridad === 'urgente' ? ' · urgente' : ''),
           h('td', { text: o.cliente || '—' }), h('td', { text: o.tipo || 'Sin tipo' }), h('td', { text: fmtFecha(o.fecha_compromiso) }), h('td', { text: o.unidades }))))))
-        : null);
+        : null].filter(Boolean));
     importar.disabled = !n || r.errores.length > 0;
     importar.textContent = n ? `Importar ${n} ${n === 1 ? 'orden' : 'órdenes'}` : 'Importar';
   };
