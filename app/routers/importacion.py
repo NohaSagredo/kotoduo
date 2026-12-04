@@ -192,7 +192,7 @@ def plantilla(_: Usuario = Depends(requiere(*CREAN_ORDENES))) -> Response:
 @router.post("/ordenes/importar")
 def importar(probar: bool = Query(default=True), contenido: bytes = Depends(_cuerpo),
              usuario: Usuario = Depends(requiere(*CREAN_ORDENES)),
-             conn: psycopg.Connection = Depends(conexion)) -> dict:
+             conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     """probar=true revisa sin guardar; probar=false importa todo o nada."""
     if not contenido:
         raise HTTPException(422, "El archivo está vacío")

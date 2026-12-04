@@ -18,12 +18,12 @@ COLUMNAS_USUARIO = "u.id, u.identificador, u.nombre, r.codigo AS rol, u.area_id,
 
 
 @router.get("/areas")
-def areas(_: Usuario = Depends(usuario_actual), conn: psycopg.Connection = Depends(conexion)) -> list[dict]:
+def areas(_: Usuario = Depends(usuario_actual), conn: psycopg.Connection = Depends(conexion, scope="function")) -> list[dict]:
     return conn.execute("SELECT id, codigo, nombre, activa FROM areas ORDER BY nombre").fetchall()
 
 
 @router.get("/tipos-trabajo")
-def tipos(_: Usuario = Depends(usuario_actual), conn: psycopg.Connection = Depends(conexion)) -> list[dict]:
+def tipos(_: Usuario = Depends(usuario_actual), conn: psycopg.Connection = Depends(conexion, scope="function")) -> list[dict]:
     return conn.execute(
         """SELECT t.id, t.codigo, t.nombre, t.requiere_diseno,
                   coalesce(json_agg(json_build_object('posicion', p.posicion, 'actividad', p.actividad,
@@ -40,7 +40,7 @@ def tipos(_: Usuario = Depends(usuario_actual), conn: psycopg.Connection = Depen
 @router.get("/personas")
 def personas(rol: str | None = Query(default=None, pattern="^(operacion|coordinacion)$"),
              _: Usuario = Depends(requiere("administracion", "coordinacion")),
-             conn: psycopg.Connection = Depends(conexion)) -> list[dict]:
+             conn: psycopg.Connection = Depends(conexion, scope="function")) -> list[dict]:
     """Personas asignables a etapas (sin datos de acceso)."""
     return conn.execute(
         f"""SELECT u.id, u.nombre, r.codigo AS rol, a.nombre AS area
@@ -65,7 +65,7 @@ def _usuario(conn: psycopg.Connection, usuario_id: int) -> dict:
 
 
 @router.get("/admin/usuarios")
-def listar_usuarios(_: Usuario = Depends(solo_admin), conn: psycopg.Connection = Depends(conexion)) -> list[dict]:
+def listar_usuarios(_: Usuario = Depends(solo_admin), conn: psycopg.Connection = Depends(conexion, scope="function")) -> list[dict]:
     return conn.execute(
         f"""SELECT {COLUMNAS_USUARIO} FROM usuarios u JOIN roles r ON r.id = u.rol_id
             LEFT JOIN areas a ON a.id = u.area_id ORDER BY u.activo DESC, r.codigo, u.nombre""").fetchall()
@@ -73,7 +73,7 @@ def listar_usuarios(_: Usuario = Depends(solo_admin), conn: psycopg.Connection =
 
 @router.post("/admin/usuarios", status_code=201)
 def crear_usuario(datos: UsuarioNuevo, admin: Usuario = Depends(solo_admin),
-                  conn: psycopg.Connection = Depends(conexion)) -> dict:
+                  conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     nuevo = conn.execute(
         """INSERT INTO usuarios (identificador, nombre, password_hash, rol_id, area_id)
            SELECT %s, %s, %s, id, %s FROM roles WHERE codigo = %s RETURNING id""",
@@ -84,7 +84,7 @@ def crear_usuario(datos: UsuarioNuevo, admin: Usuario = Depends(solo_admin),
 
 @router.patch("/admin/usuarios/{usuario_id}")
 def editar_usuario(usuario_id: int, datos: UsuarioCambio, admin: Usuario = Depends(solo_admin),
-                   conn: psycopg.Connection = Depends(conexion)) -> dict:
+                   conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     _usuario(conn, usuario_id)
     if usuario_id == admin.id and (datos.activo is False or (datos.rol and datos.rol != "administracion")):
         raise HTTPException(409, "No puedes desactivar ni quitar el rol de administración a tu propia cuenta")
@@ -117,7 +117,7 @@ def editar_usuario(usuario_id: int, datos: UsuarioCambio, admin: Usuario = Depen
 
 @router.post("/admin/areas", status_code=201)
 def crear_area(datos: AreaNueva, admin: Usuario = Depends(solo_admin),
-               conn: psycopg.Connection = Depends(conexion)) -> dict:
+               conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     fila = conn.execute("INSERT INTO areas (codigo, nombre) VALUES (%s, %s) RETURNING id, codigo, nombre, activa",
                         (datos.codigo, datos.nombre)).fetchone()
     auditar(conn, admin.id, "crear", "area", fila["id"], {"codigo": datos.codigo})
@@ -126,7 +126,7 @@ def crear_area(datos: AreaNueva, admin: Usuario = Depends(solo_admin),
 
 @router.patch("/admin/areas/{area_id}")
 def editar_area(area_id: int, datos: AreaCambio, admin: Usuario = Depends(solo_admin),
-                conn: psycopg.Connection = Depends(conexion)) -> dict:
+                conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     cambios = {k: v for k, v in datos.model_dump(exclude_unset=True).items() if v is not None}
     if not cambios:
         raise HTTPException(422, "No hay cambios")
@@ -141,7 +141,7 @@ def editar_area(area_id: int, datos: AreaCambio, admin: Usuario = Depends(solo_a
 
 @router.get("/admin/auditoria")
 def auditoria(limite: int = Query(default=100, ge=1, le=500), _: Usuario = Depends(solo_admin),
-              conn: psycopg.Connection = Depends(conexion)) -> list[dict]:
+              conn: psycopg.Connection = Depends(conexion, scope="function")) -> list[dict]:
     return conn.execute(
         """SELECT au.id, au.ocurrido_en, au.accion, au.entidad, au.entidad_id, au.detalle, u.nombre AS actor
            FROM auditoria au LEFT JOIN usuarios u ON u.id = au.actor_id
@@ -180,14 +180,14 @@ def _guardar_ruta(conn: psycopg.Connection, tipo_id: int, etapas: list[EtapaMode
 
 
 @router.get("/admin/tipos-trabajo")
-def listar_tipos(_: Usuario = Depends(solo_admin), conn: psycopg.Connection = Depends(conexion)) -> list[dict]:
+def listar_tipos(_: Usuario = Depends(solo_admin), conn: psycopg.Connection = Depends(conexion, scope="function")) -> list[dict]:
     ids = conn.execute("SELECT id FROM tipos_trabajo ORDER BY activo DESC, nombre").fetchall()
     return [_tipo(conn, r["id"]) for r in ids]
 
 
 @router.post("/admin/tipos-trabajo", status_code=201)
 def crear_tipo(datos: TipoTrabajoNuevo, admin: Usuario = Depends(solo_admin),
-               conn: psycopg.Connection = Depends(conexion)) -> dict:
+               conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     tipo_id = conn.execute("INSERT INTO tipos_trabajo (codigo, nombre, requiere_diseno) VALUES (%s, %s, %s) RETURNING id",
                            (datos.codigo, datos.nombre, datos.requiere_diseno)).fetchone()["id"]
     _guardar_ruta(conn, tipo_id, datos.etapas)
@@ -197,7 +197,7 @@ def crear_tipo(datos: TipoTrabajoNuevo, admin: Usuario = Depends(solo_admin),
 
 @router.patch("/admin/tipos-trabajo/{tipo_id}")
 def editar_tipo(tipo_id: int, datos: TipoTrabajoCambio, admin: Usuario = Depends(solo_admin),
-                conn: psycopg.Connection = Depends(conexion)) -> dict:
+                conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     """Cambia nombre, diseño, estado o la ruta modelo. Las órdenes ya creadas conservan su ruta."""
     _tipo(conn, tipo_id)
     cambios = {k: v for k, v in datos.model_dump(exclude_unset=True, exclude={"etapas"}).items() if v is not None}
@@ -221,7 +221,7 @@ LIMITE_EXPORTACION = 2000
 
 @router.get("/admin/usuarios/{usuario_id}/datos")
 def exportar_datos(usuario_id: int, admin: Usuario = Depends(solo_admin),
-                   conn: psycopg.Connection = Depends(conexion)) -> JSONResponse:
+                   conn: psycopg.Connection = Depends(conexion, scope="function")) -> JSONResponse:
     """Todos los datos personales que el sistema guarda de una persona, en un archivo JSON.
 
     Atiende el derecho de acceso y portabilidad de la Ley 21.719: la persona (o administración

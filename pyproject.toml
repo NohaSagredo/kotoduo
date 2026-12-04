@@ -1,6 +1,6 @@
 [project]
 name = "kotoduo"
-version = "1.2.2"
+version = "1.2.3"
 description = "Seguimiento del trabajo productivo de Kotoduo"
 requires-python = ">=3.12,<3.13"
 dependencies = [

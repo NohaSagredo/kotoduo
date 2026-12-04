@@ -65,7 +65,7 @@ def adjuntar_archivo(diseno_id: int, request: Request,
                      nombre: str = Query(min_length=1, max_length=200),
                      contenido: bytes = Depends(_cuerpo),
                      usuario: Usuario = Depends(requiere(*REGISTRAN_DISENO)),
-                     conn: psycopg.Connection = Depends(conexion)) -> dict:
+                     conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     """Sube una imagen (PNG, JPEG, WebP) o PDF de la versión de diseño. Cuerpo = bytes del archivo."""
     declarado = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
     if declarado not in FIRMAS:
@@ -98,7 +98,7 @@ def adjuntar_archivo(diseno_id: int, request: Request,
 
 @router.get("/archivos/{archivo_id}")
 def ver_archivo(archivo_id: int, usuario: Usuario = Depends(requiere(*TODOS)),
-                conn: psycopg.Connection = Depends(conexion)) -> Response:
+                conn: psycopg.Connection = Depends(conexion, scope="function")) -> Response:
     reducida = usuario.rol not in VEN_ORIGINAL
     fila = conn.execute(
         f"""SELECT nombre, tipo_mime, {'coalesce(vista, contenido)' if reducida else 'contenido'} AS contenido,
@@ -123,7 +123,7 @@ def ver_archivo(archivo_id: int, usuario: Usuario = Depends(requiere(*TODOS)),
 
 @router.get("/ordenes/{orden_id}/qr.svg")
 def codigo_qr(orden_id: int, request: Request, _: Usuario = Depends(requiere(*TODOS)),
-              conn: psycopg.Connection = Depends(conexion)) -> Response:
+              conn: psycopg.Connection = Depends(conexion, scope="function")) -> Response:
     """Código QR de la hoja de trabajo impresa: al escanearlo se abre la orden en el sistema.
 
     Solo contiene la dirección de la orden (ningún dato del cliente): quien lo escanee sin una
@@ -141,7 +141,7 @@ def codigo_qr(orden_id: int, request: Request, _: Usuario = Depends(requiere(*TO
 
 @router.post("/ordenes/{orden_id}/notas", status_code=201)
 def agregar_nota(orden_id: int, datos: NotaNueva, usuario: Usuario = Depends(requiere(*TODOS)),
-                 conn: psycopg.Connection = Depends(conexion)) -> dict:
+                 conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     _orden_o_404(conn, orden_id)
     return conn.execute(
         """INSERT INTO notas_orden (orden_id, autor_id, texto) VALUES (%s, %s, %s)
@@ -152,7 +152,7 @@ def agregar_nota(orden_id: int, datos: NotaNueva, usuario: Usuario = Depends(req
 
 @router.post("/ordenes/{orden_id}/materiales", status_code=201)
 def agregar_material(orden_id: int, datos: MaterialNuevo, usuario: Usuario = Depends(requiere(*CREAN_ORDENES)),
-                     conn: psycopg.Connection = Depends(conexion)) -> dict:
+                     conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     # Ventas: solo antes de que empiece la producción y sin marcarlo disponible;
     # coordinación y administración: mientras la etapa del material no comience (función en la BD).
     _bloquear_orden(conn, orden_id)
@@ -173,7 +173,7 @@ def _material_o_404(conn: psycopg.Connection, material_id: int) -> dict:
 
 @router.patch("/materiales/{material_id}")
 def marcar_material(material_id: int, datos: MaterialCambio, usuario: Usuario = Depends(requiere(*PLANIFICAN)),
-                    conn: psycopg.Connection = Depends(conexion)) -> dict:
+                    conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     # Marcarlo disponible desbloquea la etapa: lo confirma coordinación, que sabe si el insumo llegó.
     m = _material_o_404(conn, material_id)
     conn.execute("SELECT marcar_material(%s, %s, %s)", (material_id, usuario.id, datos.disponible))
@@ -185,7 +185,7 @@ def marcar_material(material_id: int, datos: MaterialCambio, usuario: Usuario = 
 
 @router.delete("/materiales/{material_id}", status_code=204)
 def quitar_material(material_id: int, usuario: Usuario = Depends(requiere(*CREAN_ORDENES)),
-                    conn: psycopg.Connection = Depends(conexion)) -> Response:
+                    conn: psycopg.Connection = Depends(conexion, scope="function")) -> Response:
     m = _material_o_404(conn, material_id)
     conn.execute("SELECT quitar_material(%s, %s)", (material_id, usuario.id))
     auditar(conn, usuario.id, "quitar_material", "orden", m["orden_id"], {"descripcion": m["descripcion"]})
@@ -196,7 +196,7 @@ def quitar_material(material_id: int, usuario: Usuario = Depends(requiere(*CREAN
 
 @router.post("/ordenes/{orden_id}/lineas", status_code=201)
 def agregar_linea(orden_id: int, datos: LineaNueva, usuario: Usuario = Depends(requiere(*CREAN_ORDENES)),
-                  conn: psycopg.Connection = Depends(conexion)) -> dict:
+                  conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     _bloquear_orden(conn, orden_id)
     if _lineas_de(conn, orden_id) >= 30:
         raise HTTPException(409, "Una orden admite hasta 30 productos")
@@ -217,7 +217,7 @@ def _linea_o_404(conn: psycopg.Connection, linea_id: int) -> dict:
 
 @router.patch("/lineas/{linea_id}")
 def editar_linea(linea_id: int, datos: LineaCambio, usuario: Usuario = Depends(requiere(*CREAN_ORDENES)),
-                 conn: psycopg.Connection = Depends(conexion)) -> dict:
+                 conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     linea = _linea_o_404(conn, linea_id)
     _bloquear_orden(conn, linea["orden_id"])
     cambios = {k: v for k, v in datos.model_dump(exclude_unset=True).items() if v is not None}
@@ -236,7 +236,7 @@ def editar_linea(linea_id: int, datos: LineaCambio, usuario: Usuario = Depends(r
 
 @router.delete("/lineas/{linea_id}", status_code=204)
 def quitar_linea(linea_id: int, usuario: Usuario = Depends(requiere(*CREAN_ORDENES)),
-                 conn: psycopg.Connection = Depends(conexion)) -> Response:
+                 conn: psycopg.Connection = Depends(conexion, scope="function")) -> Response:
     linea = _linea_o_404(conn, linea_id)
     _bloquear_orden(conn, linea["orden_id"])
     if _lineas_de(conn, linea["orden_id"]) <= 1:
@@ -250,7 +250,7 @@ def quitar_linea(linea_id: int, usuario: Usuario = Depends(requiere(*CREAN_ORDEN
 
 @router.post("/ordenes/{orden_id}/cierre")
 def cerrar(orden_id: int, datos: Cierre, usuario: Usuario = Depends(requiere(*CREAN_ORDENES)),
-           conn: psycopg.Connection = Depends(conexion)) -> dict:
+           conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     """Entregar (todas las etapas completadas) o anular (con motivo). Reglas en cerrar_orden()."""
     conn.execute("SELECT cerrar_orden(%s, %s, %s, %s)", (orden_id, datos.cierre, usuario.id, datos.motivo))
     auditar(conn, usuario.id, "entregar" if datos.cierre == "entregada" else "anular", "orden", orden_id,
@@ -262,7 +262,7 @@ def cerrar(orden_id: int, datos: Cierre, usuario: Usuario = Depends(requiere(*CR
 
 @router.post("/etapas/{etapa_id}/mover")
 def mover_etapa(etapa_id: int, datos: Movimiento, usuario: Usuario = Depends(requiere(*PLANIFICAN)),
-                conn: psycopg.Connection = Depends(conexion)) -> dict:
+                conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     """Intercambia la etapa con la anterior o la siguiente. Solo entre etapas pendientes."""
     etapa = conn.execute("SELECT * FROM etapas_orden WHERE id = %s", (etapa_id,)).fetchone()
     if etapa is None:
@@ -289,7 +289,7 @@ def mover_etapa(etapa_id: int, datos: Movimiento, usuario: Usuario = Depends(req
 
 @router.post("/etapas/{etapa_id}/tomar")
 def tomar_etapa(etapa_id: int, usuario: Usuario = Depends(requiere("operacion")),
-                conn: psycopg.Connection = Depends(conexion)) -> dict:
+                conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     """El operario toma una etapa sin responsable de su propia área, sin esperar a coordinación."""
     if usuario.area_id is None:
         raise HTTPException(409, "Tu cuenta no tiene área asignada; pide a administración que la defina")

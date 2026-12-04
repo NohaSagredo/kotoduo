@@ -152,7 +152,7 @@ def cerrar_sesion(conn: psycopg.Connection, request: Request, response: Response
     response.delete_cookie(COOKIE, path="/", samesite="strict", httponly=True)
 
 
-def usuario_actual(request: Request, conn: psycopg.Connection = Depends(conexion)) -> Usuario:
+def usuario_actual(request: Request, conn: psycopg.Connection = Depends(conexion, scope="function")) -> Usuario:
     token = request.cookies.get(COOKIE)
     if not token or len(token) > 100:
         raise HTTPException(401, "Sesión no iniciada")

@@ -489,3 +489,26 @@ def test_acceso_rapido_solo_en_demostracion(app, evidencia):
     assert {"administracion", "operacion"} <= {c["rol"] for c in datos["cuentas"]}
     evidencia["obtenido"] = (f"por defecto {r_off.status_code}; activado: {len(datos['cuentas'])} cuentas, la primera "
                              f"de {primera['rol']}; ingreso con «ventas» y la clave entregada {r_in.status_code}")
+
+
+def test_commit_antes_de_responder(app, evidencia):
+    """CP-MEJ-21 · Cada solicitud confirma su transacción antes de enviar la respuesta
+    Datos: todo el código de la API que pide una conexión a la base de datos; luego 5 ingresos seguidos de una consulta inmediata que exige sesión.
+    Esperado: toda conexión usa alcance "function" (commit antes de responder) y cada consulta inmediata responde 200, sin el 401 que aparecía justo después de ingresar."""
+    import re
+    from pathlib import Path
+    import app as paquete
+
+    usos, malas = 0, []
+    for archivo in Path(paquete.__file__).parent.rglob("*.py"):
+        for m in re.finditer(r"Depends\(conexion\b[^)]*\)", archivo.read_text(encoding="utf-8")):
+            usos += 1
+            if 'scope="function"' not in m.group(0):
+                malas.append(f"{archivo.name}: {m.group(0)}")
+    assert usos > 20 and not malas, malas
+    for _ in range(5):
+        cliente = TestClient(app)
+        assert cliente.post("/api/sesion", json={"identificador": "lmunoz", "password": PASSWORD_DEMO}).status_code == 200
+        assert cliente.get("/api/avisos").status_code == 200
+    evidencia["obtenido"] = (f"{usos} usos de la conexión, todos con commit antes de responder; "
+                             "5 ingresos seguidos de una consulta inmediata: 200")

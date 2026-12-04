@@ -24,7 +24,7 @@ def _perfil(u: Usuario | dict) -> dict:
 
 @router.post("")
 def iniciar(datos: Login, request: Request, response: Response,
-            conn: psycopg.Connection = Depends(conexion)) -> dict:
+            conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     cfg = request.app.state.config
     ip = ip_cliente(request)
 
@@ -62,7 +62,7 @@ ORDEN_ROLES = ("ventas", "diseno", "coordinacion", "operacion", "administracion"
 
 
 @router.get("/acceso-rapido")
-def acceso_rapido(request: Request, conn: psycopg.Connection = Depends(conexion)) -> dict:
+def acceso_rapido(request: Request, conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     """Cuentas de demostración para ingresar con un toque. Desactivado salvo KOTODUO_ACCESO_RAPIDO."""
     if not request.app.state.config.acceso_rapido:
         raise HTTPException(404, "No disponible")
@@ -82,7 +82,7 @@ def actual(usuario: Usuario = Depends(usuario_actual)) -> dict:
 
 @router.delete("", status_code=204)
 def salir(request: Request, response: Response, usuario: Usuario = Depends(usuario_actual),
-          conn: psycopg.Connection = Depends(conexion)) -> Response:
+          conn: psycopg.Connection = Depends(conexion, scope="function")) -> Response:
     cerrar_sesion(conn, request, response)
     auditar(conn, usuario.id, "cierre_sesion", "usuario", usuario.id)
     response.status_code = 204
@@ -92,7 +92,7 @@ def salir(request: Request, response: Response, usuario: Usuario = Depends(usuar
 @router.post("/password", status_code=204)
 def cambiar_password(datos: CambioPassword, request: Request, response: Response,
                      usuario: Usuario = Depends(usuario_actual),
-                     conn: psycopg.Connection = Depends(conexion)) -> Response:
+                     conn: psycopg.Connection = Depends(conexion, scope="function")) -> Response:
     fila = conn.execute("SELECT password_hash FROM usuarios WHERE id = %s", (usuario.id,)).fetchone()
     if not verificar_password(fila["password_hash"], datos.actual):
         raise HTTPException(400, "La contraseña actual no coincide")

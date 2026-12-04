@@ -74,7 +74,7 @@ POR_ROL = {
 
 
 @router.get("/avisos")
-def avisos(usuario: Usuario = Depends(requiere(*TODOS)), conn: psycopg.Connection = Depends(conexion)) -> list[dict]:
+def avisos(usuario: Usuario = Depends(requiere(*TODOS)), conn: psycopg.Connection = Depends(conexion, scope="function")) -> list[dict]:
     """Avisos de los últimos 3 días para el perfil de quien consulta, del más reciente al más antiguo."""
     p = {"u": usuario.id, "area": usuario.area_id}
     filas = []

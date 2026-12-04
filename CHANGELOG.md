@@ -3,6 +3,12 @@
 El proyecto usa versiones semánticas `MAYOR.MENOR.PARCHE`:
 **MAYOR** cuando un cambio obliga a modificar datos o procedimientos existentes, **MENOR** cuando se agregan funciones compatibles y **PARCHE** para correcciones. La versión instalada se ve en `/api/salud` y en *Mi cuenta*.
 
+## 1.2.3 · 2026-12-04
+
+### Corregido
+- **A veces, justo después de ingresar, la app volvía a la pantalla de ingreso** con los campos vacíos. El servidor respondía «sesión iniciada» antes de confirmar la sesión en la base de datos, y la consulta inmediata siguiente (los avisos) recibía «sesión terminada». Lo mismo podía mostrar por un instante el dato anterior después de una acción (p. ej., las unidades recién registradas). Ahora cada solicitud confirma su transacción antes de responder (`Depends(conexion, scope="function")`). Se reproducía en 5 de 60 ingresos en Chromium; con la corrección, 0 de 60. Era también la causa de las fallas intermitentes de la prueba E2E en GitHub Actions.
+- Prueba de regresión CP-MEJ-21.
+
 ## 1.2.2 · 2026-12-04
 
 ### Seguridad

@@ -20,7 +20,13 @@ def crear_pool(url: str, max_size: int = 10) -> ConnectionPool:
 
 
 def conexion(request: Request) -> Iterator[psycopg.Connection]:
-    """Dependencia FastAPI: confirma si la solicitud termina bien, revierte si falla."""
+    """Dependencia FastAPI: confirma si la solicitud termina bien, revierte si falla.
+
+    Se usa siempre como ``Depends(conexion, scope="function")``: así el commit ocurre antes de
+    enviar la respuesta. Con el alcance por defecto ("request"), FastAPI cierra la dependencia
+    después de responder y el navegador podía pedir lo siguiente (p. ej., sus avisos justo después
+    de ingresar) antes de que la transacción quedara confirmada: un 401 o datos de un paso atrás.
+    """
     pool: ConnectionPool = request.app.state.pool
     with pool.connection() as conn:
         try:

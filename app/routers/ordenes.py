@@ -60,7 +60,7 @@ def listar(q: str | None = Query(default=None, max_length=60),
            prioridad: Literal["normal", "urgente"] | None = None,
            limite: int = Query(default=100, ge=1, le=500),
            _: Usuario = Depends(requiere(*TODOS)),
-           conn: psycopg.Connection = Depends(conexion)) -> list[dict]:
+           conn: psycopg.Connection = Depends(conexion, scope="function")) -> list[dict]:
     condiciones, params = [], {}
     if q:
         # Búsqueda parametrizada: los comodines escritos por el usuario se escapan.
@@ -98,7 +98,7 @@ def listar(q: str | None = Query(default=None, max_length=60),
 
 @router.get("/ordenes/resumen")
 def indicadores(_: Usuario = Depends(requiere(*TODOS)),
-                conn: psycopg.Connection = Depends(conexion)) -> dict:
+                conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     fila = conn.execute(
         """SELECT count(*) FILTER (WHERE estado = 'en_proceso')::int AS en_proceso,
                   count(*) FILTER (WHERE estado = 'pausada')::int AS pausadas,
@@ -113,7 +113,7 @@ def indicadores(_: Usuario = Depends(requiere(*TODOS)),
 
 @router.get("/ordenes/{orden_id}")
 def detalle(orden_id: int, usuario: Usuario = Depends(requiere(*TODOS)),
-            conn: psycopg.Connection = Depends(conexion)) -> dict:
+            conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     orden = _orden_o_404(conn, orden_id)
     extra = conn.execute(
         """SELECT o.requiere_diseno, u.nombre AS cerrada_por, t.codigo AS tipo_codigo FROM ordenes_trabajo o
@@ -197,7 +197,7 @@ def detalle(orden_id: int, usuario: Usuario = Depends(requiere(*TODOS)),
 
 @router.get("/mi-trabajo")
 def mi_trabajo(usuario: Usuario = Depends(requiere(*OPERAN)),
-               conn: psycopg.Connection = Depends(conexion)) -> dict:
+               conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     """Etapas asignadas al usuario y, aparte, trabajo sin asignar de su área."""
     consulta = """
         SELECT e.id, e.posicion, e.actividad, e.estado, a.nombre AS area,
@@ -255,7 +255,7 @@ def mi_trabajo(usuario: Usuario = Depends(requiere(*OPERAN)),
 
 @router.post("/ordenes", status_code=201)
 def crear(datos: OrdenNueva, usuario: Usuario = Depends(requiere(*CREAN_ORDENES)),
-          conn: psycopg.Connection = Depends(conexion)) -> dict:
+          conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     orden_id = insertar_orden(conn, datos, usuario)
     return _orden_o_404(conn, orden_id)
 
@@ -307,7 +307,7 @@ def insertar_orden(conn: psycopg.Connection, datos: OrdenNueva, usuario: Usuario
 
 @router.patch("/ordenes/{orden_id}")
 def editar(orden_id: int, datos: OrdenCambio, usuario: Usuario = Depends(requiere(*CREAN_ORDENES)),
-           conn: psycopg.Connection = Depends(conexion)) -> dict:
+           conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     cambios = datos.model_dump(exclude_unset=True)
     if not cambios:
         raise HTTPException(422, "No hay cambios")
@@ -325,7 +325,7 @@ def editar(orden_id: int, datos: OrdenCambio, usuario: Usuario = Depends(requier
 
 @router.post("/ordenes/{orden_id}/etapas", status_code=201)
 def agregar_etapa(orden_id: int, datos: EtapaNueva, usuario: Usuario = Depends(requiere(*PLANIFICAN)),
-                  conn: psycopg.Connection = Depends(conexion)) -> dict:
+                  conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     conn.execute("SELECT 1 FROM ordenes_trabajo WHERE id = %s FOR UPDATE", (orden_id,))
     orden = _orden_o_404(conn, orden_id)
     if orden["estado"] == "completada":
@@ -352,7 +352,7 @@ def _etapa_o_404(conn: psycopg.Connection, etapa_id: int) -> dict:
 
 @router.patch("/etapas/{etapa_id}")
 def editar_etapa(etapa_id: int, datos: EtapaCambio, usuario: Usuario = Depends(requiere(*PLANIFICAN)),
-                 conn: psycopg.Connection = Depends(conexion)) -> dict:
+                 conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     etapa = _etapa_o_404(conn, etapa_id)
     if etapa["estado"] == "completada":
         raise HTTPException(409, "Una etapa completada no se modifica")
@@ -386,7 +386,7 @@ def editar_etapa(etapa_id: int, datos: EtapaCambio, usuario: Usuario = Depends(r
 
 @router.delete("/etapas/{etapa_id}", status_code=204)
 def eliminar_etapa(etapa_id: int, usuario: Usuario = Depends(requiere(*PLANIFICAN)),
-                   conn: psycopg.Connection = Depends(conexion)) -> Response:
+                   conn: psycopg.Connection = Depends(conexion, scope="function")) -> Response:
     etapa = _etapa_o_404(conn, etapa_id)
     conn.execute("DELETE FROM etapas_orden WHERE id = %s", (etapa_id,))  # el trigger exige 'pendiente'
     auditar(conn, usuario.id, "eliminar_etapa", "orden", etapa["orden_id"],
@@ -396,7 +396,7 @@ def eliminar_etapa(etapa_id: int, usuario: Usuario = Depends(requiere(*PLANIFICA
 
 @router.post("/etapas/{etapa_id}/transicion")
 def cambiar_estado(etapa_id: int, datos: Transicion, usuario: Usuario = Depends(requiere(*OPERAN)),
-                   conn: psycopg.Connection = Depends(conexion)) -> dict:
+                   conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     etapa = _etapa_o_404(conn, etapa_id)
     # Reglas de transición, asignación, orden de etapas y diseño: se validan en la BD.
     evento = conn.execute("SELECT cambiar_estado_etapa(%s, %s, %s, %s, %s) AS id",
@@ -407,7 +407,7 @@ def cambiar_estado(etapa_id: int, datos: Transicion, usuario: Usuario = Depends(
 
 @router.post("/etapas/{etapa_id}/produccion", status_code=201)
 def registrar_produccion(etapa_id: int, datos: ProduccionNueva, usuario: Usuario = Depends(requiere(*OPERAN)),
-                         conn: psycopg.Connection = Depends(conexion)) -> dict:
+                         conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     """Registra unidades buenas y merma de una etapa en proceso (reglas validadas en la BD)."""
     _etapa_o_404(conn, etapa_id)
     conn.execute("SELECT registrar_produccion(%s, %s, %s, %s, %s)",
@@ -424,7 +424,7 @@ def registrar_produccion(etapa_id: int, datos: ProduccionNueva, usuario: Usuario
 
 @router.get("/disenos/pendientes")
 def disenos_pendientes(_: Usuario = Depends(requiere(*REVISAN_DISENO, "coordinacion", "ventas")),
-                       conn: psycopg.Connection = Depends(conexion)) -> list[dict]:
+                       conn: psycopg.Connection = Depends(conexion, scope="function")) -> list[dict]:
     return conn.execute(
         """SELECT r.id AS orden_id, r.codigo, r.cliente, r.descripcion, r.fecha_compromiso, r.estado_diseno,
                   d.id AS diseno_id, d.version, d.descripcion AS diseno, d.referencia, d.observaciones,
@@ -443,7 +443,7 @@ def disenos_pendientes(_: Usuario = Depends(requiere(*REVISAN_DISENO, "coordinac
 
 @router.post("/ordenes/{orden_id}/disenos", status_code=201)
 def registrar_diseno(orden_id: int, datos: DisenoNuevo, usuario: Usuario = Depends(requiere(*REGISTRAN_DISENO)),
-                     conn: psycopg.Connection = Depends(conexion)) -> dict:
+                     conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     diseno_id = conn.execute("SELECT registrar_diseno(%s, %s, %s, %s) AS id",
                              (orden_id, usuario.id, datos.descripcion, datos.referencia)).fetchone()["id"]
     auditar(conn, usuario.id, "registrar_diseno", "orden", orden_id, {"diseno_id": diseno_id})
@@ -452,7 +452,7 @@ def registrar_diseno(orden_id: int, datos: DisenoNuevo, usuario: Usuario = Depen
 
 @router.post("/disenos/{diseno_id}/revision")
 def revisar_diseno(diseno_id: int, datos: Revision, usuario: Usuario = Depends(requiere(*REVISAN_DISENO)),
-                   conn: psycopg.Connection = Depends(conexion)) -> dict:
+                   conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     conn.execute("SELECT revisar_diseno(%s, %s, %s, %s)",
                  (diseno_id, datos.decision, usuario.id, datos.observaciones))
     fila = conn.execute("SELECT * FROM disenos WHERE id = %s", (diseno_id,)).fetchone()

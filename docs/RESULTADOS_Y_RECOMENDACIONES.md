@@ -4,7 +4,7 @@
 
 | Criterio de aceptación (plan §8) | Esperado | Obtenido (última ejecución) | Cumple |
 |---|---|---|:-:|
-| Casos automatizados | 100 % aprobados | 140/140 aprobados (0 advertencias; las de obsolescencia se tratan como error) | ✅ |
+| Casos automatizados | 100 % aprobados | 142/142 aprobados (0 advertencias; las de obsolescencia se tratan como error) | ✅ |
 | Matriz de permisos | 0 operaciones fuera de atribución | 9/9 combinaciones con el código esperado; 403 en todas las no permitidas | ✅ |
 | Concurrencia (10 inicios simultáneos de la misma etapa) | 1 aceptado, 9 rechazados, 1 evento | 200 ×1, 409 ×9, 1 evento en historial | ✅ |
 | Estrés de lectura (20 usuarios, 400 solicitudes) | 100 % OK; p95 < 1 s | 400/400 OK; p50 ≈ 60 ms; p95 ≈ 81 ms; ≈ 320 solicitudes/s | ✅ |
