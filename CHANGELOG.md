@@ -10,6 +10,10 @@ El proyecto usa versiones semánticas `MAYOR.MENOR.PARCHE`:
 - La cuenta de la aplicación ya no escribe directo en `materiales_orden`: lo hace con funciones de la base de datos que validan el perfil (`agregar_material`, `marcar_material`, `quitar_material`).
 - Migración `009_permisos_materiales.sql` (instalaciones existentes: ver [docs/IMPLEMENTACION.md](docs/IMPLEMENTACION.md)).
 
+### Corregido
+- **Administración en el teléfono**: la barra inferior muestra las seis secciones (con nombres cortos «Cifras» y «Cuentas»; antes la sección actual quedaba fuera de la pantalla). Cada cuenta es una tarjeta compacta: nombre y estado arriba, perfil y área lado a lado, y las acciones en una fila pareja. Las rutas modelo se leen como un recorrido vertical sin trazos sueltos, las áreas largas no desplazan su botón, el formulario de áreas tiene etiquetas y ninguna tarjeta queda marcada después de tocarla.
+- En el escritorio, las acciones de cada cuenta caben en una sola fila.
+
 ## 1.2.1 · 2026-12-04
 
 ### Mejorado

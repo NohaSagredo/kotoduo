@@ -18,7 +18,7 @@ import sys
 import time
 from pathlib import Path
 
-from playwright.sync_api import expect, sync_playwright
+from playwright.sync_api import TimeoutError as PWTimeout, expect, sync_playwright
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
 PW = os.environ.get("KOTODUO_DEMO_PASSWORD", "demo")
@@ -212,9 +212,13 @@ with sync_playwright() as p:
 
     def esperar_imagen(pg, img, segundos=15):
         # Sondeo desde Python: no evalúa texto como código, así no choca con la CSP de la app.
+        # Cada consulta espera poco: si la vista se repinta, el siguiente intento toma el nodo nuevo.
         for _ in range(segundos * 10):
-            if img.evaluate("i => i.complete && i.naturalWidth > 0"):
-                return
+            try:
+                if img.evaluate("i => i.complete && i.naturalWidth > 0", timeout=1000):
+                    return
+            except PWTimeout:
+                pass
             pg.wait_for_timeout(100)
         raise AssertionError("la imagen no terminó de cargar")
 

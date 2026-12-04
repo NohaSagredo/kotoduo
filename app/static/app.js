@@ -561,8 +561,8 @@ const NAV = [
   { href: '#/tablero', texto: 'Tablero', icono: 'tablero', roles: ['coordinacion', 'administracion', 'ventas', 'diseno', 'operacion'] },
   { href: '#/diseno', texto: 'Diseño', icono: 'diseno', roles: ['diseno', 'administracion', 'coordinacion', 'ventas'] },
   { href: '#/nueva', texto: 'Nueva orden', icono: 'nueva', roles: ['ventas', 'coordinacion', 'administracion'] },
-  { href: '#/indicadores', texto: 'Indicadores', icono: 'grafico', roles: ['coordinacion', 'administracion'] },
-  { href: '#/admin', texto: 'Administración', icono: 'admin', roles: ['administracion'] },
+  { href: '#/indicadores', texto: 'Indicadores', corto: 'Cifras', icono: 'grafico', roles: ['coordinacion', 'administracion'] },
+  { href: '#/admin', texto: 'Administración', corto: 'Cuentas', icono: 'admin', roles: ['administracion'] },
 ];
 const INICIO = { operacion: '#/mi-trabajo', diseno: '#/diseno', ventas: '#/tablero', coordinacion: '#/tablero', administracion: '#/tablero' };
 
@@ -572,7 +572,7 @@ function pintarBarra() {
   if (!yo) return;
   const ruta = location.hash.split('?')[0];
   $('#nav').replaceChildren(...NAV.filter(n => n.roles.includes(yo.rol)).map(n =>
-    h('a', { href: n.href, 'aria-current': ruta === n.href ? 'page' : null }, ic(n.icono), h('span', { text: n.texto }))));
+    h('a', { href: n.href, 'aria-label': n.corto ? n.texto : null, 'aria-current': ruta === n.href ? 'page' : null }, ic(n.icono), h('span', { class: n.corto ? 'largo' : null, text: n.texto }), n.corto ? h('span', { class: 'corto', 'aria-hidden': 'true', text: n.corto }) : null)));
   const b = $('#btn-cuenta');
   b.replaceChildren(h('span', { class: 'avatar', text: iniciales(yo.nombre) }),
     h('span', { class: 'quien' }, h('b', { text: yo.nombre.split(' ')[0] }), h('small', { text: ROLES[yo.rol] })));
@@ -2175,14 +2175,14 @@ async function vistaAdmin() {
   const opcionesArea = (sel) => [h('option', { value: '', text: 'Sin área' }), areas.filter(a => a.activa).map(a => h('option', { value: a.id, text: a.nombre, selected: a.id === sel }))];
 
   const filasUsuarios = usuarios.map(u => h('tr', {},
-    h('td', { 'data-k': 'Persona' }, h('b', { text: u.nombre }), h('small', { text: u.identificador })),
+    h('td', { 'data-k': 'Persona', class: 'c-persona' }, h('b', { text: u.nombre }), h('small', { text: u.identificador })),
     h('td', { 'data-k': 'Perfil' }, h('select', { class: 'mini', 'aria-label': 'Perfil de ' + u.nombre, disabled: u.id === yo.id,
       onchange: (ev) => accion(() => api('PATCH', `/api/admin/usuarios/${u.id}`, { rol: ev.target.value }), 'Perfil actualizado; la persona debe ingresar de nuevo') },
       Object.entries(ROLES).map(([v, t]) => h('option', { value: v, text: t, selected: v === u.rol })))),
     h('td', { 'data-k': 'Área' }, h('select', { class: 'mini', 'aria-label': 'Área de ' + u.nombre,
       onchange: (ev) => accion(() => api('PATCH', `/api/admin/usuarios/${u.id}`, ev.target.value ? { area_id: Number(ev.target.value) } : { quitar_area: true }), 'Área actualizada') }, opcionesArea(u.area_id))),
-    h('td', { 'data-k': 'Estado' }, u.activo ? chip('completada', 'Activa') : chip('pausada', 'Desactivada')),
-    h('td', { 'data-k': 'Acciones' }, h('div', { class: 'fila mini' },
+    h('td', { 'data-k': 'Estado', class: 'c-estado' }, u.activo ? chip('completada', 'Activa') : chip('pausada', 'Desactivada')),
+    h('td', { 'data-k': 'Acciones', class: 'c-acciones' }, h('div', { class: 'fila mini acciones-cuenta' },
       h('button', { class: 'quiet', onclick: async () => { const p = await pedirTexto('Asignar contraseña', `Nueva contraseña para ${u.nombre} (mínimo 10 caracteres)`, { max: 128, textoBoton: 'Asignar' }); if (p) accion(() => api('PATCH', `/api/admin/usuarios/${u.id}`, { password: p }), 'Contraseña asignada; se cerraron sus sesiones'); } }, ic('candado'), 'Contraseña'),
       h('a', { class: 'boton quiet', href: `/api/admin/usuarios/${u.id}/datos`, download: `datos-${u.identificador}.json`,
         title: 'Todos los datos personales de esta persona en un archivo (derecho de acceso, Ley 21.719)',
@@ -2206,15 +2206,16 @@ async function vistaAdmin() {
   const formArea = h('form', { class: 'stack', onsubmit: (ev) => { ev.preventDefault();
     accion(() => api('POST', '/api/admin/areas', { codigo: na.codigo.value.trim(), nombre: na.nombre.value.trim() }), 'Área creada'); } },
     h('h2', { text: 'Áreas' }),
-    h('ul', { class: 'ruta' }, areas.map(a => h('li', {}, h('span', { class: 'paso', text: a.codigo.slice(0, 2) }),
+    h('ul', { class: 'ruta lista-areas' }, areas.map(a => h('li', { class: a.activa ? '' : 'inactiva' }, h('span', { class: 'paso', text: a.codigo.slice(0, 2) }),
       h('div', { class: 'fila entre' }, h('span', {}, h('b', { text: a.nombre }), a.activa ? '' : ' (inactiva)'),
         h('button', { type: 'button', class: 'mini quiet', text: a.activa ? 'Desactivar' : 'Activar', onclick: () => accion(() => api('PATCH', `/api/admin/areas/${a.id}`, { activa: !a.activa }), 'Área actualizada') }))))),
-    h('div', { class: 'grid2' }, na.codigo, na.nombre), h('button', { type: 'submit', text: '+ Agregar área' }));
+    h('div', { class: 'grid2' }, h('div', {}, h('label', { text: 'Código' }), na.codigo), h('div', {}, h('label', { text: 'Nombre' }), na.nombre)),
+    h('button', { type: 'submit' }, ic('mas'), 'Agregar área'));
 
   return h('section', {},
     h('div', { class: 'encabezado' }, h('div', {}, h('h1', { text: 'Cuentas, perfiles y áreas' }),
       h('p', { class: 'sub', text: 'Los cambios de perfil, estado o contraseña cierran las sesiones abiertas de esa persona.' }))),
-    h('div', { class: 'card' }, h('table', { class: 'tabla' },
+    h('div', { class: 'card' }, h('table', { class: 'tabla cuentas' },
       h('thead', {}, h('tr', {}, ['Persona', 'Perfil', 'Área', 'Estado', 'Acciones'].map(t => h('th', { text: t })))), h('tbody', {}, filasUsuarios))),
     h('div', { class: 'cols' }, h('div', { class: 'card' }, formUsuario), h('div', { class: 'card' }, formArea)),
     h('div', { class: 'card stack tipos-trabajo' },
@@ -2223,9 +2224,9 @@ async function vistaAdmin() {
         h('button', { type: 'button', class: 'secundario', onclick: () => dialogoTipo(null, areas) }, ic('mas'), 'Nuevo tipo')),
       h('ul', { class: 'lista-tipos' }, tipos.map(t => h('li', { class: t.activo ? '' : 'inactivo' },
         h('div', { class: 'fila entre' },
-          h('div', {}, h('b', { text: t.nombre }), h('small', { text: ` ${t.codigo} · ${t.ordenes} ${t.ordenes === 1 ? 'orden' : 'órdenes'}` }),
+          h('div', { class: 'tipo-titulo' }, h('b', { text: t.nombre }), h('small', { text: `${t.codigo} · ${t.ordenes}\u00a0${t.ordenes === 1 ? 'orden' : 'órdenes'}` }),
             t.requiere_diseno ? null : chip('no_requerido', 'Sin diseño'), t.activo ? null : chip('pausada', 'Inactivo')),
-          h('div', { class: 'fila mini' },
+          h('div', { class: 'fila mini acciones-tipo' },
             h('button', { type: 'button', class: 'quiet', onclick: () => dialogoTipo(t, areas) }, ic('editar'), 'Editar ruta'),
             h('button', { type: 'button', class: 'quiet' + (t.activo ? ' peligro' : ''), text: t.activo ? 'Desactivar' : 'Activar',
               onclick: (ev) => accion(() => api('PATCH', `/api/admin/tipos-trabajo/${t.id}`, { activo: !t.activo }), t.activo ? 'Tipo desactivado: ya no aparece al crear órdenes' : 'Tipo activado', ev.currentTarget) }))),

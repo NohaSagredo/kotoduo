@@ -1899,3 +1899,53 @@ main > section > .centinela-filtros + .barra-filtros { margin-top: 20px; }
   content: "Suelta para subir el diseño"; position: absolute; inset: 0; z-index: 3; display: grid; place-items: center;
   background: color-mix(in srgb, var(--superficie) 82%, transparent); color: var(--acento); font-weight: 700; font-size: 15px; border-radius: inherit;
 }
+
+/* ---------- administración en el teléfono (1.2.2) */
+.nav .corto { display: none; }
+.tipo-titulo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.tipo-titulo small { white-space: nowrap; }
+.lista-areas .fila.entre { gap: 10px; }
+.lista-areas .fila.entre > span { min-width: 0; }
+.lista-areas li.inactiva { opacity: .6; }
+.tabla td .fila.mini.acciones-cuenta { flex-wrap: nowrap; gap: 6px; }
+.acciones-cuenta > button, .acciones-cuenta > a.boton {
+  justify-content: center; min-height: 38px; padding: 7px 12px; font-size: 13px; white-space: nowrap;
+  background: var(--superficie-2); border: 1px solid var(--linea); box-shadow: none; color: var(--texto);
+}
+.acciones-cuenta > button.peligro { color: var(--alerta); }
+.acciones-cuenta .ic { width: 16px; height: 16px; }
+@media (max-width: 860px) {
+  /* Seis secciones caben en la barra: cada pestaña puede encogerse y la última usa su nombre corto. */
+  .nav a { min-width: 0; flex: 1 1 0; padding: 7px 1px; font-size: 10.5px; }
+  .nav a span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  /* Con seis secciones (administración) se usan los nombres cortos; con cinco caben los completos. */
+  .nav:has(> a:nth-child(6)) .largo { display: none; }
+  .nav:has(> a:nth-child(6)) .corto { display: block; }
+  /* Sin cursor no hay "hover": no queda marcada la última fila tocada. */
+  .tabla tbody tr:hover td:first-child { box-shadow: none; }
+
+  /* Cuentas: nombre y estado arriba, perfil y área lado a lado, acciones en una fila pareja. */
+  .tabla.cuentas tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 10px 2px 8px; }
+  .tabla.cuentas td.c-persona { grid-column: 1; grid-row: 1; }
+  .tabla.cuentas td.c-estado { grid-column: 2; grid-row: 1; justify-self: end; align-self: start; }
+  .tabla.cuentas td.c-persona::before, .tabla.cuentas td.c-estado::before, .tabla.cuentas td.c-acciones::before { display: none; }
+  .tabla.cuentas td.c-persona b { display: block; font-size: 16px; }
+  .tabla.cuentas td.c-acciones { grid-column: 1 / -1; padding-top: 10px; }
+  .tabla.cuentas select { width: 100%; }
+  .tabla td .fila.mini.acciones-cuenta { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 6px; }
+  .acciones-cuenta > button, .acciones-cuenta > a.boton { min-height: 42px; padding: 8px 6px; }
+
+  /* Rutas modelo: en el teléfono el recorrido es vertical y la puntada une los pasos hacia abajo. */
+  .lista-tipos > li { padding: 14px 12px; }
+  .acciones-tipo { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+  .acciones-tipo > button { justify-content: center; background: var(--superficie-2); border: 1px solid var(--linea); }
+  .lista-tipos .vista-ruta { display: grid; gap: 10px; }
+  .lista-tipos .vista-ruta li { width: 100%; }
+  .lista-tipos .vista-ruta li:not(:last-child)::after { right: auto; left: 20px; top: 100%; width: 0; height: 10px; border-top: 0; border-left: 2px dashed var(--acento); }
+
+  /* Áreas: el botón no se cae a otra línea. */
+  .lista-areas li { padding: 8px 0 10px; }
+  .lista-areas li:not(:last-child)::after { display: none; }
+  .lista-areas .fila.entre { flex-wrap: nowrap; }
+  .lista-areas button { flex: none; }
+}
