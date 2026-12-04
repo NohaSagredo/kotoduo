@@ -92,7 +92,7 @@ Cada cambio que llega a GitHub ejecuta las pruebas y construye la imagen Docker 
 | Base de datos | PostgreSQL 16 | Integridad con CHECK/FK, funciones PL/pgSQL, JSONB para especificaciones variables, compatible con Amazon RDS. |
 | API | Python 3.12 · FastAPI · psycopg 3 | Validación con Pydantic, documentación OpenAPI automática (`/api/docs`), SQL parametrizado. |
 | Interfaz | HTML + CSS + JavaScript, sin compilación | Carga rápida en teléfonos y compatible con una CSP estricta. Las librerías van incluidas en `app/static/vendor/` (sin CDN). |
-| Movimiento | [Motion](https://motion.dev) | Transiciones con física de resorte, la pestaña activa que se desliza y el bastidor interactivo del ingreso. Respeta "reducir movimiento". |
+| Movimiento | [Motion](https://motion.dev) | Transiciones con física de resorte y la pestaña activa que se desliza. La trama interactiva del ingreso es canvas propio, sin dependencias. Respeta "reducir movimiento". |
 | Vista 3D | [model-viewer](https://modelviewer.dev) (Google) | El arte aprobado sobre el producto (polera, camiseta, letrero, placa), con realidad aumentada en teléfonos compatibles. Se descarga solo al abrir la vista 3D. |
 | Seguridad | Argon2id, sesiones de servidor, CSRF, CSP | Ver [docs/SEGURIDAD.md](docs/SEGURIDAD.md). |
 | Entorno | Docker Compose · uv | Mismo entorno de ejecución en cualquier equipo. |

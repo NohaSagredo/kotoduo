@@ -52,6 +52,8 @@ const ICONOS = {
   arriba: ['m18 15-6-6-6 6'],
   abajo: ['m6 9 6 6 6-6'],
   candado: ['M5 11h14v10H5z', 'M8 11V7a4 4 0 0 1 8 0v4'],
+  ojo: ['M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12', 'M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0'],
+  ojo_no: ['M3 3l18 18', 'M10.6 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2', 'M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6', 'M9.9 9.9a3 3 0 0 0 4.2 4.2'],
   calendario: ['M3 5h18v16H3z', 'M16 3v4', 'M8 3v4', 'M3 10h18'],
   capas: ['m12 2-10 5 10 5 10-5z', 'm2 17 10 5 10-5', 'm2 12 10 5 10-5'],
   ruta: ['M6 19a2 2 0 1 1-4 0 2 2 0 0 1 4 0', 'M22 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0', 'M4 17V9a4 4 0 0 1 4-4h10', 'M20 7v8a4 4 0 0 1-4 4H6'],
@@ -86,32 +88,6 @@ function svg(tag, attrs = {}, ...hijos) {
 }
 /* Logo oficial de Kotoduo (app/static/marca): versión para fondo oscuro o claro. */
 const logo = (fondo = 'oscuro') => h('img', { class: 'logo-marca', src: `/static/marca/kotoduo-${fondo}.svg`, alt: 'Kotoduo' });
-/* Ilustración del ingreso: un bastidor de bordado con la "k" a medio coser y la aguja. */
-const K_BORDADA = 'M160 120v180M262 124 160 230M196 196l78 104';
-const K_TRAZOS = ['M160 120v180', 'M262 124 160 230', 'M196 196l78 104'];  // en el orden en que se cosen
-function ilustracionBastidor() {
-  const cruces = [];
-  for (let f = 0; f < 7; f++) for (let c = 0; c < 7; c++) {
-    if ((f + c) % 3) continue;
-    const x = 120 + c * 26, y = 105 + f * 26;
-    cruces.push(svg('path', { class: 'cruz', d: `M${x - 4} ${y - 4}l8 8M${x + 4} ${y - 4}l-8 8` }));
-  }
-  // La "k" se revela con una máscara (lo ya cosido) y la aguja arrastra la hebra.
-  return svg('svg', { viewBox: '0 0 560 420', class: 'bastidor', 'aria-hidden': 'true' },
-    svg('defs', {}, svg('mask', { id: 'k-cosido', maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: 560, height: 420 },
-      K_TRAZOS.map(d => svg('path', { class: 'k-revelado', d, pathLength: 1 })))),
-    svg('circle', { class: 'tela', cx: 200, cy: 210, r: 168 }),
-    ...cruces,
-    svg('path', { class: 'k-guia', d: K_BORDADA }),
-    svg('path', { class: 'k-cosida', d: K_BORDADA, mask: 'url(#k-cosido)' }),
-    svg('path', { class: 'hebra', d: 'M274 300c40 40 110 30 150-10s90-40 120 6' }),
-    svg('g', { class: 'aguja-g', transform: 'translate(544 296)' },
-      svg('path', { class: 'aguja', d: 'M0 0l-4-46' }), svg('circle', { class: 'aguja-ojo', cx: -3.6, cy: -40, r: 2.2 })),
-    svg('circle', { class: 'aro', cx: 200, cy: 210, r: 168 }),
-    svg('circle', { class: 'aro-interior', cx: 200, cy: 210, r: 156 }),
-    svg('rect', { class: 'tornillo', x: 186, y: 28, width: 28, height: 30, rx: 6 }));
-}
-
 // ------------------------------------------------------------------ movimiento (Motion)
 /* Motion (motion.dev, MIT, incluida en /static/vendor) da física de resorte a las transiciones.
    Si no cargó o la persona pidió reducir el movimiento, la app funciona igual, sin animar. */
@@ -132,7 +108,8 @@ if (!sinMovimiento()) document.documentElement.classList.add('con-motion');
 /* Entrada de pantalla: bloques y tarjetas llegan en cascada; las barras de avance se llenan. */
 function animarEntrada(vista) {
   const seccion = vista.firstElementChild;
-  if (!seccion || sinMovimiento()) return;
+  // El ingreso tiene su propia coreografía (CSS y trama en canvas).
+  if (!seccion || sinMovimiento() || seccion.classList.contains('ingreso')) return;
   const { stagger } = window.Motion;
   mover([...seccion.children], { opacity: [0, 1], y: [14, 0] }, { ...RESORTE_SUAVE, delay: stagger(0.045) });
   // Lo que ya se ve entra en cascada; lo que está más abajo aparece al llegar a ello con el scroll
@@ -155,52 +132,189 @@ function animarEntrada(vista) {
 /* Una tarjeta de trabajo que se completa o se toma sale de la lista antes de redibujar. */
 const despedirTarjeta = (boton) => mover(boton?.closest('.trabajo'), { opacity: 0, y: -14, scale: 0.96 }, { duration: 0.26, ease: [0.4, 0, 1, 1] });
 
-/* Ingreso: la aguja sigue al cursor con un resorte y la "k" se va cosiendo. */
-function animarBastidor(raiz) {
-  const lienzo = raiz.querySelector('.bastidor');
-  if (!lienzo || sinMovimiento()) return { terminar: () => Promise.resolve() };
-  const { animate } = window.Motion;
-  const trazos = [...lienzo.querySelectorAll('.k-revelado')], aguja = lienzo.querySelector('.aguja-g'), hebra = lienzo.querySelector('.hebra');
-  const largos = trazos.map(t => t.getTotalLength()), total = largos.reduce((a, b) => a + b, 0);
-  const pos = { x: 544, y: 296 }, punta = { x: 160, y: 120 };
-  let objetivo = null, ultimo = 0;
-  // Avance de la costura (0–1) repartido en los trazos según su largo; la hebra sale del último punto cosido.
-  const coser = (avance) => {
-    let resto = avance * total;
-    trazos.forEach((t, i) => {
-      const hecho = Math.max(0, Math.min(largos[i], resto));
-      t.setAttribute('stroke-dashoffset', (1 - hecho / largos[i]).toFixed(4));
-      if (hecho > 0) { const q = t.getPointAtLength(hecho); punta.x = q.x; punta.y = q.y; }
-      resto -= largos[i];
+/* Ingreso «pliego de imprenta»: una "k" gigante en trama de semitono, dibujada en canvas con dos
+   planchas de color (cian y naranja) que, en registro, se suman en blanco. El puntero agranda los
+   puntos cercanos y revela la trama del pliego; su velocidad saca las planchas de registro y un
+   resorte las devuelve. Una clave errónea las descalza; al ingresar, la tinta se carga al 100 %.
+   Con «reducir movimiento» o «Pausar animación» (WCAG 2.2.2) se dibuja una imagen fija. */
+function tramaIngreso(escena) {
+  const lienzo = escena.querySelector('.trama');
+  const ctx = lienzo && lienzo.getContext('2d');
+  const nada = { terminar: () => Promise.resolve(), descalzar() {} };
+  if (!ctx) return nada;
+  const raiz = document.documentElement;
+  const reducir = matchMedia('(prefers-reduced-motion: reduce)');
+  const quieto = () => reducir.matches || raiz.classList.contains('quieto');
+  const fin = new AbortController();
+  const glifo = document.createElement('canvas');
+  const cursor = { x: -1e4, y: -1e4, f: 0 };      // f: presencia del puntero (sube al mover, se apaga en reposo)
+  const reg = { x: 30, y: -18, vx: 0, vy: 0 };    // desplazamiento de las planchas (px): parte fuera de registro
+  let W = 0, H = 0, paso = 11, puntos = new Float32Array(0), listo = false;
+  let t0 = 0, ultimoMov = -1e9, ultimoCuadro = 0, carga = 0, raf = 0;
+
+  function construir() {
+    const r = lienzo.getBoundingClientRect();
+    W = Math.max(1, Math.round(r.width)); H = Math.max(1, Math.round(r.height));
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    lienzo.width = Math.round(W * dpr); lienzo.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const angosto = W <= 860;
+    paso = angosto ? 9 : 11;
+    // La "k" en un lienzo auxiliar a escala 1: su opacidad da el tono de cada punto.
+    glifo.width = W; glifo.height = H;
+    const g = glifo.getContext('2d', { willReadFrequently: true });
+    const tam = angosto ? Math.min(W * 1.1, 470) : Math.min(H * 1.15, W * 0.64);
+    g.clearRect(0, 0, W, H);
+    g.font = `800 ${Math.round(tam)}px Montserrat, sans-serif`;
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#000';
+    g.fillText('k', angosto ? W * 0.8 : W * 0.44, angosto ? Math.min(H, tam * 0.84) : H * 0.93);
+    const px = g.getImageData(0, 0, W, H).data;
+    // Detrás del texto la trama se aclara para no restarle legibilidad.
+    const despejes = [...escena.querySelectorAll('[data-despejar]')].map(el => {
+      const q = el.getBoundingClientRect();
+      return [q.left - r.left - 10, q.top - r.top - 8, q.right - r.left + 10, q.bottom - r.top + 8];
     });
+    const lista = [];
+    const fila = paso * 0.866;                        // trama escalonada, como un semitono real
+    for (let j = 0, y = paso / 2; y < H + paso; j++, y += fila) {
+      for (let x = (j % 2) * paso / 2; x < W + paso; x += paso) {
+        const xi = Math.min(W - 1, Math.round(x)), yi = Math.min(H - 1, Math.round(y));
+        const a = px[(yi * W + xi) * 4 + 3] / 255;
+        // Degradado de semitono: puntos más llenos abajo a la izquierda.
+        const sombra = 0.3 + 0.62 * Math.min(1, Math.max(0, (y / H) * 0.75 + (1 - x / W) * 0.45));
+        let d = 1;
+        for (const [l, t, rr, b] of despejes) {
+          const dx = Math.max(l - x, 0, x - rr), dy = Math.max(t - y, 0, y - b);
+          d = Math.min(d, Math.min(1, Math.hypot(dx, dy) / 40));
+        }
+        lista.push(x, y, a * sombra, d);
+      }
+    }
+    puntos = Float32Array.from(lista);
+    listo = true;
+  }
+
+  function dibujar(ahora) {
+    const fijo = quieto();
+    const t = (ahora - t0) / 1000;
+    const dt = Math.min(0.05, Math.max(0.001, (ahora - (ultimoCuadro || ahora)) / 1000)) || 1 / 60;
+    ultimoCuadro = ahora;
+    const intro = fijo ? 1 : Math.min(1, t / 1.3);
+    const barrido = (1 - Math.pow(1 - intro, 3)) * (W + 260) - 130;   // cabezal de impresión
+    if (fijo) { reg.x = reg.y = reg.vx = reg.vy = 0; cursor.f = 0; }
+    else {
+      for (const e of ['x', 'y']) {                  // resorte que devuelve las planchas a registro
+        const v = 'v' + e;
+        reg[v] += (-110 * reg[e] - 12 * reg[v]) * dt;
+        reg[e] += reg[v] * dt;
+      }
+      cursor.f += ((ahora - ultimoMov < 1400 ? 1 : 0) - cursor.f) * Math.min(1, dt * 5);
+    }
+    const ola = fijo ? -1e5 : ((t * 150) % (W + H + 900)) - 450;        // franja diagonal lenta
+    const maxR = paso * 0.5;
+    const R = W <= 860 ? 110 : 160, R2 = R * R;
+    const separado = Math.abs(reg.x) + Math.abs(reg.y) > 0.4;
+    const pC = new Path2D(), pN = new Path2D(), pB = new Path2D(), pH = new Path2D(), pD = new Path2D();
+    const circulo = (p, x, y, r) => { p.moveTo(x + r, y); p.arc(x, y, r, 0, 6.2832); };
+    for (let i = 0; i < puntos.length; i += 4) {
+      const x = puntos[i];
+      if (x > barrido) continue;
+      const y = puntos[i + 1], d = puntos[i + 3];
+      let tono = puntos[i + 2], halo = 0;
+      if (cursor.f > 0.02) {
+        const dx = x - cursor.x, dy = y - cursor.y, q = dx * dx + dy * dy;
+        if (q < R2) { const f = 1 - Math.sqrt(q) / R; halo = f * f * cursor.f; }
+      }
+      const o = x + y - ola;
+      const brillo = o > -80 && o < 80 ? (1 - Math.abs(o) / 80) * 0.22 : 0;
+      const entrada = Math.min(1, (barrido - x) / 140);
+      if (tono > 0.01) {
+        tono = Math.min(1, tono * (1 + halo * 1.1 + brillo) + carga * 0.55 * tono);
+        const r = maxR * Math.sqrt(tono) * entrada;                 // área del punto proporcional al tono
+        if (r < 0.35) continue;
+        // Detrás del texto la "k" queda como un fantasma azul: conserva la forma sin competir con la letra.
+        if (d < 0.55) { circulo(pD, x, y, r * (0.72 + 0.28 * d)); continue; }
+        if (separado) { circulo(pC, x + reg.x, y + reg.y, r); circulo(pN, x - reg.x, y - reg.y, r); }
+        else circulo(pB, x, y, r);
+      } else if (halo > 0.04) {
+        const r = maxR * 0.42 * Math.sqrt(halo) * d;                // el puntero revela la trama del pliego
+        if (r > 0.35) circulo(pH, x, y, r);
+      }
+    }
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = 'rgba(8, 230, 255, .5)'; ctx.fill(pH);
+    ctx.fillStyle = 'rgba(61, 143, 213, .2)'; ctx.fill(pD);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = '#08e6ff'; ctx.fill(pC);
+    ctx.fillStyle = '#ff5208'; ctx.fill(pN);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#f6f3ee'; ctx.fill(pB);
+    if (intro < 1) {                                  // línea del cabezal mientras imprime
+      const gr = ctx.createLinearGradient(barrido - 60, 0, barrido + 4, 0);
+      gr.addColorStop(0, 'rgba(8, 230, 255, 0)'); gr.addColorStop(1, 'rgba(8, 230, 255, .55)');
+      ctx.fillStyle = gr; ctx.fillRect(barrido - 60, 0, 64, H);
+    }
+  }
+
+  const vivo = () => {
+    if (lienzo.isConnected) return true;
+    fin.abort(); ro.disconnect(); mo.disconnect(); cancelAnimationFrame(raf);
+    return false;
   };
-  coser(0);
-  animate(0, 0.62, { duration: 2.6, ease: [0.3, 0.7, 0.3, 1], delay: 0.3, onUpdate: coser });
-  const panel = raiz.querySelector('.acceso-marca');
-  panel.addEventListener('pointermove', (ev) => {
-    const m = lienzo.getScreenCTM();
-    if (!m) return;
-    const p = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(m.inverse());
-    objetivo = { x: Math.min(548, Math.max(150, p.x)), y: Math.min(400, Math.max(90, p.y)) };
-    ultimo = performance.now();
-    animate(pos, objetivo, { type: 'spring', stiffness: 70, damping: 12 });
+  const bucle = (ahora) => {
+    raf = 0;
+    if (!vivo() || !listo) return;
+    dibujar(ahora);
+    if (!quieto() && !document.hidden) raf = requestAnimationFrame(bucle);
+  };
+  const arrancar = () => { if (!raf && vivo()) raf = requestAnimationFrame(bucle); };
+
+  const ro = new ResizeObserver(() => { if (vivo() && document.fonts) { construir(); arrancar(); } });
+  const mo = new MutationObserver(() => { ultimoCuadro = 0; arrancar(); });
+  mo.observe(raiz, { attributes: true, attributeFilter: ['class'] });
+  reducir.addEventListener('change', arrancar, { signal: fin.signal });
+  document.addEventListener('visibilitychange', () => { ultimoCuadro = 0; arrancar(); }, { signal: fin.signal });
+  escena.addEventListener('pointermove', (ev) => {
+    if (quieto()) return;
+    const r = lienzo.getBoundingClientRect();
+    const x = ev.clientX - r.left, y = ev.clientY - r.top;
+    if (cursor.x > -1e3 && performance.now() - ultimoMov < 120) {
+      const lim = (v) => Math.max(-260, Math.min(260, v));
+      reg.vx = lim(reg.vx + (x - cursor.x) * 2.4); reg.vy = lim(reg.vy + (y - cursor.y) * 2.4);
+    }
+    cursor.x = x; cursor.y = y; ultimoMov = performance.now();
+    arrancar();
+  }, { signal: fin.signal });
+  escena.addEventListener('pointerleave', () => { ultimoMov = -1e9; }, { signal: fin.signal });
+
+  // La "k" usa Montserrat: se dibuja cuando la fuente está lista (o con la de respaldo si no carga).
+  const fuente = document.fonts ? document.fonts.load('800 100px Montserrat').catch(() => {}) : Promise.resolve();
+  Promise.race([fuente, new Promise(r => setTimeout(r, 900))]).then(() => {
+    if (!vivo()) return;
+    construir(); ro.observe(lienzo); t0 = performance.now(); arrancar();
   });
-  const dibujar = (t) => {
-    if (!lienzo.isConnected) return;
-    const reposo = performance.now() - ultimo > 1800;
-    const x = pos.x + (reposo ? Math.sin(t / 900) * 6 : 0), y = pos.y + (reposo ? Math.sin(t / 420) * 5 : 0);
-    aguja.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)})`);
-    const { x: px, y: py } = punta;
-    hebra.setAttribute('d', `M${px.toFixed(1)} ${py.toFixed(1)}C${(px + (x - px) * 0.25).toFixed(1)} ${(py + 60).toFixed(1)} ${(x - 50).toFixed(1)} ${(y + 70).toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}`);
-    requestAnimationFrame(dibujar);
-  };
-  requestAnimationFrame(dibujar);
+
   return {
-    // Al ingresar: se cose el resto de la "k" y la marca da un pequeño salto.
-    terminar: () => Promise.all([
-      Promise.resolve(animate(0.62, 1, { duration: 0.5, ease: 'easeOut', onUpdate: coser })).catch(() => {}),
-      mover(raiz.querySelector('.acceso-marca .logo-marca'), { scale: [1, 1.06, 1] }, { duration: 0.5 })]),
+    descalzar() { if (quieto()) return; reg.vx += 520; reg.vy -= 160; arrancar(); },
+    terminar() {
+      if (quieto() || !listo) return Promise.resolve();
+      reg.vy -= 240; arrancar();
+      return new Promise(res => {
+        const ini = performance.now();
+        const cargar = (a) => { carga = Math.min(1, (a - ini) / 420); if (carga < 1 && lienzo.isConnected) requestAnimationFrame(cargar); else res(); };
+        requestAnimationFrame(cargar);
+      });
+    },
   };
+}
+
+/* Hora del taller (Temuco), para la ceja del ingreso. Se detiene sola al salir de la vista. */
+function relojTaller() {
+  const el = h('span', { class: 'reloj' });
+  const pintar = () => { el.textContent = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Santiago' }); };
+  pintar();
+  const id = setInterval(() => { if (!el.isConnected) clearInterval(id); else pintar(); }, 15000);
+  return el;
 }
 
 /* Marcador a mano alzada bajo una palabra clave (como el titular de kotoduo.cl). Es CSS puro:
@@ -235,7 +349,7 @@ function marcarError(err, mensaje, campo) {
   campo.focus();
 }
 
-/* Pausar animaciones (WCAG 2.2.2): la cinta, el fondo y el bastidor del ingreso se mueven más de 5 s.
+/* Pausar animaciones (WCAG 2.2.2): la cinta y la trama del ingreso se mueven más de 5 s.
  * El botón las detiene en toda la app y la elección queda guardada en este equipo. Con «reducir
  * movimiento» del sistema no se mueven desde el principio. */
 const QUIETO = 'kotoduo-sin-movimiento';
@@ -840,52 +954,90 @@ async function vistaAcceso() {
   const usuario = h('input', { id: 'usuario', autocomplete: 'username', required: true, maxlength: 80, autocapitalize: 'none', spellcheck: 'false' });
   const clave = h('input', { id: 'clave', type: 'password', autocomplete: 'current-password', required: true, maxlength: 128 });
   const err = h('p', { class: 'error-campo', role: 'alert' });
-  const boton = h('button', { type: 'submit', class: 'primario grande', text: 'Ingresar' });
-  let bastidor = { terminar: () => Promise.resolve() };
+  const mayus = h('p', { class: 'aviso-mayus', 'aria-live': 'polite' });
+  const boton = h('button', { type: 'submit', class: 'primario grande ingresar' }, h('span', { text: 'Ingresar' }), ic('flecha'));
+  // Mostrar la contraseña (WCAG 3.3.8): permite revisar lo escrito sin depender de la memoria.
+  const verClave = h('button', { type: 'button', class: 'ver-clave', 'aria-controls': 'clave' });
+  const pintarVer = () => {
+    const visible = clave.type === 'text';
+    verClave.setAttribute('aria-pressed', String(visible));
+    verClave.setAttribute('aria-label', visible ? 'Ocultar contraseña' : 'Mostrar contraseña');
+    verClave.replaceChildren(ic(visible ? 'ojo_no' : 'ojo'), h('span', { text: visible ? 'Ocultar' : 'Mostrar' }));
+  };
+  verClave.onclick = () => { clave.type = clave.type === 'password' ? 'text' : 'password'; pintarVer(); };
+  pintarVer();
+  const revisarMayus = (ev) => {
+    if (!ev.getModifierState) return;
+    const activo = ev.getModifierState('CapsLock');
+    if (activo !== (mayus.textContent !== '')) mayus.textContent = activo ? 'Bloq Mayús está activado.' : '';
+  };
+  clave.addEventListener('keydown', revisarMayus); clave.addEventListener('keyup', revisarMayus);
+  let trama = { terminar: () => Promise.resolve(), descalzar() {} };
   const form = h('form', { class: 'stack', onsubmit: async (ev) => {
-    ev.preventDefault(); err.textContent = ''; boton.disabled = true;
+    ev.preventDefault(); err.textContent = ''; boton.disabled = true; boton.classList.add('cargando');
     try {
       const sesion = await api('POST', '/api/sesion', { identificador: usuario.value.trim(), password: clave.value });
-      await Promise.race([bastidor.terminar(), new Promise(r => setTimeout(r, 650))]);
+      await Promise.race([trama.terminar(), new Promise(r => setTimeout(r, 650))]);
       yo = sesion;
       const destino = sessionStorage.getItem('kotoduo-destino');
       sessionStorage.removeItem('kotoduo-destino');
       location.hash = destino && RUTAS.some(([re]) => re.test(destino)) ? destino : INICIO[yo.rol];
     } catch (e) {
       clave.value = ''; marcarError(err, e.message, clave);
+      trama.descalzar();
       mover(form.closest('.card'), { x: [0, -10, 9, -6, 4, 0] }, { duration: 0.42, ease: 'easeOut' });
     }
-    finally { boton.disabled = false; }
+    finally { boton.disabled = false; boton.classList.remove('cargando'); }
   } },
     h('div', {}, h('label', { for: 'usuario', text: 'Usuario' }), usuario),
-    h('div', {}, h('label', { for: 'clave', text: 'Contraseña' }), clave),
+    h('div', {}, h('label', { for: 'clave', text: 'Contraseña' }), h('div', { class: 'campo-clave' }, clave, verClave), mayus),
     err, boton);
-  setTimeout(() => { usuario.focus(); const s = usuario.closest('.acceso'); if (s) bastidor = animarBastidor(s); }, 0);
   const rapido = await tarjetasAccesoRapido((identificador, password) => {
     usuario.value = identificador; clave.value = password; form.requestSubmit();
   });
   const punto = (icono, titulo, texto) => h('li', {}, h('span', { class: 'punto-ic' }, ic(icono)), h('div', {}, h('b', { text: titulo }), h('span', { text: texto })));
-  return h('section', { class: 'acceso' },
-    h('div', { class: 'acceso-marca' }, ilustracionBastidor(), botonPausarMovimiento(),
-      h('div', { class: 'logo' }, logo('oscuro')),
+  // Barra de control de color del pliego: cuatricromía y tintas de la marca (decorativa).
+  const barraColor = h('div', { class: 'barra-color' },
+    ['c', 'm', 'y', 'k', 'naranja', 'azul', 'cian'].map(t => h('i', { class: 'tinta-' + t })),
+    [100, 75, 50, 25].map(n => h('i', { class: 'tinta-naranja t' + n })));
+  const seccion = h('section', { class: 'ingreso' },
+    h('div', { class: 'ingreso-fondo', 'aria-hidden': 'true' },
+      h('canvas', { class: 'trama' }),
       cintaServicios(),
-      h('h2', {}, 'Cada trabajo, a la vista de ', marcado('todo el taller', { repetir: true }), '.'),
-      h('ul', { class: 'puntos' },
+      ['sup-izq', 'sup-der', 'inf-izq', 'inf-der'].map(e => h('span', { class: 'corte ' + e })),
+      h('div', { class: 'pliego-pie' }, barraColor, h('span', { class: 'pliego-ref', text: 'Pliego 01 · trama 45° · Kotoduo Productora Publicitaria' }))),
+    h('div', { class: 'ingreso-marca' },
+      h('div', { class: 'logo', 'data-despejar': '' }, logo('oscuro')),
+      h('div', { class: 'ingreso-titular', 'data-despejar': '' },
+        h('p', { class: 'ceja' }, h('span', { class: 'pulso', 'aria-hidden': 'true' }), 'Taller de Temuco · ', relojTaller()),
+        h('h2', {}, 'Cada trabajo, a la vista de ', marcado('todo el taller', { repetir: true }), '.')),
+      h('ul', { class: 'puntos-ingreso', 'data-despejar': '' },
         punto('trabajo', 'Tu trabajo de hoy', 'Lo que te toca, en qué etapa está y qué sigue.'),
         punto('diseno', 'El diseño aprobado', 'La imagen exacta que hay que producir.'),
-        punto('tablero', 'Todo el taller en un tablero', 'Detenidas, urgentes y listas para entregar.'))),
-    h('div', { class: 'acceso-form' }, h('div', { class: 'card' },
-      h('div', { class: 'logo solo-movil' }, logo('claro')),
-      h('h1', { text: 'Ingreso al taller' }),
-      h('p', { class: 'sub', text: 'Usa la cuenta que te entregó administración.' }),
-      form,
-      h('p', { class: 'pie-acceso' }, ic('escudo'), h('span', {}, h('a', { href: '#/privacidad', text: 'Aviso de privacidad' }), ': qué datos guardamos y para qué. ',
-        h('a', { href: '#/accesibilidad', text: 'Accesibilidad' }), '.'))),
+        punto('tablero', 'Todo el taller en un tablero', 'Detenidas, urgentes y listas para entregar.')),
+      (() => { const b = botonPausarMovimiento(); b.dataset.despejar = ''; return b; })()),
+    h('div', { class: 'ingreso-form' },
+      h('div', { class: 'troquel' },
+        h('span', { class: 'registro', 'aria-hidden': 'true' }),
+        h('div', { class: 'card' },
+          h('p', { class: 'sello' }, ic('candado'), 'Acceso del personal'),
+          h('h1', { text: 'Ingreso al taller' }),
+          h('p', { class: 'sub', text: 'Usa la cuenta que te entregó administración.' }),
+          form,
+          h('p', { class: 'pie-acceso' }, ic('escudo'), h('span', {}, h('a', { href: '#/privacidad', text: 'Aviso de privacidad' }), ': qué datos guardamos y para qué. ',
+            h('a', { href: '#/accesibilidad', text: 'Accesibilidad' }), '.')))),
       rapido,
-      rapido ? null : h('ul', { class: 'puntos puntos-movil' },
+      rapido ? null : h('ul', { class: 'puntos-ingreso solo-telefono' },
         punto('trabajo', 'Tu trabajo de hoy', 'Lo que te toca y qué sigue.'),
         punto('diseno', 'El diseño aprobado', 'La imagen exacta que hay que producir.'),
         punto('campana', 'Avisos al instante', 'Cuando algo cambia, te enteras.'))));
+  // La trama necesita medir la pantalla: arranca cuando la vista ya está en el documento.
+  const iniciar = (intentos = 0) => {
+    if (seccion.isConnected) trama = tramaIngreso(seccion);
+    else if (intentos < 120) requestAnimationFrame(() => iniciar(intentos + 1));
+  };
+  requestAnimationFrame(() => iniciar());
+  return seccion;
 }
 
 // Presentaciones con la base de demostración: una tarjeta por cuenta que entra con un toque.

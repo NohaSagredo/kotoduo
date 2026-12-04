@@ -558,6 +558,11 @@ with sync_playwright() as p:
         boton.click()
         expect(pg.get_by_role("button", name="Reanudar animación")).to_have_attribute("aria-pressed", "true")
         estado = pg.evaluate("getComputedStyle(document.querySelector('.cinta-pista')).animationPlayState")
+        # La trama del ingreso se dibujó (el canvas tomó el tamaño de la pantalla) y tiene puntos pintados.
+        pg.wait_for_function("document.querySelector('.trama').width > 300")
+        pintados = pg.evaluate("""() => { const c = document.querySelector('.trama'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+            let n = 0; for (let i = 3; i < d.length; i += 64) if (d[i] > 0) n++; return n; }""")
+        assert pintados > 200, f"la trama del ingreso no se dibujó ({pintados} muestras con tinta)"
         pg.reload(); pg.wait_for_selector("#usuario")
         recordado = pg.evaluate("document.documentElement.classList.contains('quieto')")
         assert estado == "paused" and recordado, (estado, recordado)

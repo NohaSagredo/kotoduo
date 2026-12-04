@@ -36,7 +36,7 @@ Chromium, Firefox y WebKit (CP-ACC-01).
 | 1.4.11 Contraste de componentes | AA | Bordes de campos y anillo de foco medidos en ambos modos | `--anillo` | CP-ACC-01 |
 | 2.1.1 y 2.1.2 Teclado, sin trampas | A | Todo se alcanza con Tab; Enter/Espacio activan; las filas del tablero se abren por el enlace del código; diálogos nativos (`showModal`) se cierran con Esc | vistas, `dialogo()` | CP-ACC-02 |
 | 2.2.1 Tiempo ajustable | A | El aviso flotante no desaparece mientras el puntero o el foco están sobre él | `aviso()` | Revisión |
-| 2.2.2 Pausar, detener, ocultar | A | Botón «Pausar animación» en el ingreso (detiene todo y se recuerda); pulso de «en proceso» limitado a < 5 s; «reducir movimiento» del sistema respetado | `botonPausarMovimiento()` | CP-ACC-03 |
+| 2.2.2 Pausar, detener, ocultar | A | Botón «Pausar animación» en el ingreso (detiene la trama, la cinta y toda animación, y se recuerda); pulso de «en proceso» limitado a < 5 s; «reducir movimiento» del sistema respetado | `botonPausarMovimiento()` | CP-ACC-03 |
 | 2.4.1 Saltar bloques | A | «Saltar al contenido», primer elemento con foco | `index.html` | CP-ACC-02 |
 | 2.4.2 Título de página | A | `document.title` = título de la vista + «· Kotoduo» | `render()` | CP-ACC-02 |
 | 2.4.3 Orden del foco | A | Al cambiar de pantalla el foco va al h1; al cerrar un diálogo vuelve a quien lo abrió | `render()` | CP-ACC-02 |
@@ -48,6 +48,7 @@ Chromium, Firefox y WebKit (CP-ACC-01).
 | 2.5.8 Tamaño del objetivo | AA | Controles ≥ 24 × 24 px (enlaces de tarjeta, «Volver», casillas) | `styles.css` | CP-ACC-03 |
 | 3.1.1 Idioma | A | `<html lang="es">` | `index.html` | CP-ACC-01 |
 | 3.3.1 y 3.3.3 Identificación de errores y sugerencia | A/AA | `marcarError()`: mensaje que dice cómo corregir, `aria-invalid` y `aria-describedby` en el campo, foco al campo | `marcarError()` | CP-E2E-10, CP-E2E-03 |
+| 3.3.8 Autenticación accesible | AA | Ingreso sin pruebas cognitivas: `autocomplete` para el gestor de contraseñas, pegar permitido y **Mostrar contraseña** (`aria-pressed`); aviso de Bloq Mayús | ingreso | CP-ACC-01, revisión |
 | 3.3.2 Etiquetas o instrucciones | A | Etiqueta visible en cada campo; formatos indicados («mínimo 10 caracteres») | formularios | CP-ACC-01 |
 | 4.1.2 Nombre, función, valor | A | Roles nativos; `aria-pressed` en botones conmutables; `aria-selected` en pestañas; sin ARIA prohibido | vistas | CP-ACC-01 |
 | 4.1.3 Mensajes de estado | AA | Confirmaciones en `role="status"` (sin interrumpir); errores en `role="alert"`; resultado de importación con `aria-live` | `aviso()`, `.error-campo` | CP-ACC-01 |

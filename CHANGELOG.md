@@ -3,6 +3,15 @@
 El proyecto usa versiones semánticas `MAYOR.MENOR.PARCHE`:
 **MAYOR** cuando un cambio obliga a modificar datos o procedimientos existentes, **MENOR** cuando se agregan funciones compatibles y **PARCHE** para correcciones. La versión instalada se ve en `/api/salud` y en *Mi cuenta*.
 
+## 1.3.1 · 2026-12-04
+
+### Cambiado
+- **Pantalla de ingreso rediseñada: «pliego de imprenta».** La pantalla es un pliego de producción: una «k» gigante impresa en trama de semitono (puntos) con dos planchas de color, cian y naranja, que en registro se suman en blanco. El puntero agranda los puntos cercanos y revela la trama del pliego; si se mueve rápido, las planchas salen de registro y vuelven con un resorte. Con una clave errónea se descalzan; al ingresar, la tinta se carga al 100 %. Alrededor: marcas de corte, marca de registro sobre la tarjeta, barra de control de color (cuatricromía y tintas de la marca) y la cinta de servicios como rótulo del pliego. Se dibuja en canvas a 60 cuadros por segundo sin GPU; con «reducir movimiento» o **Pausar animación** queda como imagen fija. Detrás del texto la trama pasa a un azul tenue para no restar legibilidad.
+- Tarjeta de ingreso: **Mostrar contraseña** (con estado anunciado), aviso de **Bloq Mayús activado**, botón *Ingresar* con indicador de carga y hora del taller en la ceja.
+
+### Corregido
+- La animación del ingreso nunca arrancaba: se iniciaba antes de que la vista estuviera en la página. Ahora espera a estar en el documento y CP-ACC-03 comprueba que la trama se dibuja.
+
 ## 1.3.0 · 2026-12-04
 
 ### Nuevo
