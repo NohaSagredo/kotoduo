@@ -21,6 +21,7 @@ El proyecto usa versiones semánticas `MAYOR.MENOR.PARCHE`:
 - **Indicadores: al abrir «Ver tabla de datos» la tarjeta se ensanchaba**, el gráfico crecía y tapaba la tarjeta vecina (la tabla heredaba el ancho mínimo de 960 px de la lista del tablero). Ahora la tabla cabe en su tarjeta con las unidades en el encabezado («Espera (h)»), los números alineados a la derecha y, en el teléfono, sigue siendo tabla con encabezados (antes se convertía en tarjetas sin ellos).
 - En el teléfono, la etiqueta de la barra más larga («9,2 días · 13 veces») ya no sobresale del gráfico.
 - «Saltar al contenido» legible también en modo oscuro.
+- Barra inferior del teléfono: la etiqueta de la sección activa tenía contraste 4,43:1 (mínimo 4,5:1); solo WebKit lo detectaba. Ahora usa el naranja de texto.
 
 ## 1.2.3 · 2026-12-04
 

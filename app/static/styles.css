@@ -2020,3 +2020,8 @@ input[type="checkbox"], input[type="radio"] { min-width: 20px; min-height: 20px;
 @media (max-width: 860px) {
   .acceso-marca > .pausar-mov { top: 8px; bottom: auto; right: 10px; min-height: 28px; padding: 4px 10px; font-size: 12px; }
 }
+/* Barra inferior: la etiqueta de la sección activa usa el naranja de texto (≥ 4,5:1 sobre --hilo-suave);
+   con --marca quedaba en 4,43:1 y WebKit lo detectaba (CP-ACC-01). El ícono mantiene el naranja de marca. */
+@media (max-width: 860px) {
+  .nav a[aria-current=page] > span { color: var(--hilo-2); }
+}
