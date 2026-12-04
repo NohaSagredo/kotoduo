@@ -1749,3 +1749,120 @@ main > section > .centinela-filtros + .barra-filtros { margin-top: 20px; }
   .hoja-pie { grid-template-columns: 1fr 1fr; }
   * { animation: none !important; transition: none !important; }
 }
+
+/* ============================================================ mejora visual 1.3 */
+/* ---------- la vista recibe el foco al navegar (lectores de pantalla), sin dibujar un marco */
+#vista:focus, #vista:focus-visible { outline: none; box-shadow: none; }
+
+/* ---------- indicadores del tablero: tarjetas teñidas por su tono, el cero se apaga */
+.kpi {
+  background:
+    radial-gradient(120% 90% at 100% 0%, color-mix(in srgb, var(--tono) 13%, transparent), transparent 62%),
+    var(--superficie);
+  transition: transform .18s var(--suave), box-shadow .18s var(--suave), background-color .18s;
+}
+.kpi.cero { background: var(--superficie); }
+.kpi.cero .kpi-ic { background: var(--superficie-3); color: var(--texto-3); }
+.kpi.cero .kpi-txt { color: var(--texto-3); }
+.kpi b { text-shadow: 0 1px 0 color-mix(in srgb, var(--superficie) 60%, transparent); }
+@media (max-width: 860px) {
+  /* En el teléfono: una franja que se desliza, no siete tarjetas apiladas. */
+  .kpis {
+    display: flex; overflow-x: auto; gap: 10px; margin: 0 -16px; padding: 4px 16px 12px;
+    scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior-x: contain;
+  }
+  .kpis::-webkit-scrollbar { display: none; }
+  .kpi { flex: 0 0 136px; min-height: 102px; scroll-snap-align: start; }
+  .kpi b { font-size: 34px; }
+}
+
+/* ---------- tabla del tablero: la etapa se lee completa (dos líneas) y el avance es un anillo */
+.card.tabla-card { overflow-x: auto; }
+.tabla .col-etapa { min-width: 250px; }
+.tabla .etapa-flujo, .tabla.compacta .etapa-flujo { display: grid; gap: 2px; min-width: 230px; max-width: 340px; }
+.tabla .etapa-flujo .corta, .tabla.compacta .etapa-flujo .corta {
+  max-width: none; white-space: normal; display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; line-height: 1.3;
+}
+.tabla .etapa-flujo .sig { padding-left: 20px; position: relative; font-size: 12.5px; }
+.tabla .etapa-flujo > .ic { display: none; }
+.tabla .etapa-flujo .sig::before {
+  content: ""; position: absolute; left: 4px; top: .15em; width: 9px; height: .7em;
+  border-left: 1.5px dashed var(--texto-3); border-bottom: 1.5px dashed var(--texto-3); border-bottom-left-radius: 4px;
+}
+.col-avance { min-width: 0; width: 1%; white-space: nowrap; }
+.anillo { position: relative; display: inline-grid; place-items: center; width: 40px; height: 40px; }
+.anillo svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.anillo circle { fill: none; stroke-width: 3.5; }
+.anillo-fondo { stroke: var(--superficie-3); }
+.anillo-valor { stroke: var(--azul-2); stroke-linecap: round; transition: stroke-dasharray .6s var(--suave); }
+.anillo.lleno .anillo-valor { stroke: var(--ok); }
+.anillo .avance-num { position: relative; font-family: var(--mono); font-size: 10.5px; font-weight: 600; color: var(--texto-2); letter-spacing: -.02em; }
+.tabla tbody tr.urgente td:first-child { box-shadow: inset 3px 0 0 var(--alerta); }
+
+/* ---------- campana: se nota cuando hay algo nuevo */
+#btn-avisos.con-nuevos .ic { animation: campanita 2.4s var(--suave) 1s 2; transform-origin: 50% 10%; }
+@keyframes campanita { 0%, 60%, 100% { transform: rotate(0); } 10% { transform: rotate(14deg); } 20% { transform: rotate(-12deg); } 30% { transform: rotate(8deg); } 40% { transform: rotate(-5deg); } }
+#btn-avisos .insignia { animation: aparecer .3s var(--suave) both; }
+@keyframes aparecer { from { transform: scale(.4); opacity: 0; } }
+
+/* ---------- lista de avisos con ícono por tipo */
+.lista-avisos li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.aviso-ic { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--superficie-3); color: var(--texto-2); }
+.aviso-ic .ic { width: 16px; height: 16px; }
+.aviso-disponible .aviso-ic, .aviso-lista .aviso-ic { background: var(--ok-bg); color: var(--ok); }
+.aviso-detenida .aviso-ic { background: var(--pausa-bg); color: var(--pausa); }
+.aviso-diseno_aprobado .aviso-ic, .aviso-diseno_pendiente .aviso-ic { background: color-mix(in srgb, var(--azul-2) 14%, var(--superficie)); color: var(--azul-2); }
+.lista-avisos .aviso-diseno_aprobado a b, .lista-avisos .aviso-diseno_pendiente a b { color: var(--texto); }
+.lista-avisos li.nuevo { box-shadow: inset 3px 0 0 var(--acento), var(--sombra-1); background: var(--superficie); }
+
+/* ---------- Mi trabajo: actualizar discreto (la lista se actualiza sola) */
+.encabezado .refrescar { align-self: flex-start; width: 44px; height: 44px; border-radius: 50%; color: var(--texto-2); }
+.encabezado .refrescar:hover { background: var(--superficie-3); color: var(--texto); }
+.encabezado .refrescar:active .ic { transform: rotate(180deg); transition: transform .4s var(--suave); }
+@media (max-width: 860px) { #vista { padding-bottom: 112px; } }
+
+/* ---------- ingreso: en el teléfono la marca no deja un vacío gris abajo */
+.pie-acceso { align-items: flex-start; line-height: 1.45; }
+.pie-acceso .ic { margin-top: 2px; flex: none; }
+.puntos-movil { display: none; }
+@media (max-width: 860px) {
+  .acceso-marca { padding-bottom: 84px; background-size: cover; }
+  .acceso-form { margin-top: -60px; }
+  .puntos-movil { display: grid; gap: 14px; max-width: 420px; margin: 26px auto 0; padding: 0 6px; }
+  .puntos-movil li { animation: subirSuave .5s var(--suave) both; }
+  .puntos-movil li:nth-child(2) { animation-delay: .1s; } .puntos-movil li:nth-child(3) { animation-delay: .2s; }
+  .puntos-movil b { font-size: 14.5px; color: var(--texto); }
+  .puntos-movil span { color: var(--texto-2); font-size: 13.5px; }
+  .puntos-movil .punto-ic { background: var(--superficie); border: 1px solid var(--linea); color: var(--acento); box-shadow: var(--sombra-1); }
+}
+
+/* ---------- rutas modelo: un recorrido horizontal con la puntada de la marca */
+.lista-tipos .vista-ruta { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px 26px; counter-reset: paso; }
+.lista-tipos .vista-ruta li {
+  position: relative; display: grid; gap: 1px; align-content: center; padding: 8px 12px 8px 40px; min-height: 48px;
+  background: var(--superficie-2); border: 1px solid var(--linea); border-radius: 12px;
+}
+.lista-tipos .vista-ruta li::before { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); background: var(--superficie); border: 1px solid var(--linea-fuerte); }
+.lista-tipos .vista-ruta li:not(:last-child)::after {
+  content: ""; position: absolute; right: -24px; top: 50%; width: 20px; border-top: 2px dashed var(--acento); opacity: .7;
+}
+.lista-tipos .vista-ruta li.forma-paralelo, .lista-tipos .vista-ruta li.forma-traspaso { margin-left: 0; border-style: dashed; border-color: color-mix(in srgb, var(--azul-2) 55%, var(--linea)); }
+.lista-tipos .vista-ruta li.forma-paralelo::before { content: "∥"; color: var(--azul-2); font-weight: 800; }
+.lista-tipos .vista-ruta b { font-size: 13.5px; }
+.lista-tipos .vista-ruta span { font-size: 12px; color: var(--texto-3); }
+.lista-tipos > li { transition: box-shadow .18s, border-color .18s; }
+.lista-tipos > li:hover { border-color: var(--linea-fuerte); box-shadow: var(--sombra-2); }
+
+/* ---------- forma de avance más visible en la ruta de la orden */
+.forma-avance { padding: 2px 8px; border-radius: 99px; background: color-mix(in srgb, var(--azul-2) 10%, var(--superficie)); color: var(--azul-2); }
+.forma-avance .ic { color: inherit; }
+
+/* ---------- tarjetas: profundidad al pasar el puntero (solo con mouse) */
+@media (hover: hover) {
+  .trabajo, .pieza-diseno, .cifra, .version { transition: transform .2s var(--suave), box-shadow .2s var(--suave); }
+  .trabajo:hover, .pieza-diseno:hover, .cifra:hover { transform: translateY(-2px); box-shadow: var(--sombra-3); }
+}
+@media (prefers-reduced-motion: reduce) {
+  #btn-avisos.con-nuevos .ic, #btn-avisos .insignia, .puntos-movil li { animation: none; }
+  .trabajo:hover, .pieza-diseno:hover, .cifra:hover, .kpi:hover { transform: none; }
+}

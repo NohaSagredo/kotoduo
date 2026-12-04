@@ -41,7 +41,7 @@ jobs:
           path: evidencia/resultados.json
 
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # Playwright 1.52 aún no soporta 26.04
     timeout-minutes: 20
     strategy:
       fail-fast: false

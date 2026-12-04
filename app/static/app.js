@@ -358,7 +358,7 @@ const atrasada = (o) => !['completada', 'entregada', 'anulada'].includes(o.estad
 const chip = (clase, texto) => h('span', { class: 'estado ' + clase, text: texto });
 const chipUrgente = (o) => o.prioridad === 'urgente' ? chip('urgente', 'Urgente') : null;
 // Tiempo transcurrido legible ("hace 3 h", "hace 2 días").
-const hace = (iso) => { const m = Math.max(0, (Date.now() - new Date(iso)) / 60000); return m < 60 ? `hace ${Math.round(m)} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} días`; };
+const hace = (iso) => { const m = Math.max(0, (Date.now() - new Date(iso)) / 60000); return m < 1 ? 'recién' : m < 60 ? `hace ${Math.round(m)} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} días`; };
 const textoDetencion = (categoria, motivo) => [categoria ? CATEGORIAS[categoria] : null, motivo].filter(Boolean).join(': ');
 
 let yo = null;
@@ -685,6 +685,7 @@ const TITULO_AVISO = {
   lista: () => 'Lista para entregar',
   diseno_pendiente: (a) => `Diseño por revisar (${a.detalle})`,
 };
+const ICONO_AVISO = { disponible: 'play', diseno_aprobado: 'diseno', detenida: 'pausa', lista: 'entrega', diseno_pendiente: 'diseno' };
 const detalleAviso = (a) => a.tipo === 'detenida' ? `${a.codigo} · ${textoDetencion(a.categoria, a.detalle)}`
   : a.tipo === 'lista' && a.detalle ? `${a.codigo} · ${a.detalle}` : a.codigo;
 const claveVisto = () => `kotoduo-avisos-${yo?.id}`;
@@ -725,7 +726,8 @@ function pintarCampana() {
   const b = $('#btn-avisos');
   if (!b || !yo) return;
   const n = noVistos().length;
-  b.replaceChildren(ic('campana'), n ? h('span', { class: 'insignia', text: n > 9 ? '9+' : n }) : null);
+  b.replaceChildren(...[ic('campana'), n ? h('span', { class: 'insignia', text: n > 9 ? '9+' : n }) : null].filter(Boolean));
+  b.classList.toggle('con-nuevos', n > 0);
   b.setAttribute('aria-label', n ? `Avisos: ${n} ${n === 1 ? 'nuevo' : 'nuevos'}` : 'Avisos');
   b.onclick = dialogoAvisos;
 }
@@ -742,6 +744,7 @@ function dialogoAvisos() {
     : null;
   const d = dialogo('Avisos', h('div', { class: 'stack' },
     avisos.length ? h('ul', { class: 'lista-avisos' }, avisos.map(a => h('li', { class: 'aviso-' + a.tipo + (a.ocurrido_en > visto ? ' nuevo' : '') },
+      h('span', { class: 'aviso-ic', 'aria-hidden': 'true' }, ic(ICONO_AVISO[a.tipo])),
       h('a', { href: `#/orden/${a.orden_id}`, onclick: () => d.close() }, h('b', { text: TITULO_AVISO[a.tipo](a) }), h('span', { text: detalleAviso(a) })),
       h('time', { datetime: a.ocurrido_en, text: hace(a.ocurrido_en) }))))
       : h('p', { class: 'muted', text: 'No hay avisos de los últimos tres días.' }),
@@ -803,7 +806,11 @@ async function vistaAcceso() {
       h('h1', { text: 'Ingreso al taller' }),
       h('p', { class: 'sub', text: 'Usa la cuenta que te entregó administración.' }),
       form,
-      h('p', { class: 'pie-acceso' }, ic('escudo'), h('a', { href: '#/privacidad', text: 'Aviso de privacidad' }), ': qué datos guardamos y para qué.'))));
+      h('p', { class: 'pie-acceso' }, ic('escudo'), h('span', {}, h('a', { href: '#/privacidad', text: 'Aviso de privacidad' }), ': qué datos guardamos y para qué.'))),
+      h('ul', { class: 'puntos puntos-movil' },
+        punto('trabajo', 'Tu trabajo de hoy', 'Lo que te toca y qué sigue.'),
+        punto('diseno', 'El diseño aprobado', 'La imagen exacta que hay que producir.'),
+        punto('campana', 'Avisos al instante', 'Cuando algo cambia, te enteras.'))));
 }
 
 // ------------------------------------------------------------------ mi trabajo (operario)
@@ -925,7 +932,7 @@ async function vistaMiTrabajo() {
       hacer ? h('h1', {}, 'Tienes ', marcado(`${hacer} ${hacer === 1 ? 'trabajo' : 'trabajos'}`), ' para hacer ahora')
         : h('h1', { text: 'No tienes trabajos para hacer ahora' }),
       bloqueadas ? h('p', { class: 'sub', text: `${bloqueadas} más ${bloqueadas === 1 ? 'espera' : 'esperan'} diseño aprobado o materiales.` }) : null),
-      h('button', { class: 'secundario', onclick: () => render() }, ic('refrescar'), 'Actualizar')),
+      h('button', { class: 'quiet icono refrescar', title: 'Actualizar (también se actualiza sola)', 'aria-label': 'Actualizar', onclick: () => render() }, ic('refrescar'))),
     actuales.length ? h('div', { class: 'trabajos' }, actuales.map(tarjetaTrabajo))
       : h('div', { class: 'card vacio' }, h('span', { class: 'vacio-ic' }, ic('check')), h('b', { text: 'Todo al día' }), h('span', { text: 'Cuando una etapa asignada a ti quede disponible aparecerá aquí.' })),
     proximas.length ? [h('h2', { class: 'titulo-seccion' }, 'Próximas', h('span', { class: 'contador-sec', text: proximas.length }), h('small', { text: 'Esperan etapas anteriores' })),
@@ -976,8 +983,16 @@ const avatar = (nombre) => nombre
   ? h('span', { class: 'avatar mini', title: nombre, 'aria-hidden': 'true', text: iniciales(nombre) })
   : h('span', { class: 'avatar mini nadie', title: 'Sin responsable', 'aria-hidden': 'true', text: '–' });
 const puntoDiseno = (estado) => h('span', { class: 'punto ' + estado, title: 'Diseño: ' + DISENO[estado] }, DISENO_CORTO[estado]);
-const barraAvance = (o) => o.total ? [h('span', { class: 'avance-num', text: `${o.completadas}/${o.total}` }),
-  h('div', { class: 'avance', title: `${o.completadas} de ${o.total} etapas` }, (() => { const b = h('div'); b.style.width = (100 * o.completadas / o.total) + '%'; return b; })())] : '—';
+/* Avance de la ruta como anillo: ocupa poco y se lee de un vistazo (completo = verde). */
+const barraAvance = (o) => {
+  if (!o.total) return '—';
+  const f = o.completadas / o.total, C = 2 * Math.PI * 15;
+  return h('span', { class: 'anillo' + (f === 1 ? ' lleno' : ''), title: `${o.completadas} de ${o.total} etapas`, role: 'img', 'aria-label': `${o.completadas} de ${o.total} etapas` },
+    svg('svg', { viewBox: '0 0 36 36', 'aria-hidden': 'true' },
+      svg('circle', { class: 'anillo-fondo', cx: 18, cy: 18, r: 15 }),
+      svg('circle', { class: 'anillo-valor', cx: 18, cy: 18, r: 15, 'stroke-dasharray': `${(C * f).toFixed(1)} ${C.toFixed(1)}` })),
+    h('span', { class: 'avance-num', text: `${o.completadas}/${o.total}` }));
+};
 const irA = (o) => () => { location.hash = `#/orden/${o.id}`; };
 
 /* Franja de vencimientos: lo que vence hoy o mañana (y lo ya vencido) sin buscarlo. */
@@ -1318,7 +1333,7 @@ async function vistaNuevaOrden() {
   const seccion = (n, titulo, sub, ...hijos) => h('div', { class: 'card stack seccion-form' },
     h('div', { class: 'seccion-titulo' }, h('span', { class: 'paso-num', text: n }), h('div', {}, h('h2', { text: titulo }), sub ? h('p', { class: 'muted', text: sub }) : null)), ...hijos);
   const secciones = [
-    seccion(1, 'Trabajo', 'No registre teléfonos, correos ni montos: quedan fuera del sistema.',
+    seccion(1, 'Trabajo', 'No registres teléfonos, correos ni montos: quedan fuera del sistema.',
       h('div', { class: 'grid2' }, campo('n-codigo', 'Código de orden', codigo), campo('n-fecha', 'Fecha de compromiso', fecha)),
       h('div', { class: 'grid2' }, campo('n-cliente', 'Cliente', cliente), campo('n-prioridad', 'Prioridad', prioridad)),
       campo('n-desc', 'Descripción del trabajo', desc)),

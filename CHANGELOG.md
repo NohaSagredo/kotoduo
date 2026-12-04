@@ -18,6 +18,7 @@ El proyecto usa versiones semánticas `MAYOR.MENOR.PARCHE`:
 
 ### Cambiado
 - La app trata de **tú**, igual que la marca.
+- **Interfaz más clara y atractiva**: el tablero muestra completas la etapa actual y la siguiente, y el avance como anillo (verde al terminar); las tarjetas de indicadores se tiñen según su tono y el cero se atenúa; en el teléfono los indicadores son una franja que se desliza. La campana se mueve cuando llega algo nuevo y cada aviso lleva un ícono según su tipo. Las rutas modelo se ven como un recorrido unido por la puntada de la marca. El ingreso en el teléfono muestra para qué sirve la app, y *Mi trabajo* deja el botón de actualizar como un ícono discreto.
 - El taller recibe una **copia reducida** (1200 px) de las imágenes de diseño; el original en alta resolución queda para diseño, ventas, coordinación y administración.
 
 ### Seguridad
