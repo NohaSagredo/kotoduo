@@ -37,6 +37,7 @@ Chromium, Firefox y WebKit (CP-ACC-01).
 | 2.1.1 y 2.1.2 Teclado, sin trampas | A | Todo se alcanza con Tab; Enter/Espacio activan; las filas del tablero se abren por el enlace del código; diálogos nativos (`showModal`) se cierran con Esc | vistas, `dialogo()` | CP-ACC-02 |
 | 2.2.1 Tiempo ajustable | A | El aviso flotante no desaparece mientras el puntero o el foco están sobre él | `aviso()` | Revisión |
 | 2.2.2 Pausar, detener, ocultar | A | Botón «Pausar animación» en el ingreso (detiene la trama, la cinta y toda animación, y se recuerda); pulso de «en proceso» limitado a < 5 s; «reducir movimiento» del sistema respetado | `botonPausarMovimiento()` | CP-ACC-03 |
+| 2.3.1 Umbral de tres destellos | A | Nada destella; la trama del ingreso es de bajo contraste (puntos azules a ≤ 34 % de opacidad), se imprime una vez y queda quieta: sin patrones intensos ni colores saturados en movimiento | `tramaIngreso()` | CP-ACC-03, revisión |
 | 2.4.1 Saltar bloques | A | «Saltar al contenido», primer elemento con foco | `index.html` | CP-ACC-02 |
 | 2.4.2 Título de página | A | `document.title` = título de la vista + «· Kotoduo» | `render()` | CP-ACC-02 |
 | 2.4.3 Orden del foco | A | Al cambiar de pantalla el foco va al h1; al cerrar un diálogo vuelve a quien lo abrió | `render()` | CP-ACC-02 |

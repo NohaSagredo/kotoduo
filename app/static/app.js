@@ -132,15 +132,15 @@ function animarEntrada(vista) {
 /* Una tarjeta de trabajo que se completa o se toma sale de la lista antes de redibujar. */
 const despedirTarjeta = (boton) => mover(boton?.closest('.trabajo'), { opacity: 0, y: -14, scale: 0.96 }, { duration: 0.26, ease: [0.4, 0, 1, 1] });
 
-/* Ingreso «pliego de imprenta»: una "k" gigante en trama de semitono, dibujada en canvas con dos
-   planchas de color (cian y naranja) que, en registro, se suman en blanco. El puntero agranda los
-   puntos cercanos y revela la trama del pliego; su velocidad saca las planchas de registro y un
-   resorte las devuelve. Una clave errónea las descalza; al ingresar, la tinta se carga al 100 %.
-   Con «reducir movimiento» o «Pausar animación» (WCAG 2.2.2) se dibuja una imagen fija. */
+/* Ingreso «pliego en calma»: una "k" gigante en trama de semitono, en azul tenue y de bajo contraste,
+   dibujada en canvas. Se imprime una sola vez (≈ 1 s, de izquierda a derecha) y queda quieta; el
+   puntero solo agranda con suavidad los puntos cercanos. Sin destellos, sin colores saturados y sin
+   movimiento continuo (seguro para epilepsia fotosensible, WCAG 2.3.1): el bucle de dibujo se detiene
+   cuando no hay nada que animar. Con «reducir movimiento» o «Pausar animación» es una imagen fija. */
 function tramaIngreso(escena) {
   const lienzo = escena.querySelector('.trama');
   const ctx = lienzo && lienzo.getContext('2d');
-  const nada = { terminar: () => Promise.resolve(), descalzar() {} };
+  const nada = { terminar: () => Promise.resolve() };
   if (!ctx) return nada;
   const raiz = document.documentElement;
   const reducir = matchMedia('(prefers-reduced-motion: reduce)');
@@ -148,7 +148,7 @@ function tramaIngreso(escena) {
   const fin = new AbortController();
   const glifo = document.createElement('canvas');
   const cursor = { x: -1e4, y: -1e4, f: 0 };      // f: presencia del puntero (sube al mover, se apaga en reposo)
-  const reg = { x: 30, y: -18, vx: 0, vy: 0 };    // desplazamiento de las planchas (px): parte fuera de registro
+  const IMPRESION = 1.1;                           // segundos que tarda en imprimirse la "k"
   let W = 0, H = 0, paso = 11, puntos = new Float32Array(0), listo = false;
   let t0 = 0, ultimoMov = -1e9, ultimoCuadro = 0, carga = 0, raf = 0;
 
@@ -169,7 +169,7 @@ function tramaIngreso(escena) {
     g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#000';
     g.fillText('k', angosto ? W * 0.8 : W * 0.44, angosto ? Math.min(H, tam * 0.84) : H * 0.93);
     const px = g.getImageData(0, 0, W, H).data;
-    // Detrás del texto la trama se aclara para no restarle legibilidad.
+    // Detrás del texto la trama se atenúa aún más.
     const despejes = [...escena.querySelectorAll('[data-despejar]')].map(el => {
       const q = el.getBoundingClientRect();
       return [q.left - r.left - 10, q.top - r.top - 8, q.right - r.left + 10, q.bottom - r.top + 8];
@@ -194,66 +194,47 @@ function tramaIngreso(escena) {
     listo = true;
   }
 
+  // ¿Queda algo que animar? (impresión inicial, puntero activo o carga al ingresar)
+  const animando = (ahora) => !quieto() && ((ahora - t0) / 1000 < IMPRESION + 0.2 || cursor.f > 0.01 || ahora - ultimoMov < 1400 || (carga > 0 && carga < 1));
+
   function dibujar(ahora) {
     const fijo = quieto();
-    const t = (ahora - t0) / 1000;
     const dt = Math.min(0.05, Math.max(0.001, (ahora - (ultimoCuadro || ahora)) / 1000)) || 1 / 60;
     ultimoCuadro = ahora;
-    const intro = fijo ? 1 : Math.min(1, t / 1.3);
-    const barrido = (1 - Math.pow(1 - intro, 3)) * (W + 260) - 130;   // cabezal de impresión
-    if (fijo) { reg.x = reg.y = reg.vx = reg.vy = 0; cursor.f = 0; }
-    else {
-      for (const e of ['x', 'y']) {                  // resorte que devuelve las planchas a registro
-        const v = 'v' + e;
-        reg[v] += (-110 * reg[e] - 12 * reg[v]) * dt;
-        reg[e] += reg[v] * dt;
-      }
-      cursor.f += ((ahora - ultimoMov < 1400 ? 1 : 0) - cursor.f) * Math.min(1, dt * 5);
-    }
-    const ola = fijo ? -1e5 : ((t * 150) % (W + H + 900)) - 450;        // franja diagonal lenta
+    const intro = fijo ? 1 : Math.min(1, (ahora - t0) / 1000 / IMPRESION);
+    const barrido = (1 - Math.pow(1 - intro, 3)) * (W + 260) - 130;
+    if (fijo) cursor.f = 0;
+    else cursor.f += ((ahora - ultimoMov < 1400 ? 1 : 0) - cursor.f) * Math.min(1, dt * 4);
     const maxR = paso * 0.5;
-    const R = W <= 860 ? 110 : 160, R2 = R * R;
-    const separado = Math.abs(reg.x) + Math.abs(reg.y) > 0.4;
-    const pC = new Path2D(), pN = new Path2D(), pB = new Path2D(), pH = new Path2D(), pD = new Path2D();
+    const R = W <= 860 ? 110 : 150, R2 = R * R;
+    const pK = new Path2D(), pD = new Path2D(), pH = new Path2D();
     const circulo = (p, x, y, r) => { p.moveTo(x + r, y); p.arc(x, y, r, 0, 6.2832); };
     for (let i = 0; i < puntos.length; i += 4) {
       const x = puntos[i];
       if (x > barrido) continue;
       const y = puntos[i + 1], d = puntos[i + 3];
       let tono = puntos[i + 2], halo = 0;
-      if (cursor.f > 0.02) {
+      if (cursor.f > 0.01) {
         const dx = x - cursor.x, dy = y - cursor.y, q = dx * dx + dy * dy;
         if (q < R2) { const f = 1 - Math.sqrt(q) / R; halo = f * f * cursor.f; }
       }
-      const o = x + y - ola;
-      const brillo = o > -80 && o < 80 ? (1 - Math.abs(o) / 80) * 0.22 : 0;
       const entrada = Math.min(1, (barrido - x) / 140);
       if (tono > 0.01) {
-        tono = Math.min(1, tono * (1 + halo * 1.1 + brillo) + carga * 0.55 * tono);
+        tono = Math.min(1, tono * (1 + halo * 0.45) + carga * 0.3 * tono);
         const r = maxR * Math.sqrt(tono) * entrada;                 // área del punto proporcional al tono
         if (r < 0.35) continue;
-        // Detrás del texto la "k" queda como un fantasma azul: conserva la forma sin competir con la letra.
-        if (d < 0.55) { circulo(pD, x, y, r * (0.72 + 0.28 * d)); continue; }
-        if (separado) { circulo(pC, x + reg.x, y + reg.y, r); circulo(pN, x - reg.x, y - reg.y, r); }
-        else circulo(pB, x, y, r);
-      } else if (halo > 0.04) {
-        const r = maxR * 0.42 * Math.sqrt(halo) * d;                // el puntero revela la trama del pliego
+        if (d < 0.55) circulo(pD, x, y, r * (0.72 + 0.28 * d));
+        else circulo(pK, x, y, r);
+      } else if (halo > 0.06) {
+        const r = maxR * 0.3 * Math.sqrt(halo) * d;                 // el puntero deja ver la trama del pliego
         if (r > 0.35) circulo(pH, x, y, r);
       }
     }
+    // Azules de bajo contraste sobre el pliego (≈ 1,6:1): se lee como textura, no como patrón intenso.
     ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = 'rgba(8, 230, 255, .5)'; ctx.fill(pH);
-    ctx.fillStyle = 'rgba(61, 143, 213, .2)'; ctx.fill(pD);
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = '#08e6ff'; ctx.fill(pC);
-    ctx.fillStyle = '#ff5208'; ctx.fill(pN);
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.fillStyle = '#f6f3ee'; ctx.fill(pB);
-    if (intro < 1) {                                  // línea del cabezal mientras imprime
-      const gr = ctx.createLinearGradient(barrido - 60, 0, barrido + 4, 0);
-      gr.addColorStop(0, 'rgba(8, 230, 255, 0)'); gr.addColorStop(1, 'rgba(8, 230, 255, .55)');
-      ctx.fillStyle = gr; ctx.fillRect(barrido - 60, 0, 64, H);
-    }
+    ctx.fillStyle = 'rgba(86, 156, 222, .16)'; ctx.fill(pH);
+    ctx.fillStyle = 'rgba(86, 156, 222, .12)'; ctx.fill(pD);
+    ctx.fillStyle = 'rgba(96, 166, 230, .34)'; ctx.fill(pK);
   }
 
   const vivo = () => {
@@ -265,11 +246,11 @@ function tramaIngreso(escena) {
     raf = 0;
     if (!vivo() || !listo) return;
     dibujar(ahora);
-    if (!quieto() && !document.hidden) raf = requestAnimationFrame(bucle);
+    if (animando(ahora) && !document.hidden) raf = requestAnimationFrame(bucle);
   };
   const arrancar = () => { if (!raf && vivo()) raf = requestAnimationFrame(bucle); };
 
-  const ro = new ResizeObserver(() => { if (vivo() && document.fonts) { construir(); arrancar(); } });
+  const ro = new ResizeObserver(() => { if (vivo()) { construir(); arrancar(); } });
   const mo = new MutationObserver(() => { ultimoCuadro = 0; arrancar(); });
   mo.observe(raiz, { attributes: true, attributeFilter: ['class'] });
   reducir.addEventListener('change', arrancar, { signal: fin.signal });
@@ -277,12 +258,7 @@ function tramaIngreso(escena) {
   escena.addEventListener('pointermove', (ev) => {
     if (quieto()) return;
     const r = lienzo.getBoundingClientRect();
-    const x = ev.clientX - r.left, y = ev.clientY - r.top;
-    if (cursor.x > -1e3 && performance.now() - ultimoMov < 120) {
-      const lim = (v) => Math.max(-260, Math.min(260, v));
-      reg.vx = lim(reg.vx + (x - cursor.x) * 2.4); reg.vy = lim(reg.vy + (y - cursor.y) * 2.4);
-    }
-    cursor.x = x; cursor.y = y; ultimoMov = performance.now();
+    cursor.x = ev.clientX - r.left; cursor.y = ev.clientY - r.top; ultimoMov = performance.now();
     arrancar();
   }, { signal: fin.signal });
   escena.addEventListener('pointerleave', () => { ultimoMov = -1e9; }, { signal: fin.signal });
@@ -295,13 +271,12 @@ function tramaIngreso(escena) {
   });
 
   return {
-    descalzar() { if (quieto()) return; reg.vx += 520; reg.vy -= 160; arrancar(); },
+    // Al ingresar, los puntos se llenan un poco (sin cambio de color ni destello).
     terminar() {
       if (quieto() || !listo) return Promise.resolve();
-      reg.vy -= 240; arrancar();
       return new Promise(res => {
         const ini = performance.now();
-        const cargar = (a) => { carga = Math.min(1, (a - ini) / 420); if (carga < 1 && lienzo.isConnected) requestAnimationFrame(cargar); else res(); };
+        const cargar = (a) => { carga = Math.min(1, (a - ini) / 420); arrancar(); if (carga < 1 && lienzo.isConnected) requestAnimationFrame(cargar); else res(); };
         requestAnimationFrame(cargar);
       });
     },
@@ -972,7 +947,7 @@ async function vistaAcceso() {
     if (activo !== (mayus.textContent !== '')) mayus.textContent = activo ? 'Bloq Mayús está activado.' : '';
   };
   clave.addEventListener('keydown', revisarMayus); clave.addEventListener('keyup', revisarMayus);
-  let trama = { terminar: () => Promise.resolve(), descalzar() {} };
+  let trama = { terminar: () => Promise.resolve() };
   const form = h('form', { class: 'stack', onsubmit: async (ev) => {
     ev.preventDefault(); err.textContent = ''; boton.disabled = true; boton.classList.add('cargando');
     try {
@@ -984,7 +959,6 @@ async function vistaAcceso() {
       location.hash = destino && RUTAS.some(([re]) => re.test(destino)) ? destino : INICIO[yo.rol];
     } catch (e) {
       clave.value = ''; marcarError(err, e.message, clave);
-      trama.descalzar();
       mover(form.closest('.card'), { x: [0, -10, 9, -6, 4, 0] }, { duration: 0.42, ease: 'easeOut' });
     }
     finally { boton.disabled = false; boton.classList.remove('cargando'); }

@@ -3,6 +3,11 @@
 El proyecto usa versiones semánticas `MAYOR.MENOR.PARCHE`:
 **MAYOR** cuando un cambio obliga a modificar datos o procedimientos existentes, **MENOR** cuando se agregan funciones compatibles y **PARCHE** para correcciones. La versión instalada se ve en `/api/salud` y en *Mi cuenta*.
 
+## 1.3.2 · 2026-12-04
+
+### Cambiado
+- **Ingreso «pliego en calma», pensado para personas con epilepsia fotosensible.** La versión 1.3.1 no tenía destellos (WCAG 2.3.1), pero combinaba factores de riesgo conocidos: una trama densa de alto contraste en media pantalla, bordes rojo y cian saturados que se movían con el puntero y movimiento continuo desde el primer instante. Ahora la «k» se imprime **una sola vez** (≈ 1 s) en **azul tenue de bajo contraste** y queda quieta; el puntero solo agranda con suavidad los puntos cercanos. Se quitaron las planchas de color, el brillo que recorría la pantalla y el temblor de colores ante una clave errónea (se mantiene el aviso y el leve movimiento de la tarjeta). En reposo no se dibuja ningún cuadro.
+
 ## 1.3.1 · 2026-12-04
 
 ### Cambiado
