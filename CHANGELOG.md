@@ -12,6 +12,8 @@ El proyecto usa versiones semánticas `MAYOR.MENOR.PARCHE`:
 
 ### Nuevo
 - **Acceso rápido para presentaciones** (`scripts/servidor_local.py --acceso-rapido`): el ingreso muestra una tarjeta por cuenta de demostración que entra con un toque. Apagado por defecto; no se usa con cuentas reales.
+- **Kotoduo en AWS** ([docs/DESPLIEGUE_AWS.md](docs/DESPLIEGUE_AWS.md)): EC2 con la API y HTTPS de Let's Encrypt, RDS PostgreSQL 16 cifrada y sin acceso público, respaldos diarios en S3 con prueba de restauración semanal, IP fija y alarmas de CloudWatch. Todo se crea, actualiza, detiene y borra con `deploy/aws/desplegar.sh`, sin abrir el puerto 22.
+- **Actualización automática en AWS**: el servidor instala solo las versiones publicadas con etiqueta y con la integración continua en verde, respalda antes de migrar y vuelve a la versión anterior si la nueva no responde.
 
 ### Corregido
 - **Administración en el teléfono**: la barra inferior muestra las seis secciones (con nombres cortos «Cifras» y «Cuentas»; antes la sección actual quedaba fuera de la pantalla). Cada cuenta es una tarjeta compacta: nombre y estado arriba, perfil y área lado a lado, y las acciones en una fila pareja. Las rutas modelo se leen como un recorrido vertical sin trazos sueltos, las áreas largas no desplazan su botón, el formulario de áreas tiene etiquetas y ninguna tarjeta queda marcada después de tocarla.
