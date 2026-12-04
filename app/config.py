@@ -21,6 +21,13 @@ class Config:
     login_ventana_min: int = 15
     max_body_bytes: int = 64 * 1024
     max_archivo_bytes: int = 5 * 1024 * 1024
+    max_importacion_bytes: int = 1024 * 1024
+    # Bloqueo de acceso: por cuenta desde un mismo equipo (IP), por IP en total, y una demora
+    # progresiva por cuenta cuando los fallos vienen de varios equipos.
+    login_fallos_demora: int = 10
+    # Dirección con que se abre la app (p. ej., https://taller.kotoduo.cl). Se usa en el código QR
+    # de la hoja de trabajo; si no se define, se usa la dirección con que se pidió la hoja.
+    url_publica: str | None = None
 
     @classmethod
     def desde_entorno(cls) -> "Config":
@@ -34,4 +41,6 @@ class Config:
             login_max_fallos=int(os.environ.get("LOGIN_MAX_FALLOS", "5")),
             login_max_fallos_ip=int(os.environ.get("LOGIN_MAX_FALLOS_IP", "30")),
             login_ventana_min=int(os.environ.get("LOGIN_VENTANA_MIN", "15")),
+            login_fallos_demora=int(os.environ.get("LOGIN_FALLOS_DEMORA", "10")),
+            url_publica=(os.environ.get("URL_PUBLICA") or "").strip().rstrip("/") or None,
         )

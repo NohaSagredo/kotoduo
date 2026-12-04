@@ -1,10 +1,23 @@
 {
   "name": "Kotoduo · Control de producción",
   "short_name": "Kotoduo",
+  "description": "Qué hacer y qué sigue en cada trabajo del taller.",
   "lang": "es",
+  "id": "/",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#f1f4f5",
   "theme_color": "#111316",
-  "icons": [{ "src": "/static/icono.svg", "sizes": "any", "type": "image/svg+xml" }]
+  "icons": [
+    { "src": "/static/icono.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "/static/iconos/icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/static/iconos/icono-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/static/iconos/icono-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/static/iconos/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Mi trabajo", "url": "/#/mi-trabajo", "icons": [{ "src": "/static/iconos/icono-192.png", "sizes": "192x192" }] },
+    { "name": "Tablero", "url": "/#/tablero", "icons": [{ "src": "/static/iconos/icono-192.png", "sizes": "192x192" }] }
+  ]
 }

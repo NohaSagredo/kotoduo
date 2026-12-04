@@ -63,6 +63,11 @@ const ICONOS = {
   escudo: ['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10'],
   descargar: ['M12 3v12', 'm7 10 5 5 5-5', 'M5 21h14'],
   basura: ['M3 6h18', 'M8 6V4h8v2', 'M19 6l-1 14H6L5 6', 'M10 11v6', 'M14 11v6'],
+  imprimir: ['M6 9V2h12v7', 'M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2', 'M6 14h12v8H6z'],
+  campana: ['M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9', 'M10.3 21a1.94 1.94 0 0 0 3.4 0'],
+  subir: ['M12 15V3', 'm7 8 5-5 5 5', 'M5 21h14'],
+  paralelo: ['M7 4v16', 'M17 4v16', 'M4 8h6', 'M14 16h6'],
+  sinred: ['m2 2 20 20', 'M8.5 16.5a5 5 0 0 1 7 0', 'M5 12.9a10 10 0 0 1 5.2-2.8', 'M19 12.9a10 10 0 0 0-2.3-1.6', 'M12 20h.01'],
 };
 function ic(nombre, clase = '') {
   const NS = 'http://www.w3.org/2000/svg';
@@ -312,7 +317,7 @@ async function verEn3D(tipo, archivos, titulo) {
   controles.append(h('button', { type: 'button', class: 'mini-boton vista-inicial', onclick: () => {
     vista.cameraOrbit = '18deg 80deg auto'; vista.fieldOfView = 'auto'; vista.resetTurntableRotation?.();
   } }, ic('refrescar'), 'Vista inicial'),
-  h('p', { class: 'muted visor-ayuda', text: 'Arrastre para girar · pellizque o use la rueda para acercar.' }));
+  h('p', { class: 'muted visor-ayuda', text: 'Arrastra para girar · pellizca o usa la rueda para acercar.' }));
 }
 const iniciales = (nombre) => nombre.split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0].toUpperCase()).join('');
 
@@ -324,7 +329,15 @@ const DISENO = { sin_diseno: 'Sin diseño', pendiente: 'Por revisar', aprobado: 
 const ACCIONES = { crear: 'Creó', editar: 'Editó', agregar_etapa: 'Agregó etapa', editar_etapa: 'Modificó etapa', eliminar_etapa: 'Eliminó etapa', registrar_diseno: 'Registró diseño', revisar_diseno: 'Revisó diseño', inicio_sesion: 'Inició sesión', cierre_sesion: 'Cerró sesión', cambio_password: 'Cambió contraseña',
   tomar_etapa: 'Tomó etapa', mover_etapa: 'Reordenó etapa', entregar: 'Registró entrega', anular: 'Anuló la orden', adjuntar_archivo: 'Adjuntó archivo de diseño',
   agregar_material: 'Agregó material', marcar_material: 'Actualizó material', quitar_material: 'Quitó material',
-  exportar_datos: 'Exportó datos personales', agregar_producto: 'Agregó producto', editar_producto: 'Editó producto', quitar_producto: 'Quitó producto' };
+  exportar_datos: 'Exportó datos personales', importar: 'Importó órdenes desde planilla', agregar_producto: 'Agregó producto', editar_producto: 'Editó producto', quitar_producto: 'Quitó producto' };
+
+/* Cómo empieza una etapa respecto de la anterior (migración 008). */
+const FORMAS = { secuencial: 'Cuando termina la anterior', paralelo: 'Junto con la anterior (en paralelo)', traspaso: 'Con las primeras unidades de la anterior' };
+const formaDe = (e) => e.en_paralelo ? 'paralelo' : e.traspaso_parcial ? 'traspaso' : 'secuencial';
+const cuerpoForma = (v) => ({ en_paralelo: v === 'paralelo', traspaso_parcial: v === 'traspaso' });
+const selectForma = (actual, attrs = {}) => h('select', attrs, Object.entries(FORMAS).map(([v, t]) => h('option', { value: v, text: t, selected: v === actual })));
+const etiquetaForma = (e) => e.en_paralelo ? h('span', { class: 'forma-avance' }, ic('paralelo'), 'En paralelo con la anterior')
+  : e.traspaso_parcial ? h('span', { class: 'forma-avance' }, ic('flecha'), 'Empieza con unidades parciales' + (e.recibidas != null ? ` · ${e.recibidas} recibidas` : '')) : null;
 
 const puede = {
   crearOrden: () => ['administracion', 'coordinacion', 'ventas'].includes(yo?.rol),
@@ -375,10 +388,10 @@ async function apiSinCarga(metodo, url, cuerpo) {
   if (metodo !== 'GET' && yo) opciones.headers['X-CSRF-Token'] = yo.csrf;
   let r;
   try { r = await fetch(url, opciones); }
-  catch { throw new Error('Sin conexión con el servidor. Revise la red e intente de nuevo.'); }
+  catch { throw new Error('Sin conexión con el servidor. Revisa la red e intenta de nuevo.'); }
   if (r.status === 401 && url !== '/api/sesion') {
     yo = null; location.hash = '#/acceso';
-    throw new Error('Su sesión terminó. Ingrese nuevamente.');
+    throw new Error('Tu sesión terminó. Ingresa nuevamente.');
   }
   if (r.status === 204) return null;
   const datos = await r.json().catch(() => ({}));
@@ -481,7 +494,7 @@ function pedirDetencion() {
       h('button', { type: 'button', text: 'Cancelar', onclick: () => { d.close(); resolve(null); } }),
       h('button', { type: 'button', class: 'primario', text: 'Detener etapa', onclick: () => {
         const motivo = campo.value.trim();
-        if (!motivo) { err.textContent = 'Describa el impedimento.'; campo.focus(); return; }
+        if (!motivo) { err.textContent = 'Describe el impedimento.'; campo.focus(); return; }
         d.close(); resolve({ categoria: tipo.value, motivo });
       } })]);
     d.addEventListener('cancel', () => resolve(null), { once: true });
@@ -521,14 +534,14 @@ function dialogoCuenta() {
   const err = h('p', { class: 'error-campo' });
   const d = dialogo('Mi cuenta', h('div', { class: 'stack' },
     h('p', { class: 'sub' }, yo.nombre, ' · ', ROLES[yo.rol], ' · usuario ', h('b', { text: yo.identificador })),
-    h('p', { class: 'muted' }, h('a', { href: '#/privacidad', onclick: () => d.close(), text: 'Aviso de privacidad y sus derechos' }), ' · ', version),
+    h('p', { class: 'muted' }, h('a', { href: '#/privacidad', onclick: () => d.close(), text: 'Aviso de privacidad y tus derechos' }), ' · ', version),
     h('div', {}, h('label', { for: 'pw-actual', text: 'Contraseña actual' }), actual),
     h('div', {}, h('label', { for: 'pw-nueva', text: 'Nueva contraseña (mínimo 10 caracteres)' }), nueva, err),
   ), [
     h('button', { type: 'button', class: 'peligro a-izquierda', onclick: async () => {
       d.close();
       try { await api('DELETE', '/api/sesion'); } catch { /* la sesión ya no es válida */ }
-      yo = null; location.hash = '#/acceso'; render();
+      yo = null; avisos = []; avisosCargados = false; location.hash = '#/acceso'; render();
     } }, ic('salir'), 'Cerrar sesión'),
     h('button', { type: 'button', text: 'Cancelar', onclick: () => d.close() }),
     h('button', { type: 'button', class: 'primario', text: 'Cambiar contraseña', onclick: async () => {
@@ -536,7 +549,7 @@ function dialogoCuenta() {
       try {
         await api('POST', '/api/sesion/password', { actual: actual.value, nueva: nueva.value });
         yo = await api('GET', '/api/sesion');
-        d.close(); aviso('Contraseña actualizada. Se cerraron sus otras sesiones.');
+        d.close(); aviso('Contraseña actualizada. Se cerraron tus otras sesiones.');
       } catch (e) { err.textContent = e.message; }
     } }),
   ]);
@@ -565,6 +578,7 @@ function pintarBarra() {
     h('span', { class: 'quien' }, h('b', { text: yo.nombre.split(' ')[0] }), h('small', { text: ROLES[yo.rol] })));
   b.setAttribute('aria-label', `Mi cuenta: ${yo.nombre}, ${ROLES[yo.rol]}`);
   b.onclick = dialogoCuenta;
+  pintarCampana();
 }
 
 const RUTAS = [
@@ -574,6 +588,7 @@ const RUTAS = [
   [/^#\/diseno$/, vistaDiseno],
   [/^#\/nueva$/, vistaNuevaOrden],
   [/^#\/orden\/(\d+)$/, vistaOrden],
+  [/^#\/orden\/(\d+)\/imprimir$/, vistaHoja],
   [/^#\/admin$/, vistaAdmin],
   [/^#\/indicadores$/, vistaIndicadores],
   [/^#\/privacidad$/, vistaPrivacidad],
@@ -601,8 +616,13 @@ async function render() {
   rutaAnterior = clave;
   if (!yo && !PUBLICAS.includes(location.hash)) {
     try { yo = await api('GET', '/api/sesion'); } catch { yo = null; }
-    if (!yo) { location.hash = '#/acceso'; return; }
+    if (!yo) {
+      // Se recuerda adónde iba (p. ej., la orden de un código QR) para llevarlo ahí al ingresar.
+      if (location.hash && location.hash !== '#/inicio') sessionStorage.setItem('kotoduo-destino', location.hash);
+      location.hash = '#/acceso'; return;
+    }
   }
+  iniciarAvisos();
   if (yo && (!location.hash || location.hash === '#/inicio' || location.hash === '#/acceso')) {
     location.hash = INICIO[yo.rol]; return;
   }
@@ -653,6 +673,95 @@ function animarNumeros(raiz) {
 window.addEventListener('hashchange', () => { render(); $('#vista').focus({ preventScroll: true }); });
 window.addEventListener('DOMContentLoaded', render);
 
+// ------------------------------------------------------------------ avisos
+/* Lo que cada perfil necesita saber sin preguntar (una etapa quedó disponible, otra se detuvo,
+ * una orden quedó lista). Se consulta cada minuto mientras la app está a la vista; con HTTPS y
+ * permiso, también llegan como notificación del teléfono. */
+let avisos = [], avisosCargados = false, avisosTimer = null, consultando = false;
+const TITULO_AVISO = {
+  disponible: (a) => `Ya puedes iniciar «${a.actividad}»`,
+  diseno_aprobado: (a) => `Diseño aprobado (${a.detalle})`,
+  detenida: (a) => `Detenida: «${a.actividad}»`,
+  lista: () => 'Lista para entregar',
+  diseno_pendiente: (a) => `Diseño por revisar (${a.detalle})`,
+};
+const detalleAviso = (a) => a.tipo === 'detenida' ? `${a.codigo} · ${textoDetencion(a.categoria, a.detalle)}`
+  : a.tipo === 'lista' && a.detalle ? `${a.codigo} · ${a.detalle}` : a.codigo;
+const claveVisto = () => `kotoduo-avisos-${yo?.id}`;
+const noVistos = () => { const visto = localStorage.getItem(claveVisto()) || ''; return avisos.filter(a => a.ocurrido_en > visto); };
+
+function iniciarAvisos() {
+  if (!avisosTimer) {
+    avisosTimer = setInterval(consultarAvisos, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) consultarAvisos(); });
+  }
+  if (!avisosCargados) consultarAvisos();   // recién ingresó: no esperar al primer minuto
+}
+
+async function consultarAvisos() {
+  if (!yo || consultando || document.hidden || !navigator.onLine) return;
+  consultando = true;
+  try {
+    const nuevos = await apiSinCarga('GET', '/api/avisos');
+    const conocidos = new Set(avisos.map(a => a.id));
+    const recientes = avisosCargados ? nuevos.filter(a => !conocidos.has(a.id)) : [];
+    avisos = nuevos; avisosCargados = true;
+    pintarCampana();
+    if (!recientes.length) return;
+    recientes.slice(0, 3).forEach(notificar);
+    aviso(`${TITULO_AVISO[recientes[0].tipo](recientes[0])} · ${recientes[0].codigo}`);
+    // Quien está mirando su lista de trabajo la ve al día sin tocar "Actualizar".
+    if (['#/mi-trabajo', '#/tablero'].includes(location.hash)) render();
+  } catch { /* sin red o sesión vencida: se reintenta en el próximo ciclo */ } finally { consultando = false; }
+}
+
+function notificar(a) {
+  if (!('Notification' in window) || Notification.permission !== 'granted' || !navigator.serviceWorker) return;
+  navigator.serviceWorker.ready.then(r => r.showNotification('Kotoduo · ' + TITULO_AVISO[a.tipo](a), {
+    body: detalleAviso(a), tag: a.id, icon: '/static/iconos/icono-192.png', data: { url: `/#/orden/${a.orden_id}` } })).catch(() => {});
+}
+
+function pintarCampana() {
+  const b = $('#btn-avisos');
+  if (!b || !yo) return;
+  const n = noVistos().length;
+  b.replaceChildren(ic('campana'), n ? h('span', { class: 'insignia', text: n > 9 ? '9+' : n }) : null);
+  b.setAttribute('aria-label', n ? `Avisos: ${n} ${n === 1 ? 'nuevo' : 'nuevos'}` : 'Avisos');
+  b.onclick = dialogoAvisos;
+}
+
+function dialogoAvisos() {
+  const visto = localStorage.getItem(claveVisto()) || '';
+  if (avisos.length) localStorage.setItem(claveVisto(), avisos[0].ocurrido_en);
+  pintarCampana();
+  const permiso = !('Notification' in window) ? null
+    : !window.isSecureContext ? h('p', { class: 'muted', text: 'Las notificaciones del teléfono necesitan la conexión segura (https).' })
+    : Notification.permission === 'default' ? h('button', { type: 'button', class: 'secundario', onclick: async (ev) => {
+        const r = await Notification.requestPermission(); ev.currentTarget.replaceWith(h('p', { class: 'muted', text: r === 'granted' ? 'Notificaciones activadas.' : 'Notificaciones no permitidas.' }));
+      } }, ic('campana'), 'Recibir avisos aunque la app esté cerrada')
+    : null;
+  const d = dialogo('Avisos', h('div', { class: 'stack' },
+    avisos.length ? h('ul', { class: 'lista-avisos' }, avisos.map(a => h('li', { class: 'aviso-' + a.tipo + (a.ocurrido_en > visto ? ' nuevo' : '') },
+      h('a', { href: `#/orden/${a.orden_id}`, onclick: () => d.close() }, h('b', { text: TITULO_AVISO[a.tipo](a) }), h('span', { text: detalleAviso(a) })),
+      h('time', { datetime: a.ocurrido_en, text: hace(a.ocurrido_en) }))))
+      : h('p', { class: 'muted', text: 'No hay avisos de los últimos tres días.' }),
+    permiso), [h('button', { type: 'button', class: 'primario', text: 'Cerrar', onclick: () => d.close() })]);
+}
+
+// ------------------------------------------------------------------ instalación y conexión
+/* Service worker: la app se puede instalar en el teléfono y abre aunque se caiga la red (solo en
+ * conexión segura: https o este mismo equipo). Sin conexión se avisa; los datos nunca quedan guardados. */
+if ('serviceWorker' in navigator && window.isSecureContext) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+}
+function estadoRed() {
+  const banda = $('#sin-red');
+  if (banda) banda.hidden = navigator.onLine;
+}
+window.addEventListener('online', () => { estadoRed(); aviso('Conexión recuperada'); render(); });
+window.addEventListener('offline', estadoRed);
+window.addEventListener('DOMContentLoaded', estadoRed);
+
 // ------------------------------------------------------------------ acceso
 async function vistaAcceso() {
   const usuario = h('input', { id: 'usuario', autocomplete: 'username', required: true, maxlength: 80, autocapitalize: 'none', spellcheck: 'false' });
@@ -666,7 +775,9 @@ async function vistaAcceso() {
       const sesion = await api('POST', '/api/sesion', { identificador: usuario.value.trim(), password: clave.value });
       await Promise.race([bastidor.terminar(), new Promise(r => setTimeout(r, 650))]);
       yo = sesion;
-      location.hash = INICIO[yo.rol];
+      const destino = sessionStorage.getItem('kotoduo-destino');
+      sessionStorage.removeItem('kotoduo-destino');
+      location.hash = destino && RUTAS.some(([re]) => re.test(destino)) ? destino : INICIO[yo.rol];
     } catch (e) {
       err.textContent = e.message; clave.value = ''; clave.focus();
       mover(form.closest('.card'), { x: [0, -10, 9, -6, 4, 0] }, { duration: 0.42, ease: 'easeOut' });
@@ -684,13 +795,13 @@ async function vistaAcceso() {
       cintaServicios(),
       h('h2', {}, 'Cada trabajo, a la vista de ', marcado('todo el taller', { repetir: true }), '.'),
       h('ul', { class: 'puntos' },
-        punto('trabajo', 'Su trabajo de hoy', 'Lo que le toca, en qué etapa está y qué sigue.'),
+        punto('trabajo', 'Tu trabajo de hoy', 'Lo que te toca, en qué etapa está y qué sigue.'),
         punto('diseno', 'El diseño aprobado', 'La imagen exacta que hay que producir.'),
         punto('tablero', 'Todo el taller en un tablero', 'Detenidas, urgentes y listas para entregar.'))),
     h('div', { class: 'acceso-form' }, h('div', { class: 'card' },
       h('div', { class: 'logo solo-movil' }, logo('claro')),
       h('h1', { text: 'Ingreso al taller' }),
-      h('p', { class: 'sub', text: 'Use la cuenta que le entregó administración.' }),
+      h('p', { class: 'sub', text: 'Usa la cuenta que te entregó administración.' }),
       form,
       h('p', { class: 'pie-acceso' }, ic('escudo'), h('a', { href: '#/privacidad', text: 'Aviso de privacidad' }), ': qué datos guardamos y para qué.'))));
 }
@@ -706,12 +817,12 @@ function botonesEtapa(e, { esActual, disenoOk, contexto }) {
   };
   const completar = async (ev) => {
     const boton = ev.currentTarget;
-    if (await confirmar('Completar etapa', `¿Confirma que terminó "${e.actividad}"?`, 'Completar'))
+    if (await confirmar('Completar etapa', `¿Confirmas que terminaste "${e.actividad}"?`, 'Completar'))
       accion(async () => { await api('POST', `/api/etapas/${e.id}/transicion`, { estado: 'completada' }); await despedirTarjeta(boton); },
         contexto?.siguiente ? `Listo. Sigue: ${contexto.siguiente}` : 'Etapa completada', boton);
   };
   const faltan = e.materiales_faltantes || [];
-  const bloqueo = !esActual ? 'Espera que terminen las etapas anteriores.'
+  const bloqueo = !esActual ? (e.espera ? e.espera + '.' : 'Espera que terminen las etapas anteriores.')
     : !disenoOk ? 'El diseño de esta orden aún no está aprobado; no se puede iniciar.'
     : faltan.length ? 'Faltan materiales: ' + faltan.join(', ') + '.' : null;
   if (e.estado === 'pendiente') return [
@@ -735,15 +846,16 @@ function dialogoProduccion(e, total) {
   const ajustar = (campo, delta) => h('button', { type: 'button', text: (delta > 0 ? '+' : '−') + Math.abs(delta), 'aria-label': `${delta > 0 ? 'Sumar' : 'Restar'} ${Math.abs(delta)}`,
     onclick: () => { campo.value = Math.max(0, (Number(campo.value) || 0) + delta); } });
   const d = dialogo('Registrar producción', h('div', { class: 'stack' },
-    h('p', { class: 'sub', text: `${e.actividad}` + (total ? ` · llevan ${e.buenas || 0} de ${total} unidades buenas` : '') }),
+    h('p', { class: 'sub', text: `${e.actividad}` + (total ? ` · llevan ${e.buenas || 0} de ${total} unidades buenas` : '')
+      + (e.recibidas != null ? ` · recibidas de la etapa anterior: ${e.recibidas}` : '') }),
     h('div', {}, h('label', { for: 'pr-buenas', text: 'Unidades buenas' }), h('div', { class: 'contador' }, ajustar(buenas, -1), buenas, ajustar(buenas, 1), ajustar(buenas, 10))),
     h('div', {}, h('label', { for: 'pr-merma', text: 'Merma (unidades perdidas)' }), h('div', { class: 'contador' }, ajustar(merma, -1), merma, ajustar(merma, 1))),
     h('div', {}, h('label', { for: 'pr-nota', text: 'Explicación de la merma' }), nota, err)), [
     h('button', { type: 'button', text: 'Cancelar', onclick: () => d.close() }),
     h('button', { type: 'button', class: 'primario', text: 'Registrar', onclick: async () => {
       const cuerpo = { buenas: Number(buenas.value) || 0, merma: Number(merma.value) || 0, nota: nota.value.trim() || null };
-      if (cuerpo.buenas + cuerpo.merma === 0) { err.textContent = 'Indique unidades buenas o merma.'; return; }
-      if (cuerpo.merma > 0 && !cuerpo.nota) { err.textContent = 'Explique la causa de la merma.'; nota.focus(); return; }
+      if (cuerpo.buenas + cuerpo.merma === 0) { err.textContent = 'Indica unidades buenas o merma.'; return; }
+      if (cuerpo.merma > 0 && !cuerpo.nota) { err.textContent = 'Explica la causa de la merma.'; nota.focus(); return; }
       try {
         const r = await api('POST', `/api/etapas/${e.id}/produccion`, cuerpo);
         d.close(); aviso(`Registrado: ${r.buenas} de ${r.cantidad_total} buenas · ${r.merma} merma`); render();
@@ -786,6 +898,7 @@ function tarjetaTrabajo(e) {
         h('div', {},
           h('div', { class: 'area-etiqueta', text: e.area }),
           h('div', { class: 'actividad', text: e.actividad }),
+          etiquetaForma(e),
           h('p', { class: 'muted' }, e.cliente ? e.cliente + ' · ' : '', e.descripcion)),
         archivo && !destacada ? h('figure', {}, miniatura(archivo, titulo), h('figcaption', { text: `Diseño v${e.diseno_version}` })) : null),
       e.estado === 'pausada' && e.motivo_pausa ? h('div', { class: 'aviso' }, ic('alerta'), h('span', {}, h('b', { text: 'Detenida: ' }), textoDetencion(e.categoria_pausa, e.motivo_pausa))) : null,
@@ -809,16 +922,16 @@ async function vistaMiTrabajo() {
   return h('section', {},
     h('div', { class: 'encabezado' }, h('div', {},
       h('p', { class: 'saludo' }, h('b', { text: saludo() }), ' · ', FECHA_LARGA.format(new Date())),
-      hacer ? h('h1', {}, 'Tiene ', marcado(`${hacer} ${hacer === 1 ? 'trabajo' : 'trabajos'}`), ' para hacer ahora')
-        : h('h1', { text: 'No tiene trabajos para hacer ahora' }),
+      hacer ? h('h1', {}, 'Tienes ', marcado(`${hacer} ${hacer === 1 ? 'trabajo' : 'trabajos'}`), ' para hacer ahora')
+        : h('h1', { text: 'No tienes trabajos para hacer ahora' }),
       bloqueadas ? h('p', { class: 'sub', text: `${bloqueadas} más ${bloqueadas === 1 ? 'espera' : 'esperan'} diseño aprobado o materiales.` }) : null),
       h('button', { class: 'secundario', onclick: () => render() }, ic('refrescar'), 'Actualizar')),
     actuales.length ? h('div', { class: 'trabajos' }, actuales.map(tarjetaTrabajo))
-      : h('div', { class: 'card vacio' }, h('span', { class: 'vacio-ic' }, ic('check')), h('b', { text: 'Todo al día' }), h('span', { text: 'Cuando una etapa asignada a usted quede disponible aparecerá aquí.' })),
+      : h('div', { class: 'card vacio' }, h('span', { class: 'vacio-ic' }, ic('check')), h('b', { text: 'Todo al día' }), h('span', { text: 'Cuando una etapa asignada a ti quede disponible aparecerá aquí.' })),
     proximas.length ? [h('h2', { class: 'titulo-seccion' }, 'Próximas', h('span', { class: 'contador-sec', text: proximas.length }), h('small', { text: 'Esperan etapas anteriores' })),
       h('div', { class: 'trabajos' }, proximas.map(tarjetaTrabajo))] : null,
     datos.sin_asignar_area.length ? [h('h2', { class: 'titulo-seccion' }, 'En mi área sin responsable', h('span', { class: 'contador-sec', text: datos.sin_asignar_area.length }),
-        h('small', { text: 'Si puede hacerlo, tómelo: queda a su nombre' })),
+        h('small', { text: 'Si puedes hacerlo, tómalo: queda a tu nombre' })),
       h('div', { class: 'trabajos' }, datos.sin_asignar_area.map(e => h('article', { class: 'card trabajo libre' + (e.prioridad === 'urgente' ? ' urgente' : '') },
         h('div', { class: 'trabajo-cuerpo' },
           h('div', { class: 'fila entre' }, h('a', { class: 'codigo', href: `#/orden/${e.orden_id}`, text: e.codigo }),
@@ -826,7 +939,7 @@ async function vistaMiTrabajo() {
           h('div', {}, h('div', { class: 'area-etiqueta', text: e.area }), h('div', { class: 'actividad', text: e.actividad }),
             h('p', { class: 'muted' }, e.cliente ? e.cliente + ' · ' : '', e.descripcion)),
           h('div', { class: 'meta' }, h('span', { class: 'meta-item' }, ic('calendario'), 'Compromiso ', h('b', { text: fmtFecha(e.fecha_compromiso) }))),
-          h('button', { class: 'primario grande', onclick: (ev) => { const b = ev.currentTarget; accion(async () => { await api('POST', `/api/etapas/${e.id}/tomar`); await despedirTarjeta(b); }, `"${e.actividad}" quedó a su nombre`, b); } },
+          h('button', { class: 'primario grande', onclick: (ev) => { const b = ev.currentTarget; accion(async () => { await api('POST', `/api/etapas/${e.id}/tomar`); await despedirTarjeta(b); }, `"${e.actividad}" quedó a tu nombre`, b); } },
             ic('mano'), 'Tomar este trabajo')))))] : null);
 }
 
@@ -1046,7 +1159,7 @@ async function vistaDiseno() {
       h('div', {}, h('h3', { class: 'pieza-titulo', text: o.descripcion }),
         h('p', { class: 'meta' }, h('span', { class: 'meta-item' }, ic('usuario'), o.cliente || 'Sin cliente'), h('span', { class: 'meta-item' }, ic('calendario'), fmtFecha(o.fecha_compromiso)))),
       o.diseno_id ? h('p', { class: 'version-linea' }, h('b', { text: `Versión ${o.version}` }), ' · ', o.diseno) : null,
-      o.estado_diseno === 'pendiente' && !o.archivos?.length ? h('div', { class: 'aviso info' }, ic('alerta'), h('span', { text: 'Pida la imagen antes de aprobar.' })) : null,
+      o.estado_diseno === 'pendiente' && !o.archivos?.length ? h('div', { class: 'aviso info' }, ic('alerta'), h('span', { text: 'Pide la imagen antes de aprobar.' })) : null,
     o.estado_diseno === 'rechazado' && o.observaciones ? h('div', { class: 'aviso' }, ic('alerta'), h('span', {}, h('b', { text: 'Corrección pedida: ' }), o.observaciones)) : null,
     h('div', { class: 'acciones' },
       o.estado_diseno === 'pendiente' && puede.revisarDiseno() ? [
@@ -1078,7 +1191,7 @@ function dialogoDiseno(ordenId) {
     h('button', { type: 'button', text: 'Cancelar', onclick: () => d.close() }),
     h('button', { type: 'button', class: 'primario', text: 'Registrar', onclick: async (ev) => {
       const b = ev.currentTarget;
-      if (!desc.value.trim()) { err.textContent = 'Describa la versión.'; return; }
+      if (!desc.value.trim()) { err.textContent = 'Describe la versión.'; return; }
       const f = archivo.files[0];
       if (f && f.size > 5 * 1024 * 1024) { err.textContent = 'El archivo supera 5 MB.'; return; }
       b.disabled = true;
@@ -1086,7 +1199,7 @@ function dialogoDiseno(ordenId) {
         const v = await api('POST', `/api/ordenes/${ordenId}/disenos`, { descripcion: desc.value.trim(), referencia: ref.value.trim() || null });
         if (f) {
           try { await subirArchivo(v.id, f); }
-          catch (e) { d.close(); aviso(`Versión registrada, pero el archivo no se subió: ${e.message}. Use "Adjuntar archivo".`, true); render(); return; }
+          catch (e) { d.close(); aviso(`Versión registrada, pero el archivo no se subió: ${e.message}. Usa "Adjuntar archivo".`, true); render(); return; }
         }
         d.close(); aviso('Versión registrada; queda por revisar'); render();
       } catch (e) { err.textContent = e.message; } finally { b.disabled = false; }
@@ -1097,7 +1210,7 @@ function dialogoDiseno(ordenId) {
 function adjuntarArchivo(disenoId) {
   const archivo = h('input', { type: 'file', accept: TIPOS_ARCHIVO });
   dialogoFormulario('Adjuntar archivo de diseño', [{ id: 'adj-archivo', etiqueta: 'Imagen o PDF (hasta 5 MB)', el: archivo }], 'Subir', async () => {
-    if (!archivo.files[0]) throw new Error('Elija un archivo.');
+    if (!archivo.files[0]) throw new Error('Elige un archivo.');
     await subirArchivo(disenoId, archivo.files[0]);
     aviso('Archivo adjuntado');
   });
@@ -1107,7 +1220,7 @@ function adjuntarArchivo(disenoId) {
 const TALLAS = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 
 async function vistaNuevaOrden() {
-  if (!puede.crearOrden()) throw new Error('Su perfil no registra órdenes.');
+  if (!puede.crearOrden()) throw new Error('Tu perfil no registra órdenes.');
   const tipos = await api('GET', '/api/tipos-trabajo');
   const campo = (id, etiqueta, el, ayuda) => { el.id = id; return h('div', {}, h('label', { for: id, text: etiqueta }), el, ayuda ? h('p', { class: 'muted ayuda', text: ayuda }) : null); };
   const codigo = h('input', { required: true, maxlength: 30, placeholder: 'OT-2026-0107', autocapitalize: 'characters' });
@@ -1128,7 +1241,8 @@ async function vistaNuevaOrden() {
   const vistaRuta = h('ol', { class: 'vista-ruta' });
   tipo.addEventListener('change', () => {
     const t = tipos.find(x => String(x.id) === tipo.value);
-    vistaRuta.replaceChildren(...(t ? t.etapas.map(e => h('li', {}, h('b', { text: e.actividad }), h('span', { text: e.area }))) : []));
+    vistaRuta.replaceChildren(...(t ? t.etapas.map((e, i) => h('li', { class: i && formaDe(e) !== 'secuencial' ? 'forma-' + formaDe(e) : '' },
+      h('b', { text: e.actividad }), h('span', { text: e.area + (i && e.en_paralelo ? ' · en paralelo' : i && e.traspaso_parcial ? ' · traspaso parcial' : '') }))) : []));
     if (t) reqDiseno.checked = t.requiere_diseno;
   });
 
@@ -1208,7 +1322,7 @@ async function vistaNuevaOrden() {
       h('div', { class: 'grid2' }, campo('n-codigo', 'Código de orden', codigo), campo('n-fecha', 'Fecha de compromiso', fecha)),
       h('div', { class: 'grid2' }, campo('n-cliente', 'Cliente', cliente), campo('n-prioridad', 'Prioridad', prioridad)),
       campo('n-desc', 'Descripción del trabajo', desc)),
-    seccion(2, 'Productos', 'Use la tabla de tallas para prendas: suma sola la cantidad total.',
+    seccion(2, 'Productos', 'Usa la tabla de tallas para prendas: suma sola la cantidad total.',
       lineas, h('button', { type: 'button', class: 'secundario', onclick: () => { nuevaLinea(); actualizar(); } }, ic('mas'), 'Agregar producto')),
     seccion(3, 'Proceso', 'El tipo carga la ruta de etapas habitual; coordinación puede ajustarla.',
       campo('n-tipo', 'Tipo de trabajo', tipo), vistaRuta,
@@ -1247,8 +1361,67 @@ async function vistaNuevaOrden() {
   actualizar();
   return h('section', {},
     h('div', { class: 'encabezado' }, h('div', {}, h('h1', { text: 'Nueva orden de trabajo' }),
-      h('p', { class: 'sub', text: 'Complete las cuatro secciones; el resumen se actualiza mientras escribe.' }))),
+      h('p', { class: 'sub', text: 'Completa las cuatro secciones; el resumen se actualiza mientras escribes.' })),
+      h('button', { type: 'button', class: 'secundario', onclick: dialogoImportar }, ic('subir'), 'Importar planilla')),
     form);
+}
+
+/* Importa los trabajos vigentes desde la planilla Excel (guardada como CSV): primero revisa y
+ * muestra los errores fila por fila; solo guarda cuando todo está correcto (todo o nada). */
+async function enviarPlanilla(contenido, probar) {
+  carga(1);
+  try {
+    const r = await fetch(`/api/ordenes/importar?probar=${probar}`, { method: 'POST', credentials: 'same-origin', body: contenido,
+      headers: { 'Content-Type': 'text/csv', 'X-CSRF-Token': yo.csrf, Accept: 'application/json' } });
+    const datos = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(datos.detail || 'Error ' + r.status);
+    return datos;
+  } finally { carga(-1); }
+}
+
+function dialogoImportar() {
+  const archivo = h('input', { type: 'file', id: 'imp-archivo', accept: '.csv,text/csv' });
+  const resultado = h('div', { class: 'stack resultado-importacion', 'aria-live': 'polite' });
+  const err = h('p', { class: 'error-campo' });
+  const importar = h('button', { type: 'button', class: 'primario', disabled: true, text: 'Importar' });
+  let contenido = null;
+  const mostrar = (r) => {
+    const n = r.ordenes.length;
+    resultado.replaceChildren(
+      h('p', {}, h('b', { text: `${n} ${n === 1 ? 'orden lista' : 'órdenes listas'} para importar` }),
+        r.errores.length ? ` · ${r.errores.length} ${r.errores.length === 1 ? 'fila con error' : 'filas con errores'}: corrígelas en la planilla y vuelve a elegir el archivo.` : ''),
+      r.errores.length ? h('ul', { class: 'errores-importacion' }, r.errores.map(e => h('li', {}, h('b', { text: `Fila ${e.fila}${e.codigo ? ' · ' + e.codigo : ''}: ` }), e.mensaje))) : null,
+      n ? h('div', { class: 'tabla-scroll' }, h('table', { class: 'tabla compacta' },
+        h('thead', {}, h('tr', {}, ['Fila', 'Código', 'Cliente', 'Tipo', 'Compromiso', 'Unidades'].map(t => h('th', { text: t })))),
+        h('tbody', {}, r.ordenes.map(o => h('tr', {}, h('td', { text: o.fila }), h('td', {}, h('b', { text: o.codigo }), o.prioridad === 'urgente' ? ' · urgente' : ''),
+          h('td', { text: o.cliente || '—' }), h('td', { text: o.tipo || 'Sin tipo' }), h('td', { text: fmtFecha(o.fecha_compromiso) }), h('td', { text: o.unidades }))))))
+        : null);
+    importar.disabled = !n || r.errores.length > 0;
+    importar.textContent = n ? `Importar ${n} ${n === 1 ? 'orden' : 'órdenes'}` : 'Importar';
+  };
+  archivo.addEventListener('change', async () => {
+    err.textContent = ''; resultado.replaceChildren(); importar.disabled = true;
+    const f = archivo.files[0];
+    if (!f) return;
+    if (f.size > 1024 * 1024) { err.textContent = 'El archivo supera 1 MB.'; return; }
+    contenido = await f.arrayBuffer();
+    try { mostrar(await enviarPlanilla(contenido, true)); } catch (e) { err.textContent = e.message; }
+  });
+  importar.addEventListener('click', async () => {
+    importar.disabled = true; err.textContent = '';
+    try {
+      const r = await enviarPlanilla(contenido, false);
+      d.close(); aviso(`${r.importadas} ${r.importadas === 1 ? 'orden importada' : 'órdenes importadas'}`);
+      location.hash = '#/tablero';
+    } catch (e) { err.textContent = e.message; importar.disabled = false; }
+  });
+  const d = dialogo('Importar órdenes desde una planilla', h('div', { class: 'stack' },
+    h('p', { class: 'sub', text: 'Guarda la planilla de Excel como CSV con las columnas de la plantilla: una fila por producto; las filas con el mismo código forman una orden. Primero se revisa y nada se guarda hasta que confirmes.' }),
+    h('a', { class: 'boton secundario', href: '/api/ordenes/plantilla.csv', download: 'plantilla-ordenes-kotoduo.csv' }, ic('descargar'), 'Descargar plantilla'),
+    h('div', {}, h('label', { for: 'imp-archivo', text: 'Archivo CSV (hasta 1 MB)' }), archivo), err, resultado),
+    [h('button', { type: 'button', text: 'Cancelar', onclick: () => d.close() }), importar]);
+  d.classList.add('ancho');
+  d.addEventListener('close', () => d.classList.remove('ancho'), { once: true });
 }
 
 // ------------------------------------------------------------------ detalle de orden
@@ -1335,9 +1508,9 @@ async function vistaOrden(id) {
   const editable = puede.crearOrden() && !cerrada;
 
   // --- ruta
-  const pasoActual = o.etapa_actual_id;
   const itemsRuta = o.etapas.map((e, i) => {
-    const esActual = e.id === pasoActual;
+    // Disponible: ya empezó o la ruta permite iniciarla (en orden, en paralelo o con traspaso parcial).
+    const esActual = e.disponible;
     const mia = e.responsable_id === yo.id;
     const planifica = puede.planificar() && !cerrada && editandoRuta;
     const operable = !cerrada && (puede.planificar() || (yo.rol === 'operacion' && mia));
@@ -1350,7 +1523,7 @@ async function vistaOrden(id) {
     return h('li', { class: e.estado + (esActual ? ' actual' : '') },
       h('span', { class: 'paso' }, e.estado === 'completada' ? ic('check') : e.estado === 'pausada' ? ic('pausa') : String(i + 1)),
       h('div', { class: 'stack' },
-        h('div', { class: 'fila entre' }, h('div', {}, h('b', { text: e.actividad }), h('div', { class: 'muted', text: e.area + (selector ? '' : ' · ' + (e.responsable || 'Sin responsable')) })), chip(e.estado, ESTADOS_ETAPA[e.estado])),
+        h('div', { class: 'fila entre' }, h('div', {}, h('b', { text: e.actividad }), h('div', { class: 'muted', text: e.area + (selector ? '' : ' · ' + (e.responsable || 'Sin responsable')) }), i ? etiquetaForma(e) : null), chip(e.estado, ESTADOS_ETAPA[e.estado])),
         e.estado === 'pausada' && e.motivo_pausa ? h('div', { class: 'aviso' }, h('b', { text: 'Detenida: ' }), textoDetencion(e.categoria_pausa, e.motivo_pausa)) : null,
         e.estado === 'pendiente' && e.materiales_faltantes.length ? h('div', { class: 'aviso info', text: 'Faltan materiales: ' + e.materiales_faltantes.join(', ') }) : null,
         avance(e, o.cantidad_total),
@@ -1358,7 +1531,7 @@ async function vistaOrden(id) {
           e.estado === 'pendiente' ? [
             h('button', { class: 'quiet icono', title: 'Subir', 'aria-label': `Subir "${e.actividad}"`, disabled: !anterior || anterior.estado !== 'pendiente', onclick: mover('subir') }, ic('arriba')),
             h('button', { class: 'quiet icono', title: 'Bajar', 'aria-label': `Bajar "${e.actividad}"`, disabled: !siguiente, onclick: mover('bajar') }, ic('abajo')),
-            h('button', { class: 'quiet icono', title: 'Editar', 'aria-label': `Editar "${e.actividad}"`, onclick: () => editarEtapa(e, areas) }, ic('editar')),
+            h('button', { class: 'quiet icono', title: 'Editar', 'aria-label': `Editar "${e.actividad}"`, onclick: () => editarEtapa(e, areas, i === 0) }, ic('editar')),
             h('button', { class: 'quiet peligro icono', title: 'Quitar', 'aria-label': `Quitar "${e.actividad}"`, onclick: async (ev) => { const b = ev.currentTarget; if (await confirmar('Quitar etapa', `¿Quitar "${e.actividad}" de la ruta?`, 'Quitar')) accion(() => api('DELETE', `/api/etapas/${e.id}`), 'Etapa quitada', b); } }, ic('basura'))] : null) : null,
         operable && esActual ? h('div', { class: 'acciones' }, botonesEtapa(e, { esActual, disenoOk, contexto: { siguiente: o.siguiente_actividad, total: o.cantidad_total } })) : null));
   });
@@ -1368,9 +1541,12 @@ async function vistaOrden(id) {
     const act = h('input', { maxlength: 120, placeholder: 'Actividad', 'aria-label': 'Actividad de la nueva etapa' });
     const area = h('select', { 'aria-label': 'Área' }, areas.filter(a => a.activa).map(a => h('option', { value: a.id, text: a.nombre })));
     const resp = h('select', { 'aria-label': 'Responsable' }, h('option', { value: '', text: 'Sin responsable' }), personas.map(p => h('option', { value: p.id, text: p.nombre })));
-    agregar = h('form', { class: 'stack', onsubmit: (ev) => { ev.preventDefault(); if (!act.value.trim()) return aviso('Escriba la actividad', true);
-      accion(() => api('POST', `/api/ordenes/${o.id}/etapas`, { actividad: act.value.trim(), area_id: Number(area.value), responsable_id: resp.value ? Number(resp.value) : null }), 'Etapa agregada al final de la ruta'); } },
-      h('h3', { text: 'Agregar etapa al final' }), act, h('div', { class: 'grid2' }, area, resp), h('button', { type: 'submit' }, ic('mas'), 'Agregar etapa'));
+    const forma = selectForma('secuencial', { 'aria-label': 'Cuándo empieza' });
+    agregar = h('form', { class: 'stack', onsubmit: (ev) => { ev.preventDefault(); if (!act.value.trim()) return aviso('Escribe la actividad', true);
+      accion(() => api('POST', `/api/ordenes/${o.id}/etapas`, { actividad: act.value.trim(), area_id: Number(area.value), responsable_id: resp.value ? Number(resp.value) : null,
+        ...(o.etapas.length ? cuerpoForma(forma.value) : {}) }), 'Etapa agregada al final de la ruta'); } },
+      h('h3', { text: 'Agregar etapa al final' }), act, h('div', { class: 'grid2' }, area, resp),
+      o.etapas.length ? h('div', {}, h('label', { text: 'Empieza' }), forma) : null, h('button', { type: 'submit' }, ic('mas'), 'Agregar etapa'));
     agregar.classList.add('agregar-etapa');
   }
 
@@ -1404,7 +1580,7 @@ async function vistaOrden(id) {
     const cant = h('input', { maxlength: 40, placeholder: 'Cantidad', 'aria-label': 'Cantidad' });
     const etapa = h('select', { 'aria-label': 'Se necesita para' }, h('option', { value: '', text: 'Para iniciar la orden' }),
       pendientes.map(e => h('option', { value: e.id, text: 'Para: ' + e.actividad })));
-    formMaterial = h('form', { class: 'stack', onsubmit: (ev) => { ev.preventDefault(); if (!desc.value.trim()) return aviso('Escriba el material', true);
+    formMaterial = h('form', { class: 'stack', onsubmit: (ev) => { ev.preventDefault(); if (!desc.value.trim()) return aviso('Escribe el material', true);
       accion(() => api('POST', `/api/ordenes/${o.id}/materiales`, { descripcion: desc.value.trim(), cantidad: cant.value.trim() || null, etapa_id: etapa.value ? Number(etapa.value) : null }), 'Material agregado'); } },
       h('div', { class: 'grid2' }, desc, cant), etapa, h('button', { type: 'submit' }, ic('mas'), 'Agregar material'));
   }
@@ -1439,12 +1615,12 @@ async function vistaOrden(id) {
   // --- notas
   const textoNota = h('textarea', { id: 'nota-texto', maxlength: 500, placeholder: 'Ej.: el cliente pide entregar el viernes en la mañana', rows: 2 });
   const notas = h('div', { class: 'card stack b-notas' }, h('h2', { text: `Notas (${o.notas.length})` }),
-    h('form', { class: 'stack', onsubmit: (ev) => { ev.preventDefault(); const t = textoNota.value.trim(); if (!t) return aviso('Escriba la nota', true);
+    h('form', { class: 'stack', onsubmit: (ev) => { ev.preventDefault(); const t = textoNota.value.trim(); if (!t) return aviso('Escribe la nota', true);
       accion(() => api('POST', `/api/ordenes/${o.id}/notas`, { texto: t }), 'Nota publicada', ev.submitter); } },
       h('label', { for: 'nota-texto', class: 'oculto', text: 'Nueva nota' }), textoNota, h('button', { type: 'submit', class: 'publicar' }, ic('nota'), 'Publicar nota')),
     o.notas.length ? h('ol', { class: 'linea-tiempo' }, o.notas.map(n => h('li', {},
       h('time', { datetime: n.creada_en, text: fmtHora(n.creada_en) }), h('b', { text: n.autor }), ` · ${ROLES[n.rol_autor]}`,
-      h('div', { class: 'nota', text: n.texto })))) : h('p', { class: 'muted', text: 'Sin notas. Úselas para avisos entre áreas en vez de mensajes sueltos.' }));
+      h('div', { class: 'nota', text: n.texto })))) : h('p', { class: 'muted', text: 'Sin notas. Úsalas para avisos entre áreas en vez de mensajes sueltos.' }));
 
   // --- historial
   const tiempos = lineaTiempoEtapas(o);
@@ -1469,7 +1645,7 @@ async function vistaOrden(id) {
   // --- cierre y acciones de la orden
   const entregar = async (ev) => {
     const b = ev.currentTarget;
-    if (await confirmar('Registrar entrega', `¿Confirma que ${o.codigo} fue entregada al cliente? La orden queda cerrada.`, 'Registrar entrega'))
+    if (await confirmar('Registrar entrega', `¿Confirmas que ${o.codigo} fue entregada al cliente? La orden queda cerrada.`, 'Registrar entrega'))
       accion(() => api('POST', `/api/ordenes/${o.id}/cierre`, { cierre: 'entregada' }), `${o.codigo} entregada`, b);
   };
   const anular = async (ev) => {
@@ -1478,6 +1654,7 @@ async function vistaOrden(id) {
     if (motivo) accion(() => api('POST', `/api/ordenes/${o.id}/cierre`, { cierre: 'anulada', motivo }), `${o.codigo} anulada`, b);
   };
   const accionesOrden = h('div', { class: 'fila' },
+    h('a', { class: 'boton secundario', href: `#/orden/${o.id}/imprimir` }, ic('imprimir'), 'Hoja de trabajo'),
     editable ? h('button', { class: 'secundario', onclick: () => editarOrden(o) }, ic('editar'), 'Editar datos') : null,
     o.estado === 'completada' && puede.crearOrden() ? h('button', { class: 'primario', onclick: entregar }, ic('entrega'), 'Registrar entrega') : null,
     // Las acciones destructivas van en un menú aparte para no tocarlas por error.
@@ -1506,7 +1683,7 @@ async function vistaOrden(id) {
       h('div', { class: 'flujo-avance' }, h('span', { text: `${o.completadas} de ${o.total} etapas` }),
         h('div', { class: 'avance' }, (() => { const b = h('div'); b.style.width = (o.total ? 100 * o.completadas / o.total : 0) + '%'; return b; })()))) : null,
     o.estado === 'completada' ? h('div', { class: 'card siguiente' }, h('b', { text: 'Producción terminada' }),
-      puede.crearOrden() ? 'Todas las etapas están completas. Registre la entrega cuando el cliente retire.' : 'Todas las etapas están completas; queda por entregar.') : null,
+      puede.crearOrden() ? 'Todas las etapas están completas. Registra la entrega cuando el cliente retire.' : 'Todas las etapas están completas; queda por entregar.') : null,
     pestanas(o, faltantes, {
       trabajo: h('div', { class: 'cols' },
         h('div', { class: 'card b-ruta' },
@@ -1515,14 +1692,55 @@ async function vistaOrden(id) {
               ? h('button', { type: 'button', class: editandoRuta ? 'primario mini-boton' : 'secundario mini-boton', 'aria-pressed': editandoRuta ? 'true' : 'false',
                   onclick: () => { editandoRuta = !editandoRuta; render(); } }, ic(editandoRuta ? 'check' : 'editar'), editandoRuta ? 'Listo' : 'Editar ruta')
               : h('span', { class: 'muted', text: `${o.completadas} de ${o.total} completadas` })),
-          editandoRuta ? h('p', { class: 'muted ayuda-edicion', text: 'Asigne responsables, reordene o quite etapas pendientes. Las etapas iniciadas no se mueven.' }) : null,
-          o.etapas.length ? h('ol', { class: 'ruta' }, itemsRuta) : h('p', { class: 'muted', text: 'La orden aún no tiene etapas. Use "Editar ruta" para definirla.' }),
+          editandoRuta ? h('p', { class: 'muted ayuda-edicion', text: 'Asigna responsables, reordena o quita etapas pendientes. Las etapas iniciadas no se mueven.' }) : null,
+          o.etapas.length ? h('ol', { class: 'ruta' }, itemsRuta) : h('p', { class: 'muted', text: 'La orden aún no tiene etapas. Usa "Editar ruta" para definirla.' }),
           agregar),
         bloqueDiseno),
       materiales: h('div', { class: 'cols' }, bloqueMateriales || h('div', { class: 'card vacio', text: 'Sin materiales registrados.' }), bloqueProductos),
       notas,
       historial: h('div', { class: 'stack' }, tiempos, historial, produccion, auditoria),
     }));
+}
+
+/* Hoja de trabajo imprimible (N-05): acompaña al trabajo en el taller. El código QR abre la orden
+ * en el sistema (con el estado al día); las columnas en blanco permiten anotar a mano si se cae la red. */
+async function vistaHoja(id) {
+  const o = await api('GET', `/api/ordenes/${id}`);
+  const vigente = o.disenos[0];
+  const lamina = vigente ? imagenesDe(vigente.archivos).find(f => !/^arte/i.test(f.nombre || '')) || imagenesDe(vigente.archivos)[0] : null;
+  const dato = (etiqueta, valor) => h('div', { class: 'hoja-dato' }, h('small', { text: etiqueta }), h('b', { text: valor || '—' }));
+  const tabla = (cabeceras, filas, clase = '') => h('table', { class: 'hoja-tabla ' + clase },
+    h('thead', {}, h('tr', {}, cabeceras.map(c => h('th', { text: c })))), h('tbody', {}, filas));
+  const diseno = o.estado_diseno === 'no_requerido' ? 'No requiere'
+    : vigente ? `${DISENO[o.estado_diseno]} · versión ${vigente.version}` : DISENO[o.estado_diseno];
+  return h('section', { class: 'hoja-pantalla' },
+    h('div', { class: 'fila entre no-imprimir' },
+      h('a', { href: `#/orden/${o.id}`, class: 'volver' }, ic('atras'), o.codigo),
+      h('button', { type: 'button', class: 'primario', onclick: () => window.print() }, ic('imprimir'), 'Imprimir')),
+    h('article', { class: 'hoja', 'aria-label': `Hoja de trabajo ${o.codigo}` },
+      h('header', { class: 'hoja-cab' },
+        h('div', {}, h('img', { class: 'hoja-logo', src: '/static/marca/kotoduo-claro.svg', alt: 'Kotoduo' }),
+          h('p', { class: 'hoja-tipo', text: 'Hoja de trabajo' + (o.tipo_trabajo ? ' · ' + o.tipo_trabajo : '') }),
+          h('h1', {}, o.codigo, o.prioridad === 'urgente' ? h('span', { class: 'hoja-urgente', text: 'URGENTE' }) : null),
+          h('p', { class: 'hoja-desc', text: o.descripcion })),
+        h('figure', { class: 'hoja-qr' }, h('img', { src: `/api/ordenes/${o.id}/qr.svg`, alt: `Código QR de ${o.codigo}` }),
+          h('figcaption', { text: 'Escanea para ver el estado al día' }))),
+      h('div', { class: 'hoja-datos' }, dato('Cliente', o.cliente), dato('Compromiso', fmtFecha(o.fecha_compromiso)),
+        dato('Unidades', String(o.cantidad_total)), dato('Diseño', diseno)),
+      h('h2', { text: 'Productos' }),
+      tabla(['Cant.', 'Producto', 'Especificaciones'], o.lineas.map(l => h('tr', {}, h('td', { text: l.cantidad }), h('td', { text: l.producto }),
+        h('td', { text: Object.entries(l.especificaciones).map(([k, v]) => `${k}: ${v}`).join(' · ') })))),
+      h('h2', { text: 'Ruta de etapas' }),
+      tabla(['#', 'Etapa', 'Área', 'Responsable', 'Estado hoy', 'Buenas', 'Merma', 'Visto bueno'], o.etapas.map((e, i) => h('tr', {},
+        h('td', { text: i + 1 }), h('td', {}, h('b', { text: e.actividad }), i && formaDe(e) !== 'secuencial' ? h('small', { text: e.en_paralelo ? 'en paralelo con la anterior' : 'empieza con unidades parciales' }) : null),
+        h('td', { text: e.area }), h('td', { text: e.responsable || '' }), h('td', { text: ESTADOS_ETAPA[e.estado] }),
+        h('td', { class: 'anotar', text: e.buenas || '' }), h('td', { class: 'anotar', text: e.merma || '' }), h('td', { class: 'anotar' }))), 'ruta'),
+      h('div', { class: 'hoja-pie' },
+        lamina ? h('figure', { class: 'hoja-diseno' }, h('img', { src: `/api/archivos/${lamina.id}`, alt: `Diseño de ${o.codigo}` }),
+          h('figcaption', { text: `Diseño versión ${vigente.version}${vigente.revisado_por ? ' · revisó ' + vigente.revisado_por : ''}` })) : null,
+        o.materiales.length ? h('div', {}, h('h2', { text: 'Materiales' }), h('ul', { class: 'hoja-materiales' }, o.materiales.map(m =>
+          h('li', {}, h('span', { class: 'casilla', text: m.disponible ? '✓' : '' }), `${m.descripcion}${m.cantidad ? ' · ' + m.cantidad : ''}`, m.etapa ? h('small', { text: ' (para ' + m.etapa + ')' }) : null)))) : null),
+      h('p', { class: 'hoja-impresa', text: `Impresa el ${fmtHora(new Date().toISOString())} por ${yo.nombre}. Lo vigente está en el sistema: escanea el código.` })));
 }
 
 /* Pestañas del detalle: cambian sin volver a consultar el servidor y recuerdan la elegida. */
@@ -1581,12 +1799,16 @@ function editarOrden(o) {
   });
 }
 
-function editarEtapa(e, areas) {
+function editarEtapa(e, areas, primera = false) {
   const act = h('input', { maxlength: 120, value: e.actividad });
   const area = h('select', {}, areas.filter(a => a.activa || a.id === e.area_id).map(a => h('option', { value: a.id, text: a.nombre, selected: a.id === e.area_id })));
-  dialogoFormulario('Editar etapa', [{ id: 'et-act', etiqueta: 'Actividad', el: act }, { id: 'et-area', etiqueta: 'Área', el: area }], 'Guardar', async () => {
-    if (!act.value.trim()) throw new Error('Escriba la actividad.');
-    await api('PATCH', `/api/etapas/${e.id}`, { actividad: act.value.trim(), area_id: Number(area.value) });
+  const forma = selectForma(formaDe(e));
+  const campos = [{ id: 'et-act', etiqueta: 'Actividad', el: act }, { id: 'et-area', etiqueta: 'Área', el: area }];
+  // La primera etapa empieza con la orden; las demás pueden ir en paralelo o con traspaso parcial.
+  if (!primera) campos.push({ id: 'et-forma', etiqueta: 'Empieza', el: forma });
+  dialogoFormulario('Editar etapa', campos, 'Guardar', async () => {
+    if (!act.value.trim()) throw new Error('Escribe la actividad.');
+    await api('PATCH', `/api/etapas/${e.id}`, { actividad: act.value.trim(), area_id: Number(area.value), ...(primera ? {} : cuerpoForma(forma.value)) });
     aviso('Etapa actualizada');
   });
 }
@@ -1603,7 +1825,7 @@ function dialogoProducto(ordenId, linea) {
     const especificaciones = Object.fromEntries(specs.value.split('\n').map(l => l.split(':')).filter(p => p.length > 1 && p[0].trim())
       .map(([k, ...v]) => [k.trim().slice(0, 40), v.join(':').trim().slice(0, 200)]));
     const cuerpo = { producto: producto.value.trim(), cantidad: Number(cantidad.value), especificaciones };
-    if (!cuerpo.producto || !(cuerpo.cantidad > 0)) throw new Error('Indique producto y una cantidad mayor que cero.');
+    if (!cuerpo.producto || !(cuerpo.cantidad > 0)) throw new Error('Indica producto y una cantidad mayor que cero.');
     if (linea) await api('PATCH', `/api/lineas/${linea.id}`, cuerpo);
     else await api('POST', `/api/ordenes/${ordenId}/lineas`, cuerpo);
     aviso(linea ? 'Producto actualizado' : 'Producto agregado');
@@ -1743,8 +1965,11 @@ async function vistaIndicadores() {
     h('div', { class: 'encabezado' }, h('div', {},
       h('h1', { text: 'Indicadores del taller' }),
       h('p', { class: 'sub', text: 'Calculados con lo que el taller ya registra al trabajar: no hay que digitar nada más.' })),
-      h('div', { class: 'segmentado', role: 'group', 'aria-label': 'Período' },
-        periodo(30, '30 días'), periodo(90, '90 días'), periodo(365, '12 meses'))),
+      h('div', { class: 'fila' },
+        h('div', { class: 'segmentado', role: 'group', 'aria-label': 'Período' },
+          periodo(30, '30 días'), periodo(90, '90 días'), periodo(365, '12 meses')),
+        h('a', { class: 'boton secundario', href: `/api/indicadores.csv?dias=${periodoIndicadores}`, download: '',
+          title: 'Las mismas cifras en una planilla para Excel' }, ic('descargar'), 'Descargar planilla'))),
     h('div', { class: 'cifras' },
       cifra('Entregas a tiempo', r.cumplimiento, `${r.a_tiempo} de ${r.entregadas} órdenes entregadas`, 'entrega', 1, '%'),
       cifra('Del ingreso a la entrega', r.dias_promedio, 'días en promedio por orden', 'reloj', 1, 'días'),
@@ -1777,14 +2002,14 @@ function vistaPrivacidad() {
   return h('section', { class: 'privacidad' },
     h('div', { class: 'encabezado' }, h('div', {},
       h('h1', { text: 'Aviso de privacidad' }),
-      h('p', { class: 'sub', text: 'Qué datos personales guarda este sistema, para qué y cómo ejercer sus derechos (Ley 19.628 y Ley 21.719).' })),
+      h('p', { class: 'sub', text: 'Qué datos personales guarda este sistema, para qué y cómo ejercer tus derechos (Ley 19.628 y Ley 21.719).' })),
       h('a', { class: 'boton', href: yo ? INICIO[yo.rol] : '#/acceso' }, ic('atras'), yo ? 'Volver' : 'Volver al ingreso')),
     bloque('Quién es responsable',
       h('p', { text: 'Kotoduo, taller de confección y publicidad de Temuco, es responsable de los datos que se registran en este sistema. Las solicitudes se dirigen a administración del taller.' })),
     bloque('Qué datos guardamos',
-      lista(h('span', {}, h('b', { text: 'De su cuenta: ' }), 'usuario, nombre, perfil y área. La contraseña se guarda solo como un resumen irreversible (Argon2id): nadie puede leerla.'),
+      lista(h('span', {}, h('b', { text: 'De tu cuenta: ' }), 'usuario, nombre, perfil y área. La contraseña se guarda solo como un resumen irreversible (Argon2id): nadie puede leerla.'),
         h('span', {}, h('b', { text: 'Del acceso: ' }), 'fecha, dirección IP y resultado de cada ingreso, para detectar intentos de acceso indebido.'),
-        h('span', {}, h('b', { text: 'De su trabajo: ' }), 'quién inició, detuvo o terminó cada etapa, la producción y merma registradas, las notas y los diseños revisados.'),
+        h('span', {}, h('b', { text: 'De tu trabajo: ' }), 'quién inició, detuvo o terminó cada etapa, la producción y merma registradas, las notas y los diseños revisados.'),
         h('span', {}, h('b', { text: 'De los clientes: ' }), 'solo el nombre de la entidad que encarga el trabajo. No se guardan RUT, teléfonos, direcciones ni montos.'))),
     bloque('Para qué los usamos',
       h('p', { text: 'Para organizar la producción, saber en qué etapa está cada trabajo y quién lo tiene, y proteger el acceso. El historial sirve para resolver problemas del flujo de trabajo; no se usa para vigilar a las personas ni para calcular remuneraciones.' })),
@@ -1793,12 +2018,12 @@ function vistaPrivacidad() {
         'Los registros de ingreso se eliminan a los 30 días.',
         'El historial de cada orden se conserva mientras exista la orden, porque es la evidencia de cómo se fabricó.',
         'Las cuentas de quien deja la empresa se desactivan: no pueden ingresar y su historial se conserva.')),
-    bloque('Sus derechos',
-      h('p', { text: 'Puede pedir a administración:' }),
-      lista(h('span', {}, h('b', { text: 'Acceso y portabilidad: ' }), 'una copia de todos sus datos en un archivo (Administración → "Sus datos").'),
-        h('span', {}, h('b', { text: 'Rectificación: ' }), 'corregir su nombre, perfil o área.'),
-        h('span', {}, h('b', { text: 'Supresión, oposición y bloqueo: ' }), 'desactivar su cuenta. Los registros de producción en que participó se conservan, porque son necesarios para la trazabilidad de los trabajos.')),
-      h('p', { text: 'Cada exportación de datos queda en la bitácora de auditoría. Si su solicitud no es atendida, puede reclamar ante la Agencia de Protección de Datos Personales.' })),
+    bloque('Tus derechos',
+      h('p', { text: 'Puedes pedir a administración:' }),
+      lista(h('span', {}, h('b', { text: 'Acceso y portabilidad: ' }), 'una copia de todos tus datos en un archivo (Administración → "Sus datos").'),
+        h('span', {}, h('b', { text: 'Rectificación: ' }), 'corregir tu nombre, perfil o área.'),
+        h('span', {}, h('b', { text: 'Supresión, oposición y bloqueo: ' }), 'desactivar tu cuenta. Los registros de producción en que participaste se conservan, porque son necesarios para la trazabilidad de los trabajos.')),
+      h('p', { text: 'Cada exportación de datos queda en la bitácora de auditoría. Si tu solicitud no es atendida, puedes reclamar ante la Agencia de Protección de Datos Personales.' })),
     bloque('Cómo se protegen',
       lista('Cada persona tiene su propia cuenta y solo ve y hace lo que su perfil permite.',
         'Los permisos se verifican en el servidor y otra vez en la base de datos.',
@@ -1807,9 +2032,56 @@ function vistaPrivacidad() {
 }
 
 // ------------------------------------------------------------------ administración
+/* Alta o edición de un tipo de trabajo con su ruta modelo: actividades en orden, área y cómo empieza cada una. */
+function dialogoTipo(tipo, areas) {
+  const activas = areas.filter(a => a.activa);
+  const codigo = h('input', { maxlength: 20, placeholder: 'Ej.: SERIGRAFIA', autocapitalize: 'characters' });
+  const nombre = h('input', { maxlength: 60, value: tipo?.nombre || '', placeholder: 'Ej.: Serigrafía textil' });
+  const diseno = h('input', { type: 'checkbox', checked: tipo ? tipo.requiere_diseno : true });
+  const lista = h('ol', { class: 'editor-ruta' });
+  const renumerar = () => [...lista.children].forEach((li, i) => {
+    li.querySelector('.paso').textContent = i + 1;
+    const f = li.querySelector('select.forma'); f.disabled = i === 0; if (i === 0) f.value = 'secuencial';
+    li.querySelector('.subir').disabled = i === 0; li.querySelector('.bajar').disabled = i === lista.children.length - 1;
+  });
+  const fila = (e = {}) => {
+    const act = h('input', { maxlength: 120, value: e.actividad || '', placeholder: 'Actividad', 'aria-label': 'Actividad' });
+    const area = h('select', { 'aria-label': 'Área' }, activas.map(a => h('option', { value: a.id, text: a.nombre, selected: a.id === e.area_id })));
+    const forma = selectForma(formaDe(e), { class: 'forma', 'aria-label': 'Empieza' });
+    const li = h('li', {}, h('span', { class: 'paso' }), h('div', { class: 'stack' }, act, h('div', { class: 'grid2' }, area, forma)),
+      h('div', { class: 'fila mini' },
+        h('button', { type: 'button', class: 'quiet icono subir', 'aria-label': 'Subir etapa', onclick: () => { li.previousElementSibling?.before(li); renumerar(); } }, ic('arriba')),
+        h('button', { type: 'button', class: 'quiet icono bajar', 'aria-label': 'Bajar etapa', onclick: () => { li.nextElementSibling?.after(li); renumerar(); } }, ic('abajo')),
+        h('button', { type: 'button', class: 'quiet peligro icono', 'aria-label': 'Quitar etapa', onclick: () => { if (lista.children.length > 1) { li.remove(); renumerar(); } } }, ic('basura'))));
+    li._leer = () => ({ actividad: act.value.trim(), area_id: Number(area.value), ...cuerpoForma(forma.value) });
+    lista.append(li);
+  };
+  (tipo?.etapas.length ? tipo.etapas : [{}]).forEach(fila);
+  renumerar();
+  const campos = [
+    ...(tipo ? [] : [{ id: 'tt-codigo', etiqueta: 'Código (mayúsculas, sin espacios)', el: codigo }]),
+    { id: 'tt-nombre', etiqueta: 'Nombre', el: nombre },
+    { id: 'tt-diseno', el: h('label', { class: 'check' }, diseno, ' Requiere diseño aprobado antes de producir') },
+    { id: 'tt-ruta', etiqueta: 'Ruta modelo', el: h('div', { class: 'stack' }, lista,
+      h('button', { type: 'button', class: 'secundario', onclick: () => { fila(); renumerar(); lista.lastElementChild.querySelector('input').focus(); } }, ic('mas'), 'Agregar etapa')) },
+  ];
+  const d = dialogoFormulario(tipo ? `Ruta de ${tipo.nombre}` : 'Nuevo tipo de trabajo', campos, 'Guardar', async () => {
+    const etapas = [...lista.children].map(li => li._leer());
+    if (!nombre.value.trim()) throw new Error('Escribe el nombre del tipo de trabajo.');
+    if (etapas.some(e => !e.actividad)) throw new Error('Cada etapa necesita su actividad.');
+    const cuerpo = { nombre: nombre.value.trim(), requiere_diseno: diseno.checked, etapas };
+    if (tipo) await api('PATCH', `/api/admin/tipos-trabajo/${tipo.id}`, cuerpo);
+    else await api('POST', '/api/admin/tipos-trabajo', { codigo: codigo.value.trim(), ...cuerpo });
+    aviso(tipo ? 'Ruta modelo actualizada; aplica a las órdenes nuevas' : 'Tipo de trabajo creado');
+  });
+  d.classList.add('ancho');
+  d.addEventListener('close', () => d.classList.remove('ancho'), { once: true });
+}
+
 async function vistaAdmin() {
   if (!puede.administrar()) throw new Error('Solo administración accede a esta sección.');
-  const [usuarios, areas, auditoria] = await Promise.all([api('GET', '/api/admin/usuarios'), api('GET', '/api/areas'), api('GET', '/api/admin/auditoria?limite=30')]);
+  const [usuarios, areas, auditoria, tipos] = await Promise.all([api('GET', '/api/admin/usuarios'), api('GET', '/api/areas'),
+    api('GET', '/api/admin/auditoria?limite=30'), api('GET', '/api/admin/tipos-trabajo')]);
   const opcionesArea = (sel) => [h('option', { value: '', text: 'Sin área' }), areas.filter(a => a.activa).map(a => h('option', { value: a.id, text: a.nombre, selected: a.id === sel }))];
 
   const filasUsuarios = usuarios.map(u => h('tr', {},
@@ -1855,6 +2127,20 @@ async function vistaAdmin() {
     h('div', { class: 'card' }, h('table', { class: 'tabla' },
       h('thead', {}, h('tr', {}, ['Persona', 'Perfil', 'Área', 'Estado', 'Acciones'].map(t => h('th', { text: t })))), h('tbody', {}, filasUsuarios))),
     h('div', { class: 'cols' }, h('div', { class: 'card' }, formUsuario), h('div', { class: 'card' }, formArea)),
+    h('div', { class: 'card stack tipos-trabajo' },
+      h('div', { class: 'fila entre' }, h('div', {}, h('h2', { text: 'Tipos de trabajo y rutas modelo' }),
+        h('p', { class: 'muted', text: 'Cada orden nueva copia la ruta de su tipo. Cambiarla no altera las órdenes ya creadas.' })),
+        h('button', { type: 'button', class: 'secundario', onclick: () => dialogoTipo(null, areas) }, ic('mas'), 'Nuevo tipo')),
+      h('ul', { class: 'lista-tipos' }, tipos.map(t => h('li', { class: t.activo ? '' : 'inactivo' },
+        h('div', { class: 'fila entre' },
+          h('div', {}, h('b', { text: t.nombre }), h('small', { text: ` ${t.codigo} · ${t.ordenes} ${t.ordenes === 1 ? 'orden' : 'órdenes'}` }),
+            t.requiere_diseno ? null : chip('no_requerido', 'Sin diseño'), t.activo ? null : chip('pausada', 'Inactivo')),
+          h('div', { class: 'fila mini' },
+            h('button', { type: 'button', class: 'quiet', onclick: () => dialogoTipo(t, areas) }, ic('editar'), 'Editar ruta'),
+            h('button', { type: 'button', class: 'quiet' + (t.activo ? ' peligro' : ''), text: t.activo ? 'Desactivar' : 'Activar',
+              onclick: (ev) => accion(() => api('PATCH', `/api/admin/tipos-trabajo/${t.id}`, { activo: !t.activo }), t.activo ? 'Tipo desactivado: ya no aparece al crear órdenes' : 'Tipo activado', ev.currentTarget) }))),
+        h('ol', { class: 'vista-ruta' }, t.etapas.map((e, i) => h('li', { class: i && formaDe(e) !== 'secuencial' ? 'forma-' + formaDe(e) : '' },
+          h('b', { text: e.actividad }), h('span', { text: e.area + (i && e.en_paralelo ? ' · en paralelo' : i && e.traspaso_parcial ? ' · traspaso parcial' : '') })))))))),
     h('details', { class: 'card' }, h('summary', { text: 'Bitácora de auditoría (últimos 30 eventos)' }),
       h('ol', { class: 'linea-tiempo' }, auditoria.map(a => h('li', {}, h('time', { text: fmtHora(a.ocurrido_en) }),
         h('b', { text: a.actor || 'Sistema' }), ` · ${ACCIONES[a.accion] || a.accion} · ${a.entidad} #${a.entidad_id ?? ''}`)))));

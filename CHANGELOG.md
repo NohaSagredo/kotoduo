@@ -3,6 +3,37 @@
 El proyecto usa versiones semánticas `MAYOR.MENOR.PARCHE`:
 **MAYOR** cuando un cambio obliga a modificar datos o procedimientos existentes, **MENOR** cuando se agregan funciones compatibles y **PARCHE** para correcciones. La versión instalada se ve en `/api/salud` y en *Mi cuenta*.
 
+## 1.2.0 · 2026-12-04
+
+### Nuevo
+- **Hoja de trabajo imprimible con código QR**: acompaña al trabajo en el taller con los productos, la ruta, el diseño vigente, los materiales y columnas para anotar a mano. Al escanear el QR se abre la orden en el sistema (si no hay sesión abierta, primero pide ingresar y luego lleva a la orden).
+- **Etapas en paralelo y traspaso parcial**: una etapa puede empezar junto con la anterior (p. ej., bordar mientras se preparan los parches) o con las primeras unidades que la anterior entrega, sin producir nunca más de lo recibido. Una etapa no se completa antes que las anteriores. Se configura al editar la ruta de una orden o la ruta modelo.
+- **Tipos de trabajo y rutas modelo desde Administración**: crear tipos, ordenar sus etapas, elegir el área y cómo empieza cada una, y activarlos o desactivarlos. Las órdenes ya creadas conservan la ruta que copiaron.
+- **Importación desde la planilla del taller** (ventas y coordinación): CSV de Excel con separador `;` o `,`, codificación de Windows o UTF-8 y fechas DD-MM-AAAA. Primero se revisa y se muestran los errores fila por fila; luego se importa todo o nada (hasta 500 órdenes). Plantilla descargable.
+- **Avisos**: campana con lo nuevo para cada perfil (etapa disponible, diseño aprobado o por revisar, detenciones con su causa, órdenes listas para entregar). Con HTTPS y permiso, llegan como notificación del teléfono aunque la app esté cerrada. *Mi trabajo* y el tablero se actualizan solos.
+- **App instalable** (service worker y manifiesto con íconos): se agrega a la pantalla de inicio del teléfono y abre aunque se corte la red, con un aviso de que los datos pueden no estar al día. Nunca guarda datos del taller en el teléfono.
+- **HTTPS en la red local** con Caddy y su autoridad local (`scripts/https_local.sh <IP>`), listo para pasar a un dominio con Let's Encrypt cambiando dos variables.
+- **Indicadores para Excel**: descarga CSV con las mismas cifras de la vista (separador `;`, coma decimal) y períodos con fecha de inicio y término.
+- **Piloto en el taller**: protocolo de cuatro semanas, encuesta y `scripts/comparar_piloto.py`, que compara la línea base medida a mano con las cifras del sistema ([docs/PILOTO.md](docs/PILOTO.md)).
+
+### Cambiado
+- La app trata de **tú**, igual que la marca.
+- El taller recibe una **copia reducida** (1200 px) de las imágenes de diseño; el original en alta resolución queda para diseño, ventas, coordinación y administración.
+
+### Seguridad
+- Las imágenes de diseño se vuelven a codificar al subirlas: se eliminan el EXIF (ubicación GPS del teléfono, modelo), XMP y datos añadidos; se aplica la orientación y se rechazan imágenes de más de 40 megapíxeles (bombas de descompresión).
+- El bloqueo por intentos fallidos se cuenta **por cuenta y equipo**: equivocarse a propósito con la cuenta de un compañero ya no le impide entrar desde su teléfono. Ante intentos desde muchos equipos se aplica una **demora creciente** (15 s, 30 s, 60 s…) en vez de un bloqueo.
+- Detrás de Caddy, la IP real del cliente se toma solo del proxy de confianza; una cabecera `X-Forwarded-For` falsificada se ignora.
+- CSP con `worker-src 'self'` y `manifest-src 'self'`.
+
+### Mantención
+- GitHub Actions actualizadas (fin del soporte de Node 20 en los *runners*); prueba E2E en **Chromium, Firefox y WebKit** en cada cambio.
+- `httpx` → `httpx2` en las pruebas y uvicorn sin WebSockets: la suite corre con las advertencias de obsolescencia tratadas como error.
+- Migración `008_mejoras_taller.sql` (instalaciones existentes: ver [docs/IMPLEMENTACION.md](docs/IMPLEMENTACION.md)).
+
+### Pruebas
+- 137 ejecuciones automatizadas (19 nuevas) y 24 pasos E2E (8 nuevos) en tres navegadores.
+
 ## 1.1.0 · 2026-12-03
 
 ### Nuevo

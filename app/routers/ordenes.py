@@ -127,6 +127,10 @@ def detalle(orden_id: int, usuario: Usuario = Depends(requiere(*TODOS)),
         (orden_id,)).fetchall()
     orden["etapas"] = conn.execute(
         """SELECT e.id, e.posicion, e.actividad, e.estado, e.area_id, a.nombre AS area,
+                  e.en_paralelo, e.traspaso_parcial,
+                  CASE WHEN e.estado = 'pendiente' THEN motivo_espera(e.id) END AS espera,
+                  e.estado <> 'completada' AND (e.estado <> 'pendiente' OR motivo_espera(e.id) IS NULL) AS disponible,
+                  unidades_recibidas(e.id) AS recibidas,
                   e.responsable_id, u.nombre AS responsable,
                   (SELECT coalesce(sum(p.buenas), 0)::int FROM registros_produccion p WHERE p.etapa_id = e.id) AS buenas,
                   (SELECT coalesce(sum(p.merma), 0)::int FROM registros_produccion p WHERE p.etapa_id = e.id) AS merma,
@@ -198,8 +202,11 @@ def mi_trabajo(usuario: Usuario = Depends(requiere(*OPERAN)),
     consulta = """
         SELECT e.id, e.posicion, e.actividad, e.estado, a.nombre AS area,
                o.id AS orden_id, o.codigo, o.cliente, o.descripcion, o.fecha_compromiso,
-               r.estado_diseno, r.siguiente_actividad, r.siguiente_area,
-               (r.etapa_actual_id = e.id) AS es_actual,
+               r.estado_diseno, sig.actividad AS siguiente_actividad, sig.area AS siguiente_area,
+               -- Disponible: ya empezó o la ruta permite iniciarla (secuencial, en paralelo o con traspaso).
+               (e.estado <> 'pendiente' OR motivo_espera(e.id) IS NULL) AS es_actual,
+               CASE WHEN e.estado = 'pendiente' THEN motivo_espera(e.id) END AS espera,
+               unidades_recibidas(e.id) AS recibidas, e.en_paralelo, e.traspaso_parcial,
                (SELECT coalesce(sum(p.buenas), 0)::int FROM registros_produccion p WHERE p.etapa_id = e.id) AS buenas,
                (SELECT coalesce(sum(p.merma), 0)::int FROM registros_produccion p WHERE p.etapa_id = e.id) AS merma,
                (SELECT coalesce(sum(l.cantidad), 0)::int FROM lineas_orden l WHERE l.orden_id = o.id) AS cantidad_total,
@@ -226,8 +233,14 @@ def mi_trabajo(usuario: Usuario = Depends(requiere(*OPERAN)),
                 ORDER BY (tipo_mime LIKE 'image/%%') DESC, id LIMIT 1) f ON true
             WHERE d.orden_id = o.id ORDER BY d.version DESC LIMIT 1
         ) dis ON true
+        -- Lo que sigue después de esta etapa: la primera que no corre en paralelo con ella.
+        LEFT JOIN LATERAL (
+            SELECT x.actividad, ax.nombre AS area FROM etapas_orden x JOIN areas ax ON ax.id = x.area_id
+            WHERE x.orden_id = o.id AND x.posicion > e.posicion AND NOT x.en_paralelo
+            ORDER BY x.posicion LIMIT 1
+        ) sig ON true
         WHERE e.estado <> 'completada' AND o.cierre IS NULL AND {filtro}
-        ORDER BY (r.etapa_actual_id = e.id) DESC, (e.estado = 'en_proceso') DESC,
+        ORDER BY (e.estado <> 'pendiente' OR motivo_espera(e.id) IS NULL) DESC, (e.estado = 'en_proceso') DESC,
                  (o.prioridad = 'urgente') DESC, o.fecha_compromiso NULLS LAST, e.posicion
         LIMIT 100"""
     asignadas = conn.execute(consulta.format(filtro="e.responsable_id = %s"), (usuario.id,)).fetchall()
@@ -243,6 +256,12 @@ def mi_trabajo(usuario: Usuario = Depends(requiere(*OPERAN)),
 @router.post("/ordenes", status_code=201)
 def crear(datos: OrdenNueva, usuario: Usuario = Depends(requiere(*CREAN_ORDENES)),
           conn: psycopg.Connection = Depends(conexion)) -> dict:
+    orden_id = insertar_orden(conn, datos, usuario)
+    return _orden_o_404(conn, orden_id)
+
+
+def insertar_orden(conn: psycopg.Connection, datos: OrdenNueva, usuario: Usuario, origen: str | None = None) -> int:
+    """Crea la orden con sus productos, materiales y la ruta modelo de su tipo de trabajo."""
     requiere_diseno = True if datos.requiere_diseno is None else datos.requiere_diseno
     plantilla = []
     if datos.tipo_trabajo_id is not None:
@@ -253,7 +272,8 @@ def crear(datos: OrdenNueva, usuario: Usuario = Depends(requiere(*CREAN_ORDENES)
         if datos.requiere_diseno is None:
             requiere_diseno = tipo["requiere_diseno"]
         plantilla = conn.execute(
-            "SELECT posicion, actividad, area_id FROM plantilla_etapas WHERE tipo_trabajo_id = %s ORDER BY posicion",
+            """SELECT posicion, actividad, area_id, en_paralelo, traspaso_parcial
+               FROM plantilla_etapas WHERE tipo_trabajo_id = %s ORDER BY posicion""",
             (tipo["id"],)).fetchall()
 
     orden_id = conn.execute(
@@ -269,18 +289,20 @@ def crear(datos: OrdenNueva, usuario: Usuario = Depends(requiere(*CREAN_ORDENES)
             (orden_id, linea.producto, linea.cantidad, Jsonb(linea.especificaciones)))
     for paso in plantilla:
         conn.execute(
-            "INSERT INTO etapas_orden (orden_id, posicion, actividad, area_id) VALUES (%s, %s, %s, %s)",
-            (orden_id, paso["posicion"], paso["actividad"], paso["area_id"]))
+            """INSERT INTO etapas_orden (orden_id, posicion, actividad, area_id, en_paralelo, traspaso_parcial)
+               VALUES (%s, %s, %s, %s, %s, %s)""",
+            (orden_id, paso["posicion"], paso["actividad"], paso["area_id"], paso["en_paralelo"], paso["traspaso_parcial"]))
     for m in datos.materiales:
         if m.etapa_id is not None:
-            raise HTTPException(422, "Al crear la orden los materiales son generales; asígnelos a una etapa después")
+            raise HTTPException(422, "Al crear la orden los materiales son generales; asígnalos a una etapa después")
         conn.execute(
             """INSERT INTO materiales_orden (orden_id, descripcion, cantidad, disponible, actualizado_por)
                VALUES (%s, %s, %s, %s, %s)""", (orden_id, m.descripcion, m.cantidad, m.disponible, usuario.id))
     auditar(conn, usuario.id, "crear", "orden", orden_id,
             {"codigo": datos.codigo, "lineas": len(datos.lineas), "etapas_plantilla": len(plantilla),
-             "prioridad": datos.prioridad, "materiales": len(datos.materiales)})
-    return _orden_o_404(conn, orden_id)
+             "prioridad": datos.prioridad, "materiales": len(datos.materiales),
+             **({"origen": origen} if origen else {})})
+    return orden_id
 
 
 @router.patch("/ordenes/{orden_id}")
@@ -311,10 +333,11 @@ def agregar_etapa(orden_id: int, datos: EtapaNueva, usuario: Usuario = Depends(r
     _validar_area(conn, datos.area_id)
     _validar_responsable(conn, datos.responsable_id)
     etapa = conn.execute(
-        """INSERT INTO etapas_orden (orden_id, posicion, actividad, area_id, responsable_id)
-           SELECT %s, coalesce(max(posicion), 0) + 10, %s, %s, %s FROM etapas_orden WHERE orden_id = %s
+        """INSERT INTO etapas_orden (orden_id, posicion, actividad, area_id, responsable_id, en_paralelo, traspaso_parcial)
+           SELECT %s, coalesce(max(posicion), 0) + 10, %s, %s, %s, %s, %s FROM etapas_orden WHERE orden_id = %s
            RETURNING id, posicion""",
-        (orden_id, datos.actividad, datos.area_id, datos.responsable_id, orden_id)).fetchone()
+        (orden_id, datos.actividad, datos.area_id, datos.responsable_id, datos.en_paralelo, datos.traspaso_parcial,
+         orden_id)).fetchone()
     auditar(conn, usuario.id, "agregar_etapa", "orden", orden_id,
             {"etapa_id": etapa["id"], "actividad": datos.actividad})
     return etapa
@@ -344,6 +367,14 @@ def editar_etapa(etapa_id: int, datos: EtapaCambio, usuario: Usuario = Depends(r
     elif datos.responsable_id is not None:
         _validar_responsable(conn, datos.responsable_id)
         cambios["responsable_id"] = datos.responsable_id
+    for forma in ("en_paralelo", "traspaso_parcial"):
+        if getattr(datos, forma) is not None:
+            cambios[forma] = getattr(datos, forma)
+    # Las dos formas se excluyen: activar una apaga la otra.
+    if cambios.get("en_paralelo"):
+        cambios["traspaso_parcial"] = False
+    elif cambios.get("traspaso_parcial"):
+        cambios["en_paralelo"] = False
     if not cambios:
         raise HTTPException(422, "No hay cambios")
     sets = ", ".join(f"{c} = %({c})s" for c in cambios)

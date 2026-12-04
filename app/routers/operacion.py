@@ -5,16 +5,22 @@ Las reglas que no pueden saltarse (orden cerrada, productos congelados al inicia
 solo en versiones por revisar) viven en la BD (migración 007); aquí se validan permisos y formato.
 """
 
+import io
 import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 import psycopg
 from psycopg.types.json import Jsonb
+import segno
 
 from ..db import auditar, conexion
+from ..imagenes import ImagenInvalida, procesar
 from ..modelos import Cierre, LineaCambio, LineaNueva, MaterialCambio, MaterialNuevo, Movimiento, NotaNueva
 from ..security import Usuario, requiere
 from .ordenes import CREAN_ORDENES, PLANIFICAN, REGISTRAN_DISENO, TODOS, _orden_o_404
+
+# Ven el original en alta resolución; el taller (operación) recibe la copia reducida.
+VEN_ORIGINAL = set(REGISTRAN_DISENO)
 
 router = APIRouter(prefix="/api", tags=["operación de la orden"])
 
@@ -63,7 +69,7 @@ def adjuntar_archivo(diseno_id: int, request: Request,
     """Sube una imagen (PNG, JPEG, WebP) o PDF de la versión de diseño. Cuerpo = bytes del archivo."""
     declarado = (request.headers.get("content-type") or "").split(";")[0].strip().lower()
     if declarado not in FIRMAS:
-        raise HTTPException(415, "Formato no admitido: use PNG, JPG, WebP o PDF")
+        raise HTTPException(415, "Formato no admitido: usa PNG, JPG, WebP o PDF")
     if not contenido:
         raise HTTPException(422, "El archivo está vacío")
     if len(contenido) > MAX_ARCHIVO:
@@ -71,21 +77,33 @@ def adjuntar_archivo(diseno_id: int, request: Request,
     if not FIRMAS[declarado](contenido):
         raise HTTPException(415, "El contenido no corresponde al formato declarado")
     nombre_final = _nombre_seguro(nombre, declarado)
-    archivo_id = conn.execute("SELECT adjuntar_archivo_diseno(%s, %s, %s, %s, %s) AS id",
-                              (diseno_id, usuario.id, nombre_final, declarado, contenido)).fetchone()["id"]
+    vista = None
+    if declarado != "application/pdf":
+        # Sin metadatos (ubicación GPS, cámara, autor) y con copia reducida para el taller.
+        try:
+            contenido, vista = procesar(contenido, declarado)
+        except ImagenInvalida as e:
+            raise HTTPException(415, str(e)) from e
+        if len(contenido) > MAX_ARCHIVO:
+            raise HTTPException(413, "La imagen supera 5 MB al guardarla; redúcela o usa JPG")
+    archivo_id = conn.execute("SELECT adjuntar_archivo_diseno(%s, %s, %s, %s, %s, %s) AS id",
+                              (diseno_id, usuario.id, nombre_final, declarado, contenido, vista)).fetchone()["id"]
     fila = conn.execute(
         """SELECT f.id, f.diseno_id, d.orden_id, f.nombre, f.tipo_mime, f.tamano, encode(f.sha256, 'hex') AS sha256
            FROM archivos_diseno f JOIN disenos d ON d.id = f.diseno_id WHERE f.id = %s""", (archivo_id,)).fetchone()
     auditar(conn, usuario.id, "adjuntar_archivo", "orden", fila["orden_id"],
             {"diseno_id": diseno_id, "archivo_id": archivo_id, "sha256": fila["sha256"], "tamano": fila["tamano"]})
-    return fila
+    return {**fila, "copia_taller": vista is not None}
 
 
 @router.get("/archivos/{archivo_id}")
-def ver_archivo(archivo_id: int, _: Usuario = Depends(requiere(*TODOS)),
+def ver_archivo(archivo_id: int, usuario: Usuario = Depends(requiere(*TODOS)),
                 conn: psycopg.Connection = Depends(conexion)) -> Response:
-    fila = conn.execute("SELECT nombre, tipo_mime, contenido, encode(sha256, 'hex') AS sha FROM archivos_diseno WHERE id = %s",
-                        (archivo_id,)).fetchone()
+    reducida = usuario.rol not in VEN_ORIGINAL
+    fila = conn.execute(
+        f"""SELECT nombre, tipo_mime, {'coalesce(vista, contenido)' if reducida else 'contenido'} AS contenido,
+                  encode(sha256, 'hex') || CASE WHEN %s AND vista IS NOT NULL THEN '-taller' ELSE '' END AS sha
+           FROM archivos_diseno WHERE id = %s""", (reducida, archivo_id)).fetchone()
     if fila is None:
         raise HTTPException(404, "Archivo no encontrado")
     nombre_ascii = re.sub(r"[^A-Za-z0-9._-]", "_", fila["nombre"])
@@ -99,6 +117,24 @@ def ver_archivo(archivo_id: int, _: Usuario = Depends(requiere(*TODOS)),
         "Cache-Control": "private, max-age=86400, immutable",
         "ETag": f'"{fila["sha"]}"',
     })
+
+
+# --------------------------------------------------------------------------- hoja de trabajo
+
+@router.get("/ordenes/{orden_id}/qr.svg")
+def codigo_qr(orden_id: int, request: Request, _: Usuario = Depends(requiere(*TODOS)),
+              conn: psycopg.Connection = Depends(conexion)) -> Response:
+    """Código QR de la hoja de trabajo impresa: al escanearlo se abre la orden en el sistema.
+
+    Solo contiene la dirección de la orden (ningún dato del cliente): quien lo escanee sin una
+    cuenta del taller llega a la pantalla de ingreso."""
+    _orden_o_404(conn, orden_id)
+    base = request.app.state.config.url_publica or str(request.base_url).rstrip("/")
+    salida = io.BytesIO()
+    segno.make(f"{base}/#/orden/{orden_id}", error="m").save(
+        salida, kind="svg", scale=6, border=2, dark="#111316", xmldecl=False, title=f"Orden {orden_id}")
+    return Response(salida.getvalue(), media_type="image/svg+xml",
+                    headers={"Cache-Control": "private, max-age=3600"})
 
 
 # --------------------------------------------------------------------------- notas
@@ -254,7 +290,7 @@ def tomar_etapa(etapa_id: int, usuario: Usuario = Depends(requiere("operacion"))
                 conn: psycopg.Connection = Depends(conexion)) -> dict:
     """El operario toma una etapa sin responsable de su propia área, sin esperar a coordinación."""
     if usuario.area_id is None:
-        raise HTTPException(409, "Su cuenta no tiene área asignada; pida a administración que la defina")
+        raise HTTPException(409, "Tu cuenta no tiene área asignada; pide a administración que la defina")
     # Una sola sentencia condicional: si dos personas la toman a la vez, solo una lo logra.
     fila = conn.execute(
         """UPDATE etapas_orden e SET responsable_id = %(u)s
@@ -264,6 +300,6 @@ def tomar_etapa(etapa_id: int, usuario: Usuario = Depends(requiere("operacion"))
            RETURNING e.id, e.orden_id, e.actividad""",
         {"u": usuario.id, "id": etapa_id, "area": usuario.area_id}).fetchone()
     if fila is None:
-        raise HTTPException(409, "La etapa ya tiene responsable o no pertenece a su área")
+        raise HTTPException(409, "La etapa ya tiene responsable o no pertenece a tu área")
     auditar(conn, usuario.id, "tomar_etapa", "orden", fila["orden_id"], {"etapa_id": etapa_id, "actividad": fila["actividad"]})
     return fila

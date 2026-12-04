@@ -24,6 +24,7 @@ GRUPOS = {
     "CP-CAR": "Carga, estrés y volumen",
     "CP-IND": "Indicadores de gestión",
     "CP-PRI": "Protección de datos personales (Ley 21.719)",
+    "CP-MEJ": "Versión 1.2: imágenes, hoja con QR, rutas en paralelo, rutas modelo, importación, avisos, acceso y app instalable",
 }
 
 
@@ -38,6 +39,9 @@ def main() -> None:
     por_grupo = defaultdict(list)
     for c in casos:
         por_grupo[c["id"].rsplit("-", 1)[0]].append(c)
+    sin_grupo = set(por_grupo) - set(GRUPOS)
+    if sin_grupo:  # un grupo nuevo que no se agregue aquí quedaría fuera del registro sin aviso
+        raise SystemExit(f"Grupos de prueba sin nombre en GRUPOS: {', '.join(sorted(sin_grupo))}")
 
     out = [
         "# Registro de ejecución de pruebas",
@@ -92,6 +96,17 @@ def main() -> None:
             estado = "✅ Aprobada" if x["resultado"] == "APROBADA" else "❌ Fallida"
             out.append(f"| {x['id']} | {celda(x['descripcion'])} | {celda(x['esperado'])} | {celda(x['obtenido'])} | "
                        f"{estado} | {x['duracion_s']:.2f} s |")
+
+    otros = sorted((RAIZ / "evidencia").glob("e2e-*.json"))
+    if otros:
+        out += ["", "### Otros navegadores", "", "Mismos pasos, cada uno con la base de demostración recién creada.", "",
+                "| Navegador | Fecha | Pasos aprobados | Errores de JavaScript | Pasos fallidos |", "|---|---|---:|---:|---|"]
+        for ruta in otros:
+            e = json.loads(ruta.read_text(encoding="utf-8"))
+            ok = sum(x["resultado"] == "APROBADA" for x in e["pasos"])
+            fallidos = ", ".join(x["id"] for x in e["pasos"] if x["resultado"] != "APROBADA") or "—"
+            out.append(f"| {celda(e['navegador'])} | {e['ejecutado_en']} | {ok}/{len(e['pasos'])} | "
+                       f"{len(e['errores_javascript'])} | {fallidos} |")
 
     DESTINO.write_text("\n".join(out) + "\n", encoding="utf-8")
     print(f"{DESTINO.relative_to(RAIZ)}: {len(casos)} ejecuciones ({conteo.get('APROBADA', 0)} aprobadas)")

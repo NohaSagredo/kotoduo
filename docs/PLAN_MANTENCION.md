@@ -32,13 +32,13 @@ Este plan asegura que el sistema siga funcionando, seguro y útil para el taller
 | **Correctivo** | Corregir fallas de funcionamiento | Reporte de un usuario, prueba fallida, error en registros | AUD-09: una acción quedaba sin terminar si dos animaciones se cruzaban; se corrigió con una prueba E2E que lo cubre. |
 | **Preventivo** | Evitar fallas antes de que ocurran | Calendario (sección 4) | Respaldo diario y verificación semanal de la restauración; revisión de cuentas inactivas. |
 | **Adaptativo** | Ajustar el sistema a cambios del entorno: leyes, dependencias, infraestructura | Nueva versión de una dependencia, cambio legal, cambio de servidor | AUD-07: actualización de FastAPI/Starlette por 7 vulnerabilidades publicadas; aviso de privacidad y exportación de datos por la Ley 21.719. |
-| **Perfectivo** | Mejorar o agregar funciones según el uso | Solicitudes de coordinación, indicadores de uso | Vista de indicadores (v1.1.0); próximas mejoras en la sección 9. |
+| **Perfectivo** | Mejorar o agregar funciones según el uso | Solicitudes de coordinación, indicadores de uso | Vista de indicadores (v1.1.0); hoja con QR, rutas en paralelo, rutas modelo, importación, avisos, app instalable y HTTPS (v1.2.0); próximas mejoras en la sección 9. |
 
 ## 4. Calendario de tareas
 
 | Frecuencia | Tarea | Responsable | Herramienta | Tiempo estimado |
 |---|---|---|---|---|
-| **Cada cambio** | Pruebas automatizadas (118) y construcción de la imagen Docker; no se instala nada en rojo | Automático | GitHub Actions | 0 (≈ 3 min de máquina) |
+| **Cada cambio** | Pruebas automatizadas (137), E2E en Chromium, Firefox y WebKit, y construcción de la imagen Docker; no se instala nada en rojo | Automático | GitHub Actions | 0 (≈ 3 min de máquina) |
 | **Diaria (21:00)** | Respaldo de la base de datos, comprobado y con retención de 30 días | Automático | `scripts/respaldo.sh` + cron | 0 |
 | **Diaria** | El sistema responde al abrir la jornada (`/api/salud`) | Coordinación | Navegador | 1 min |
 | **Semanal (lunes)** | Restauración automática del último respaldo en una base temporal | Automático | `scripts/respaldo.sh verificar` | 0 |
@@ -131,14 +131,13 @@ Los respaldos contienen datos personales y no van cifrados: la carpeta `respaldo
 
 | Prioridad | Mejora | Fundamento | Esfuerzo estimado |
 |---|---|---|---|
-| Alta | Piloto de 2 semanas con operarios reales midiendo consultas a la encargada, detenciones y merma | La autonomía del trabajador es el criterio de éxito; los indicadores ya lo miden | 2 semanas de acompañamiento |
-| Alta | Importar los trabajos vigentes del Excel | Reemplazar el Excel sin digitar de nuevo | 16 h |
-| Media | Avisos cuando una etapa queda disponible o se detiene | Menos dependencia de la presencia física | 24 h |
-| Media | Configurar tipos de trabajo y rutas desde Administración | Hoy se cargan por migración | 16 h |
-| Media | Exportar los indicadores a planilla | Reuniones de gestión | 6 h |
-| Baja | Hoja de trabajo imprimible con código QR | Ubicar la ficha en segundos desde el mesón | 12 h |
-| Baja | Etapas paralelas y traspaso parcial de unidades | Pregunta abierta del diseño | 40 h |
-| Baja | Pruebas E2E en Firefox y Safari móvil | Ampliar la cobertura de navegadores | 8 h |
+| Alta | Piloto de 4 semanas (2 de línea base, 2 con operarios) según [PILOTO.md](PILOTO.md) | La autonomía del trabajador es el criterio de éxito; `scripts/comparar_piloto.py` lo mide | 4 semanas de acompañamiento |
+| Alta | Dominio propio y certificado de Let's Encrypt | Los teléfonos dejan de instalar la autoridad local | 2 h (más el trámite del dominio) |
+| Media | Avisos por correo o WhatsApp Business | Para quien no tiene la app abierta ni instalada | 16 h |
+| Media | Imágenes de diseño en almacenamiento de objetos (S3) | Respaldos más livianos con volumen alto | 16 h |
+| Baja | Código de orden sugerido y duplicar una orden | Ahorro de digitación | 6 h |
+
+Hechas en 1.2.0: importación desde la planilla, avisos, rutas modelo desde Administración, indicadores en planilla, hoja de trabajo con QR, etapas en paralelo y traspaso parcial, E2E en Firefox y WebKit, HTTPS local.
 
 ## 10. Recursos
 

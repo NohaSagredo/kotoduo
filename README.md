@@ -1,6 +1,6 @@
 # Kotoduo · Control de producción
 
-[![Pruebas](https://github.com/NohaSagredo/kotoduo/actions/workflows/pruebas.yml/badge.svg)](https://github.com/NohaSagredo/kotoduo/actions/workflows/pruebas.yml) · versión 1.1.0 · [novedades](CHANGELOG.md)
+[![Pruebas](https://github.com/NohaSagredo/kotoduo/actions/workflows/pruebas.yml/badge.svg)](https://github.com/NohaSagredo/kotoduo/actions/workflows/pruebas.yml) · versión 1.2.0 · [novedades](CHANGELOG.md)
 
 Aplicación web adaptable a teléfonos para que cada trabajador de Kotoduo sepa **qué trabajo le toca, en qué etapa está cada orden y cuál es la actividad y el área siguiente**, sin depender de la presencia de la encargada de producción.
 
@@ -8,13 +8,13 @@ Aplicación web adaptable a teléfonos para que cada trabajador de Kotoduo sepa 
 
 | Perfil | Puede |
 |---|---|
-| **Ventas** | Registrar órdenes (normales o urgentes) con productos, especificaciones y materiales necesarios (sin contactos ni montos); elegir el tipo de trabajo que carga la ruta; registrar versiones de diseño **con su imagen o PDF**; corregir productos mientras no comience la producción; registrar la **entrega**. |
+| **Ventas** | Registrar órdenes (normales o urgentes) con productos, especificaciones y materiales necesarios (sin contactos ni montos); elegir el tipo de trabajo que carga la ruta; registrar versiones de diseño **con su imagen o PDF**; corregir productos mientras no comience la producción; registrar la **entrega**; **importar** los trabajos vigentes desde la planilla Excel (CSV) con revisión fila por fila. |
 | **Diseño** | Revisar la bandeja de diseños **viendo la imagen** y aprobar o pedir corrección con observaciones. Sin aprobación, producción queda bloqueada. |
-| **Coordinación** | Ver el tablero (en proceso, detenidas con su causa y hace cuánto, atrasadas, urgentes, listas para entregar), ajustar y **reordenar** rutas, asignar responsables, marcar **materiales** disponibles, operar cualquier etapa, **entregar o anular** órdenes. Revisar los **indicadores** del taller. |
-| **Operación** | Ver "Mi trabajo" con la **imagen del diseño** que debe producir: iniciar, detener con tipo de impedimento y motivo, reanudar y completar etapas; registrar unidades buenas y merma; **tomar** trabajo sin responsable de su área; al terminar ve la actividad y el área siguientes. |
-| **Administración** | Crear y desactivar cuentas, cambiar perfiles, gestionar áreas, revisar la bitácora de auditoría, ver los indicadores y **exportar los datos personales** de una persona cuando los pida. |
+| **Coordinación** | Ver el tablero (en proceso, detenidas con su causa y hace cuánto, atrasadas, urgentes, listas para entregar), ajustar y **reordenar** rutas, asignar responsables, marcar **materiales** disponibles, operar cualquier etapa, **entregar o anular** órdenes; poner etapas **en paralelo** o con **traspaso parcial** de unidades; imprimir la **hoja de trabajo con código QR**. Revisar los **indicadores** del taller y descargarlos para Excel. |
+| **Operación** | Ver "Mi trabajo" con la **imagen del diseño** que debe producir: iniciar, detener con tipo de impedimento y motivo, reanudar y completar etapas; registrar unidades buenas y merma; **tomar** trabajo sin responsable de su área; al terminar ve la actividad y el área siguientes. Recibe **avisos** cuando una etapa suya queda disponible. |
+| **Administración** | Crear y desactivar cuentas, cambiar perfiles, gestionar áreas, definir los **tipos de trabajo y sus rutas modelo**, revisar la bitácora de auditoría, ver los indicadores y **exportar los datos personales** de una persona cuando los pida. |
 
-Todos los perfiles consultan el estado de cualquier orden y su historial (quién, cuándo y por qué), y dejan **notas** en la orden para avisarse entre áreas.
+Todos los perfiles consultan el estado de cualquier orden y su historial (quién, cuándo y por qué), dejan **notas** en la orden para avisarse entre áreas y reciben **avisos** de lo que les toca (en la campana y, con HTTPS, como notificación del teléfono). La app se **instala** en el teléfono y abre aunque se corte la red, avisando que lo que se ve puede no estar al día.
 
 **Indicadores del taller:** cumplimiento de entregas, días del ingreso a la entrega, merma por área, causas de detención y dónde se demora el trabajo (espera, trabajo y detención por área), calculados con lo que ya se registra al trabajar. Cada gráfico trae su tabla de datos.
 
@@ -35,6 +35,14 @@ docker compose exec -T db psql -U kotoduo -d kotoduo -v ON_ERROR_STOP=1 < databa
 ```
 
 Abrir <http://localhost:8000>. Desde un teléfono en la misma red: `http://<IP-del-equipo>:8000`.
+
+Con **HTTPS en la red del taller** (necesario para instalar la app y recibir notificaciones en el teléfono):
+
+```bash
+scripts/https_local.sh 192.168.1.50      # IP fija del equipo; exporta kotoduo-autoridad-local.crt para instalar en los teléfonos
+```
+
+Cuando Kotoduo tenga dominio propio basta con `SITIO=taller.kotoduo.cl` y `TLS=correo@kotoduo.cl` en `.env` (certificado de Let's Encrypt). Ver [docs/IMPLEMENTACION.md](docs/IMPLEMENTACION.md).
 
 ### Opción B · Sin Docker (PostgreSQL embebido)
 
@@ -67,9 +75,9 @@ En producción no se carga la demostración: `python -m app.cli crear-admin --id
 ## Pruebas
 
 ```bash
-uv run pytest                                  # 118 casos: funcionales, borde, seguridad, BD, concurrencia, carga, indicadores y privacidad
+uv run pytest                                  # 137 casos: funcionales, borde, seguridad, BD, concurrencia, carga, indicadores, privacidad y v1.2
 uv run python scripts/generar_registro.py      # actualiza docs/REGISTRO_PRUEBAS.md
-uv run --script scripts/prueba_e2e.py          # 16 pasos con navegador real (requiere el servidor local)
+uv run --script scripts/prueba_e2e.py          # 24 pasos con navegador real (requiere el servidor local; NAVEGADOR=firefox|webkit)
 uvx pip-audit -r requirements.txt              # vulnerabilidades conocidas en las dependencias
 ```
 
@@ -121,7 +129,7 @@ evidencia/           resultados.json y e2e.json de la última ejecución; seguri
 - [Seguridad](docs/SEGURIDAD.md)
 - [Plan de pruebas](docs/PLAN_PRUEBAS.md) · [Registro de ejecución](docs/REGISTRO_PRUEBAS.md)
 - [Resultados, discrepancias y recomendaciones](docs/RESULTADOS_Y_RECOMENDACIONES.md)
-- [Plan de mantención](docs/PLAN_MANTENCION.md) · [Novedades por versión](CHANGELOG.md)
+- [Plan de mantención](docs/PLAN_MANTENCION.md) · [Piloto en el taller](docs/PILOTO.md) · [Novedades por versión](CHANGELOG.md)
 - [Trabajo en equipo](docs/EQUIPO.md)
 
 ## Créditos

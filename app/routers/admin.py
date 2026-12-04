@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 import psycopg
 
 from ..db import auditar, conexion
-from ..modelos import AreaCambio, AreaNueva, UsuarioCambio, UsuarioNuevo
+from ..modelos import AreaCambio, AreaNueva, EtapaModelo, TipoTrabajoCambio, TipoTrabajoNuevo, UsuarioCambio, UsuarioNuevo
 from ..security import Usuario, hash_password, requiere, usuario_actual
 
 router = APIRouter(prefix="/api", tags=["catálogos y administración"])
@@ -27,7 +27,9 @@ def tipos(_: Usuario = Depends(usuario_actual), conn: psycopg.Connection = Depen
     return conn.execute(
         """SELECT t.id, t.codigo, t.nombre, t.requiere_diseno,
                   coalesce(json_agg(json_build_object('posicion', p.posicion, 'actividad', p.actividad,
-                                                      'area', a.nombre) ORDER BY p.posicion)
+                                                      'area', a.nombre, 'area_id', p.area_id,
+                                                      'en_paralelo', p.en_paralelo,
+                                                      'traspaso_parcial', p.traspaso_parcial) ORDER BY p.posicion)
                            FILTER (WHERE p.id IS NOT NULL), '[]') AS etapas
            FROM tipos_trabajo t
            LEFT JOIN plantilla_etapas p ON p.tipo_trabajo_id = t.id
@@ -85,7 +87,7 @@ def editar_usuario(usuario_id: int, datos: UsuarioCambio, admin: Usuario = Depen
                    conn: psycopg.Connection = Depends(conexion)) -> dict:
     _usuario(conn, usuario_id)
     if usuario_id == admin.id and (datos.activo is False or (datos.rol and datos.rol != "administracion")):
-        raise HTTPException(409, "No puede desactivar ni quitar el rol de administración a su propia cuenta")
+        raise HTTPException(409, "No puedes desactivar ni quitar el rol de administración a tu propia cuenta")
 
     cambios: dict = {}
     if datos.nombre is not None:
@@ -144,6 +146,71 @@ def auditoria(limite: int = Query(default=100, ge=1, le=500), _: Usuario = Depen
         """SELECT au.id, au.ocurrido_en, au.accion, au.entidad, au.entidad_id, au.detalle, u.nombre AS actor
            FROM auditoria au LEFT JOIN usuarios u ON u.id = au.actor_id
            ORDER BY au.ocurrido_en DESC, au.id DESC LIMIT %s""", (limite,)).fetchall()
+
+
+# --------------------------------------------------------------------------- tipos de trabajo y rutas modelo
+
+def _tipo(conn: psycopg.Connection, tipo_id: int) -> dict:
+    fila = conn.execute(
+        """SELECT t.id, t.codigo, t.nombre, t.requiere_diseno, t.activo,
+                  (SELECT count(*)::int FROM ordenes_trabajo o WHERE o.tipo_trabajo_id = t.id) AS ordenes,
+                  coalesce((SELECT json_agg(json_build_object('posicion', p.posicion, 'actividad', p.actividad,
+                                                              'area_id', p.area_id, 'area', a.nombre,
+                                                              'en_paralelo', p.en_paralelo,
+                                                              'traspaso_parcial', p.traspaso_parcial) ORDER BY p.posicion)
+                            FROM plantilla_etapas p JOIN areas a ON a.id = p.area_id
+                            WHERE p.tipo_trabajo_id = t.id), '[]') AS etapas
+           FROM tipos_trabajo t WHERE t.id = %s""", (tipo_id,)).fetchone()
+    if fila is None:
+        raise HTTPException(404, "Tipo de trabajo no encontrado")
+    return fila
+
+
+def _guardar_ruta(conn: psycopg.Connection, tipo_id: int, etapas: list[EtapaModelo]) -> None:
+    activas = {r["id"] for r in conn.execute("SELECT id FROM areas WHERE activa").fetchall()}
+    if any(e.area_id not in activas for e in etapas):
+        raise HTTPException(422, "Cada etapa debe ir a un área activa")
+    conn.execute("DELETE FROM plantilla_etapas WHERE tipo_trabajo_id = %s", (tipo_id,))
+    for i, e in enumerate(etapas):
+        # La primera etapa empieza con la orden: no puede ir en paralelo ni esperar unidades.
+        conn.execute(
+            """INSERT INTO plantilla_etapas (tipo_trabajo_id, posicion, actividad, area_id, en_paralelo, traspaso_parcial)
+               VALUES (%s, %s, %s, %s, %s, %s)""",
+            (tipo_id, (i + 1) * 10, e.actividad, e.area_id, e.en_paralelo and i > 0, e.traspaso_parcial and i > 0))
+
+
+@router.get("/admin/tipos-trabajo")
+def listar_tipos(_: Usuario = Depends(solo_admin), conn: psycopg.Connection = Depends(conexion)) -> list[dict]:
+    ids = conn.execute("SELECT id FROM tipos_trabajo ORDER BY activo DESC, nombre").fetchall()
+    return [_tipo(conn, r["id"]) for r in ids]
+
+
+@router.post("/admin/tipos-trabajo", status_code=201)
+def crear_tipo(datos: TipoTrabajoNuevo, admin: Usuario = Depends(solo_admin),
+               conn: psycopg.Connection = Depends(conexion)) -> dict:
+    tipo_id = conn.execute("INSERT INTO tipos_trabajo (codigo, nombre, requiere_diseno) VALUES (%s, %s, %s) RETURNING id",
+                           (datos.codigo, datos.nombre, datos.requiere_diseno)).fetchone()["id"]
+    _guardar_ruta(conn, tipo_id, datos.etapas)
+    auditar(conn, admin.id, "crear", "tipo_trabajo", tipo_id, {"codigo": datos.codigo, "etapas": len(datos.etapas)})
+    return _tipo(conn, tipo_id)
+
+
+@router.patch("/admin/tipos-trabajo/{tipo_id}")
+def editar_tipo(tipo_id: int, datos: TipoTrabajoCambio, admin: Usuario = Depends(solo_admin),
+                conn: psycopg.Connection = Depends(conexion)) -> dict:
+    """Cambia nombre, diseño, estado o la ruta modelo. Las órdenes ya creadas conservan su ruta."""
+    _tipo(conn, tipo_id)
+    cambios = {k: v for k, v in datos.model_dump(exclude_unset=True, exclude={"etapas"}).items() if v is not None}
+    if not cambios and datos.etapas is None:
+        raise HTTPException(422, "No hay cambios")
+    if cambios:
+        sets = ", ".join(f"{c} = %({c})s" for c in cambios)  # columnas de un modelo cerrado (extra="forbid")
+        conn.execute(f"UPDATE tipos_trabajo SET {sets} WHERE id = %(id)s", {**cambios, "id": tipo_id})
+    if datos.etapas is not None:
+        _guardar_ruta(conn, tipo_id, datos.etapas)
+    auditar(conn, admin.id, "editar", "tipo_trabajo", tipo_id,
+            {**cambios, **({"etapas": len(datos.etapas)} if datos.etapas is not None else {})})
+    return _tipo(conn, tipo_id)
 
 
 # --------------------------------------------------------------------------- datos personales

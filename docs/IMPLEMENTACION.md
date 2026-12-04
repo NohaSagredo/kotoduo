@@ -19,6 +19,7 @@ Guía para instalar Kotoduo desde cero, repetir la instalación y mantenerla.
 
 - La API **nunca** usa la cuenta propietaria del esquema; usa `kotoduo_app`, que no puede cambiar estados de etapas, insertar historial ni aprobar diseños directamente (solo mediante funciones auditadas).
 - La base solo escucha en `127.0.0.1` del equipo anfitrión; los teléfonos solo llegan a la API.
+- Con HTTPS (perfil `https` de Compose), **Caddy** recibe a los teléfonos en los puertos 80/443 y reenvía a la API, que entonces solo escucha en `127.0.0.1:8000` del equipo. La API confía en las cabeceras de reenvío únicamente desde la IP fija de Caddy (`172.30.70.10`).
 - El despliegue en la nube previsto (Amazon RDS + EC2 detrás de HTTPS) usa la misma imagen y las mismas migraciones; solo cambia `DATABASE_URL` y `COOKIE_SECURE=true`.
 
 ## 2. Requisitos
@@ -27,7 +28,7 @@ Guía para instalar Kotoduo desde cero, repetir la instalación y mantenerla.
 |---|---|
 | A · Docker | Docker Engine 24+ con Compose v2. En Linux, el usuario debe pertenecer al grupo `docker` o usar `sudo`. |
 | B · Local | [uv](https://docs.astral.sh/uv/) 0.5+ (instala Python 3.12 y las dependencias). Linux o macOS. |
-| Pruebas E2E/capturas | Chromium (variable `CHROMIUM` si no está en `~/.local/bin/chromium`). |
+| Pruebas E2E/capturas | Chromium (variable `CHROMIUM` si no está en `~/.local/bin/chromium`). Para Firefox o WebKit: `uv run --with playwright==1.52.0 playwright install firefox webkit` y `NAVEGADOR=firefox`. En GitHub se prueban los tres en cada cambio. |
 
 ## 3. Instalación con Docker (opción A)
 
@@ -64,11 +65,23 @@ Guía para instalar Kotoduo desde cero, repetir la instalación y mantenerla.
 
 4. **Verificar.**
    ```bash
-   curl http://localhost:8000/api/salud      # {"estado":"ok","version":"1.1.0"}
+   curl http://localhost:8000/api/salud      # {"estado":"ok","version":"1.2.0"}
    ```
    Abrir <http://localhost:8000> e ingresar. La documentación de la API está en <http://localhost:8000/api/docs>.
 
-5. **Acceso desde teléfonos.** Conectar el teléfono a la misma red Wi-Fi, obtener la IP del equipo (`ip addr` / `ipconfig`) y abrir `http://<IP>:8000`. Si no carga, permitir el puerto 8000 en el cortafuegos del equipo. En Chrome/Android se puede "Agregar a la pantalla principal".
+5. **Acceso desde teléfonos.** Conectar el teléfono a la misma red Wi-Fi, obtener la IP del equipo (`ip addr` / `ipconfig`) y abrir `http://<IP>:8000`. Si no carga, permitir el puerto 8000 en el cortafuegos del equipo. Para instalar la app y recibir notificaciones el teléfono exige HTTPS (paso 6).
+
+6. **HTTPS en la red del taller (recomendado).** Con la IP fija del equipo:
+   ```bash
+   scripts/https_local.sh 192.168.1.50
+   ```
+   El script completa `.env` (`SITIO`, `SNI`, `TLS=internal`, `COOKIE_SECURE=true`, `API_HOST=127.0.0.1`, `URL_PUBLICA`), levanta Caddy con `docker compose --profile https up -d`, comprueba la conexión y exporta `kotoduo-autoridad-local.crt`. Ese certificado se instala **una vez** en cada teléfono:
+   - Android: Ajustes → Seguridad → Cifrado y credenciales → Instalar un certificado → Certificado de CA.
+   - iPhone: abrir el archivo, instalar el perfil en Ajustes y activar la confianza total en Ajustes → General → Información → Ajustes de confianza de certificados.
+
+   Luego se entra con `https://192.168.1.50` (el puerto 80 redirige a https). La conexión lleva HSTS, la cookie de sesión sale solo por HTTPS y la IP real del teléfono queda en la bitácora.
+
+   **Con dominio propio** (cuando el servidor tenga nombre público, p. ej. `taller.kotoduo.cl`): en `.env`, `SITIO=taller.kotoduo.cl`, `SNI=taller.kotoduo.cl`, `TLS=<correo de contacto>`, `URL_PUBLICA=https://taller.kotoduo.cl`, y abrir los puertos 80 y 443 del router hacia el equipo. Caddy obtiene y renueva solo el certificado de Let's Encrypt; los teléfonos no necesitan instalar nada.
 
 ### Operación habitual
 
@@ -81,12 +94,17 @@ Guía para instalar Kotoduo desde cero, repetir la instalación y mantenerla.
 | Respaldo (comprobado, con retención de 30 días) | `scripts/respaldo.sh` → `respaldos/kotoduo-AAAAMMDD-HHMM.dump`; programarlo a diario con cron ([plan de mantención](PLAN_MANTENCION.md), sección 7) |
 | Probar la restauración | `scripts/respaldo.sh verificar` (restaura el último respaldo en una base temporal y cuenta las órdenes) |
 | Restaurar | `docker compose exec -T db pg_restore -U kotoduo -d kotoduo --clean < respaldo.dump` |
+| Pasar a HTTPS / ver Caddy | `scripts/https_local.sh <IP>` / `docker compose --profile https logs -f caddy` |
 | Nueva migración en una base existente | `docker compose exec -T db psql -U kotoduo -d kotoduo -v ON_ERROR_STOP=1 < database/migrations/00X_nombre.sql` |
 | Borrar todo y partir de cero | `docker compose down -v` (elimina el volumen de datos) |
 
 > Esta instalación se verifica en cada cambio en GitHub (`.github/workflows/pruebas.yml`: construye la imagen, levanta ambos contenedores y carga la demostración) y se probó completa el 03-dic-2026: construcción, migraciones, demostración, historial, respaldo y restauración (52 órdenes restauradas).
 
 > Las migraciones se aplican automáticamente **solo** con un volumen vacío. En una base existente, cada migración nueva se aplica una vez, en orden, con el comando de la tabla.
+
+**Actualizar de 1.1 a 1.2:** respaldo (`scripts/respaldo.sh`), luego
+`docker compose exec -T db psql -U kotoduo -d kotoduo -v ON_ERROR_STOP=1 < database/migrations/008_mejoras_taller.sql`
+y `docker compose up -d --build api`. Las rutas existentes siguen funcionando igual (todas las etapas quedan secuenciales) y las imágenes ya subidas se muestran al taller en su tamaño original hasta que se suba una versión nueva.
 
 ## 4. Instalación sin Docker (opción B)
 
@@ -126,6 +144,7 @@ Opciones: `--reiniciar` (borra la base local y la recrea, útil antes de una dem
 | `005_indice_rol_usuarios.sql` | Índice faltante detectado por la prueba CP-BD-06. |
 | `006_registro_produccion.sql` | Unidades buenas y merma por etapa (función `registrar_produccion`, solo inserción). |
 | `007_operacion_completa.sql` | Archivos de diseño (imagen/PDF con SHA-256), prioridad, entrega y anulación, notas, materiales que bloquean el inicio, categoría de la detención, productos congelados al iniciar. |
+| `008_mejoras_taller.sql` | Copia reducida de las imágenes para el taller; rutas modelo editables (permisos de administración); etapas en paralelo y traspaso parcial (funciones `motivo_espera`, `unidades_recibidas`, `inicio_grupo`), con las reglas en `cambiar_estado_etapa` y `registrar_produccion`. |
 
 Regla del equipo: una migración aplicada **no se edita**; los cambios van en una migración nueva.
 
@@ -137,6 +156,9 @@ Regla del equipo: una migración aplicada **no se edita**; los cambios van en un
 | `Definir POSTGRES_PASSWORD en .env` | Falta `.env` o la variable. | Paso 3.1. |
 | `api` reinicia en bucle con `password authentication failed` | Se cambió `APP_DB_PASSWORD` después de crear el volumen. | `docker compose down -v` y volver a iniciar, o `ALTER ROLE kotoduo_app PASSWORD '...'`. |
 | El login no mantiene la sesión | `COOKIE_SECURE=true` usando `http://`. | Usar HTTPS o `COOKIE_SECURE=false` en red local. |
-| "Demasiados intentos fallidos" | Bloqueo de 15 minutos por fuerza bruta. | Esperar, o como propietario: `DELETE FROM kotoduo.intentos_acceso WHERE NOT exitoso;` |
+| "Demasiados intentos fallidos" | 5 fallos de esa cuenta desde ese mismo equipo (15 min), 30 fallos desde una IP, o demora creciente tras 10 fallos desde equipos distintos. | Esperar el tiempo indicado, o como propietario: `DELETE FROM kotoduo.intentos_acceso WHERE NOT exitoso;` |
+| El teléfono dice "La conexión no es privada" | No tiene instalado el certificado de la autoridad local. | Instalar `kotoduo-autoridad-local.crt` (paso 3.6). |
+| `https://<IP>` falla con error de TLS | `SNI` no coincide con la IP con que se entra. | `scripts/https_local.sh <IP>` de nuevo con la IP correcta. |
+| No aparece "Instalar app" ni las notificaciones | Se entra por `http://<IP>:8000`. | Entrar por `https://<IP>` (paso 3.6). |
 | El teléfono no abre la app | Cortafuegos o red distinta. | Misma Wi-Fi, abrir el puerto 8000, usar la IP del equipo. |
 | `servidor_local.py`: "La ruta de datos no puede tener espacios" | `KOTODUO_DATOS_LOCALES` apunta a una ruta con espacios. | Usar una ruta sin espacios. |

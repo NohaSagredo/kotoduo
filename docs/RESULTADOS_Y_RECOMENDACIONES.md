@@ -4,13 +4,15 @@
 
 | Criterio de aceptación (plan §8) | Esperado | Obtenido (última ejecución) | Cumple |
 |---|---|---|:-:|
-| Casos automatizados | 100 % aprobados | 118/118 aprobados | ✅ |
+| Casos automatizados | 100 % aprobados | 137/137 aprobados (0 advertencias; las de obsolescencia se tratan como error) | ✅ |
 | Matriz de permisos | 0 operaciones fuera de atribución | 9/9 combinaciones con el código esperado; 403 en todas las no permitidas | ✅ |
 | Concurrencia (10 inicios simultáneos de la misma etapa) | 1 aceptado, 9 rechazados, 1 evento | 200 ×1, 409 ×9, 1 evento en historial | ✅ |
 | Estrés de lectura (20 usuarios, 400 solicitudes) | 100 % OK; p95 < 1 s | 400/400 OK; p50 ≈ 60 ms; p95 ≈ 81 ms; ≈ 320 solicitudes/s | ✅ |
 | Estrés de escritura (100 órdenes en paralelo) | 100 % creadas; p95 < 2 s | 100/100; p95 ≈ 41 ms | ✅ |
 | Volumen (5.000 órdenes / 20.000 etapas) | < 1,5 s por consulta | búsqueda 11 ms · filtro 92 ms · indicadores 89 ms · detalle 8 ms | ✅ |
-| Interfaz E2E (navegador real) | 16/16 pasos; 0 errores JS ni bloqueos de CSP | 16/16; 0 errores JS ni bloqueos de CSP | ✅ |
+| Interfaz E2E (navegador real) | 24/24 pasos en cada navegador; 0 errores JS ni bloqueos de CSP | Chromium 24/24 y Firefox 24/24, 0 errores JS ni bloqueos de CSP; WebKit en GitHub en cada cambio | ✅ |
+| HTTPS local (Caddy) | HSTS, redirección, cookie `Secure`, IP real | HTTP/2 con HSTS; 80 → 308; cookie `Secure`; `X-Forwarded-For` falsificado ignorado (tras corregir MEJ-01) | ✅ |
+| Indicadores tras etapas en paralelo (migración 008) | Mismas cifras con rutas secuenciales | 81,4 % a tiempo, 4,6 días, 2,5 % merma, 27 detenciones y Confección 15,5 h de espera: idénticas a 1.1.0 | ✅ |
 | Indicadores consistentes | Series de cada gráfico = cifras del resumen | entregas, merma y detenciones cuadran (CP-IND-02) | ✅ |
 | Dependencias | 0 vulnerabilidades conocidas | 0 en 27 paquetes (`pip-audit`), tras corregir AUD-07 | ✅ |
 | Escaneo OWASP ZAP | 0 fallos | 0 fallos, 65 controles aprobados, 3 avisos informativos | ✅ |
@@ -55,12 +57,24 @@ Primera aplicación del [plan de mantención](PLAN_MANTENCION.md): auditoría de
 | AUD-08 | Escaneo OWASP ZAP sin observaciones de configuración | Aviso "Cross-Origin-Embedder-Policy ausente" en 7 respuestas | Faltaban las cabeceras de aislamiento entre orígenes. | `Cross-Origin-Embedder-Policy: require-corp` y `Cross-Origin-Resource-Policy: same-origin` (salvo `/api/docs`, que usa recursos externos). | CP-SEG-03; nuevo escaneo sin el aviso; vista 3D funcionando (CP-E2E-14) |
 | AUD-09 | Al tomar un trabajo libre aparece "… quedó a su nombre" | Con la base recién creada, el aviso no aparecía y la acción quedaba a medias (2 de 3 ejecuciones) | La animación de salida de la tarjeta se cruzaba con la de entrada y Motion no avisaba que había terminado; la acción esperaba esa animación. | Toda animación tiene un plazo máximo: nunca bloquea una acción. | CP-E2E-11 aprobado en ejecuciones repetidas |
 
+### Hallazgos de la versión 1.2.0 (04-dic-2026)
+
+| ID | Esperado | Obtenido | Causa | Corrección | Verificación |
+|---|---|---|---|---|---|
+| MEJ-01 | `https://<IP>` responde con el certificado de la autoridad local | `tlsv1 alert internal error` al entrar por IP (por nombre funcionaba) | Al entrar por IP el navegador no envía el nombre del sitio (SNI) y Caddy no sabía qué certificado entregar. | Opción global `default_sni` con la variable `SNI`, que `https_local.sh` completa con la IP. | curl a `https://127.0.0.1` con HTTP/2 y HSTS |
+| MEJ-02 | Al ingresar, la campana muestra los avisos nuevos | Campana vacía hasta un minuto después de ingresar | La consulta periódica empezaba en la pantalla de acceso, sin sesión, y no se repetía al ingresar. | Se consulta apenas hay sesión, evitando consultas simultáneas. | CP-E2E-19 |
+| MEJ-03 | La suite corre sin advertencias | Advertencias de obsolescencia de `httpx` y de los WebSockets de uvicorn | Dependencias que anuncian cambios incompatibles. | `httpx2`, uvicorn con `ws="none"` y `filterwarnings = error::DeprecationWarning`. | 137 pruebas, 0 advertencias |
+| MEJ-04 | Una ruta `/api/ordenes/plantilla.csv` | Respondía 422 («plantilla.csv» no es un número) | La ruta `/api/ordenes/{orden_id}` se registraba antes y la capturaba. | El módulo de importación se registra primero. | CP-MEJ-09 |
+
 ### Errores en las propias pruebas (no en el sistema)
 
 Para ser transparentes, también se registraron fallos cuyo origen era la prueba y no la aplicación. Se corrigió la prueba solo después de confirmar que el sistema se comportaba bien:
 
 | Prueba | Fallo | Análisis | Ajuste |
 |---|---|---|---|
+| CP-NEG-01 | Imagen de prueba rechazada con 415 al pasar a 1.2.0 | La prueba usaba un PNG falso (solo la firma de 8 bytes); ahora las imágenes se decodifican de verdad, así que el rechazo era correcto. | La prueba genera un PNG real con Pillow y además verifica la huella del archivo guardado. |
+| CP-E2E-20 | Esperaba 2 filas y contó 4 | La tabla de vista previa de la importación seguía dentro del diálogo ya cerrado y el selector la contaba; en pantalla había 2. | El selector se limita a la vista principal (`#vista`). |
+| CP-MEJ-16 | Esperaba «60,0 %» y la tabla decía «60 %» | Mismo valor, distinto formato. | La prueba formatea igual que el informe. |
 | CP-FUN-10 | Esperaba 11 eventos y obtuvo 10 | Conteo mal hecho: etapa 1 = 4 eventos (iniciar, detener, reanudar, completar) + 3 etapas × 2 = **10**. El sistema estaba bien. | Esperado corregido a 10. |
 | CP-SEG-02 | Encontró la palabra "innerHTML" en `app.js` | Aparecía en un **comentario** que dice "nunca innerHTML"; no había uso. | La prueba busca usos reales (`.innerHTML =`, `eval(`, `document.write(`). |
 | CP-PRO-04 | Esperaba 409 (etapa no en proceso) y obtuvo 403 | La etapa pendiente estaba asignada a otra persona: el sistema aplicó primero, y bien, la regla de asignación. | La prueba usa coordinación para aislar la regla de estado. |
@@ -87,13 +101,17 @@ Para ser transparentes, también se registraron fallos cuyo origen era la prueba
 | Prioridad | Recomendación | Origen |
 |---|---|---|
 | Alta | **Validar con la contraparte** las rutas modelo (migración 004) y quién aprueba el diseño; hoy son propuestas basadas en los antecedentes. | Preguntas pendientes del levantamiento |
-| Alta | **Prueba piloto de dos semanas** con 2–3 operarios reales y medir: consultas a la encargada por día, espera por área, detenciones y entregas a tiempo (la vista Indicadores ya los calcula). | Criterio de éxito: autonomía de los trabajadores |
-| Alta | Desplegar detrás de **HTTPS** y `COOKIE_SECURE=true` antes de usarlo fuera de la red del taller. | SEGURIDAD.md |
-| Media | Migrar los trabajos vigentes del Excel con un importador CSV que reutilice las validaciones de la API. | Antecedentes: reemplazo del Excel |
-| Media | Notificaciones (correo/WhatsApp Business) cuando una etapa queda disponible o se detiene. | Reducir la dependencia de la presencia física |
+| Alta | **Ejecutar el piloto** de cuatro semanas (dos de línea base, dos con 2–3 operarios) según [PILOTO.md](PILOTO.md) y decidir con `scripts/comparar_piloto.py` y la encuesta. | Criterio de éxito: autonomía de los trabajadores |
+| Alta | **Dominio propio** (p. ej. `taller.kotoduo.cl`) para HTTPS con Let's Encrypt: los teléfonos dejan de necesitar el certificado local. | SEGURIDAD.md |
+| ✅ Hecho (1.2.0) | HTTPS en la red del taller con Caddy y autoridad local. | Recomendación anterior |
+| ✅ Hecho (1.2.0) | Importador de la planilla (CSV) con revisión fila por fila y las mismas validaciones de la API. | Antecedentes: reemplazo del Excel |
+| ✅ Hecho (1.2.0) | Avisos en la app y notificaciones del teléfono (etapa disponible, detención, diseño, orden lista). | Reducir la dependencia de la presencia física |
+| Media | Avisos también por correo o WhatsApp Business para quien no tiene la app abierta ni instalada. | Complemento de los avisos |
 | ✅ Hecho (1.1.0) | Reportes: tiempo por área, merma por área, entregas a tiempo y detenciones por tipo → vista **Indicadores**. | Datos ya disponibles |
-| Media | Configurar tipos de trabajo y rutas modelo desde Administración (hoy se cargan por migración). | Requisito inicial: plantillas configurables |
-| Baja | Código de orden sugerido, duplicar una orden repetida y hoja de trabajo imprimible con código QR. | Ahorro de digitación |
+| ✅ Hecho (1.2.0) | Tipos de trabajo y rutas modelo desde Administración. | Requisito inicial: plantillas configurables |
+| ✅ Hecho (1.2.0) | Hoja de trabajo imprimible con código QR. | Ahorro de digitación |
+| Baja | Código de orden sugerido y duplicar una orden repetida. | Ahorro de digitación |
 | ✅ Hecho (1.1.0) | Integración continua: pruebas y construcción de la imagen Docker en cada *push* (GitHub Actions) y Dependabot semanal. | Las discrepancias DISC-01/04 se detectaron gracias a pruebas automáticas |
-| Baja | Etapas paralelas y traspaso parcial de unidades a la etapa siguiente (hoy se registra el avance por unidades, pero la etapa siguiente empieza cuando la anterior se completa). | Fuera del alcance actual |
-| Baja | Ampliar las pruebas E2E a Firefox/Safari móvil. | Exclusión del plan |
+| ✅ Hecho (1.2.0) | Etapas en paralelo y traspaso parcial de unidades. | Recomendación anterior |
+| ✅ Hecho (1.2.0) | Pruebas E2E en Firefox y WebKit (Safari) además de Chromium. | Exclusión anterior del plan |
+| Baja | Volver a subir las versiones de diseño vigentes que vengan de fotos (las anteriores a 1.2.0 conservan sus metadatos). | SEGURIDAD.md |

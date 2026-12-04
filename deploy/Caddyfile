@@ -1,0 +1,27 @@
+# Kotoduo · HTTPS delante de la API (perfil "https" de compose.yaml).
+#
+# Sin dominio (hoy): Caddy actúa como autoridad certificadora local ("tls internal") y emite el
+# certificado para los nombres o IP de SITIO. Cada teléfono debe confiar una vez en esa autoridad
+# (scripts/https_local.sh la exporta e indica cómo instalarla).
+#
+# Con dominio (p. ej., taller.kotoduo.cl apuntando al servidor): SITIO=taller.kotoduo.cl y
+# TLS=correo@kotoduo.cl en .env. Caddy obtiene y renueva solo un certificado de Let's Encrypt,
+# válido en cualquier teléfono sin instalar nada.
+{
+	admin off
+	# Quien entra por IP (https://192.168.1.50) no envía el nombre del sitio (SNI): se usa este.
+	default_sni {$SNI:localhost}
+}
+
+{$SITIO:localhost} {
+	tls {$TLS:internal}
+	# Sin compresión: la API no se comprime para no exponer datos de sesión a ataques BREACH.
+	reverse_proxy api:8000 {
+		header_up X-Forwarded-Proto https
+	}
+	header -Server
+	log {
+		output stdout
+		format console
+	}
+}

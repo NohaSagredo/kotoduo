@@ -41,11 +41,11 @@ erDiagram
 | `plantilla_etapas` | Pasos de la ruta modelo por tipo. | `(tipo, posicion)` único. |
 | `ordenes_trabajo` | Trabajo solicitado. | Código único sin distinguir mayúsculas ni espacios; `cliente` = organización, **sin datos de contacto ni montos**; `requiere_diseno`; `prioridad` normal/urgente; `cierre` entregada/anulada con fecha, autor y motivo (obligatorio al anular). Cerrada = inmutable (trigger). |
 | `lineas_orden` | Productos de la orden. | Cantidad 1–100.000; `especificaciones` JSONB que debe ser objeto (talla, color, medidas, insumos), máximo 4 KB. Se agregan, editan o quitan solo mientras ninguna etapa haya comenzado (trigger). |
-| `etapas_orden` | Ruta propia de cada orden. | `(orden, posicion)` único; estado ∈ pendiente/en_proceso/pausada/completada; una etapa iniciada no cambia de actividad, área ni posición, y solo se eliminan pendientes (trigger). |
+| `etapas_orden` | Ruta propia de cada orden. | `(orden, posicion)` único; estado ∈ pendiente/en_proceso/pausada/completada; una etapa iniciada no cambia de actividad, área, posición ni forma de avance, y solo se eliminan pendientes (trigger). `en_paralelo` (empieza junto con la anterior) y `traspaso_parcial` (empieza con las unidades buenas que entrega la anterior) son excluyentes. |
 | `historial_etapas` | Cada cambio de estado: quién, cuándo, de qué a qué y por qué. | Pausa exige motivo y se clasifica (`categoria`: insumos, máquina, diseño, personal, calidad, otro); **solo inserción** (trigger y privilegios). |
 | `registros_produccion` | Unidades buenas y merma registradas en una etapa. | Solo en etapas en proceso y por su responsable; la merma exige explicación; las buenas acumuladas no superan el total de la orden; **solo inserción**. |
 | `disenos` | Versiones de diseño por orden. | `(orden, version)` único; revisado ⇔ tiene revisor y fecha; rechazo exige observaciones. |
-| `archivos_diseno` | Imagen (PNG, JPEG, WebP) o PDF de una versión. | Hasta 5 MB y 4 por versión; SHA-256 calculado por la BD; solo en versiones por revisar (lo aprobado es lo que se produce); **solo inserción**. |
+| `archivos_diseno` | Imagen (PNG, JPEG, WebP) o PDF de una versión. | Hasta 5 MB y 4 por versión; SHA-256 calculado por la BD; solo en versiones por revisar (lo aprobado es lo que se produce); **solo inserción**. Las imágenes llegan sin metadatos y con una copia reducida para el taller (`vista`, 1200 px). |
 | `notas_orden` | Avisos entre áreas sobre una orden. | Hasta 500 caracteres; autor y fecha; **solo inserción**. |
 | `materiales_orden` | Materiales e insumos y si están disponibles. | Con etapa: necesarios para iniciarla; sin etapa: necesarios para iniciar la orden. La etapa debe ser de la misma orden. |
 | `sesiones` | Sesiones de servidor. | Solo guarda SHA-256 del token; vencimiento obligatorio. |
@@ -76,7 +76,8 @@ Las funciones que modifican (`cambiar_estado_etapa`, `registrar_diseno`, `revisa
 - **1FN:** valores atómicos; los productos de una orden están en `lineas_orden`, no en columnas repetidas. Las especificaciones varían por producto (talla en textiles, medidas en letreros) y se guardan como **JSONB objeto validado**: es una decisión deliberada para atributos heterogéneos que no se consultan relacionalmente.
 - **2FN:** todas las tablas usan clave primaria simple (identidad); no hay dependencias parciales.
 - **3FN:** no hay dependencias transitivas: el nombre del área o del rol vive en su tabla y se referencia por FK; el estado global de la orden y el estado del diseño **no se almacenan**, se derivan (vista y función), lo que evita inconsistencias entre la orden y sus etapas.
-- La ruta modelo (`plantilla_etapas`) se **copia** a `etapas_orden` al crear la orden: así un cambio futuro de la plantilla no altera órdenes en curso (desnormalización controlada, intencional).
+- **Forma de avance (migración 008):** etapas consecutivas unidas por `en_paralelo` forman un *grupo* (`inicio_grupo`). Una etapa pendiente puede iniciar si todos los grupos anteriores están completos o, si su grupo empieza con traspaso parcial, cuando el grupo anterior ya entregó unidades buenas (`motivo_espera` devuelve el motivo o NULL). `unidades_recibidas` limita lo que `registrar_produccion` acepta, y `cambiar_estado_etapa` no deja completar una etapa antes que las anteriores.
+- La ruta modelo (`plantilla_etapas`, con las mismas columnas de forma de avance) se **copia** a `etapas_orden` al crear la orden: así un cambio futuro de la plantilla no altera órdenes en curso (desnormalización controlada, intencional).
 
 ## Índices y rendimiento
 
@@ -93,7 +94,9 @@ Las funciones que modifican (`cambiar_estado_etapa`, `registrar_diseno`, `revisa
 | areas | ✓ | ✓ | nombre, activa | — |
 | ordenes_trabajo | ✓ | ✓ | descripcion, cliente, fecha_compromiso, prioridad (**no cierre**) | — |
 | lineas_orden | ✓ | ✓ | producto, cantidad, especificaciones (trigger: antes de producir) | ✓ (ídem) |
-| etapas_orden | ✓ | ✓ | actividad, area_id, responsable_id, posicion (**no estado**) | ✓ (trigger: solo pendientes) |
+| etapas_orden | ✓ | ✓ | actividad, area_id, responsable_id, posicion, en_paralelo, traspaso_parcial (**no estado**) | ✓ (trigger: solo pendientes) |
+| tipos_trabajo | ✓ | ✓ | nombre, requiere_diseno, activo | — |
+| plantilla_etapas | ✓ | ✓ | — | ✓ (la ruta modelo se reemplaza completa) |
 | historial_etapas, disenos, registros_produccion, archivos_diseno | ✓ | — (solo vía funciones) | — | — |
 | notas_orden | ✓ | ✓ | — | — |
 | materiales_orden | ✓ | ✓ | disponible, actualizado_por, actualizado_en | ✓ |

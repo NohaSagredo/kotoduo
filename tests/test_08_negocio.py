@@ -2,11 +2,20 @@
 prioridad, entrega/anulación, edición de productos y ruta, materiales y tipos de detención."""
 
 import hashlib
+from io import BytesIO
 
+from PIL import Image
 import psycopg
 import pytest
 
-PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+
+def _png(ancho=64, alto=64, color=(17, 19, 22)) -> bytes:
+    salida = BytesIO()
+    Image.new("RGB", (ancho, alto), color).save(salida, "PNG")
+    return salida.getvalue()
+
+
+PNG = _png()
 ok_png = {"Content-Type": "image/png"}
 
 
@@ -37,15 +46,16 @@ def _subir(s, diseno_id, contenido=PNG, tipo="image/png", nombre="escudo.png"):
 def test_archivo_diseno_visible_para_operario(sesiones, evidencia):
     """CP-NEG-01 · El diseño se adjunta como imagen y el operario la ve
     Datos: coordinación crea ARCH-01; ventas registra la versión y sube un PNG; lmunoz (operación) la descarga.
-    Esperado: 201 con SHA-256 calculado por la BD igual al del archivo; GET devuelve los mismos bytes, image/png y CSP sandbox."""
+    Esperado: 201 con SHA-256 calculado por la BD igual al del archivo guardado; GET devuelve esos bytes, image/png y CSP sandbox."""
     v, op = sesiones("ventas"), sesiones("lmunoz")
     o = _orden(sesiones("coordinacion"), "ARCH-01", diseno=True)
     d = v.post(f"/api/ordenes/{o['id']}/disenos", json={"descripcion": "Logo v1"}).json()
     r = _subir(v, d["id"])
     assert r.status_code == 201, r.text
-    assert r.json()["sha256"] == hashlib.sha256(PNG).hexdigest()
     g = op.get(f"/api/archivos/{r.json()['id']}")
-    assert g.status_code == 200 and g.content == PNG and g.headers["content-type"] == "image/png"
+    assert g.status_code == 200 and g.headers["content-type"] == "image/png"
+    assert r.json()["sha256"] == hashlib.sha256(g.content).hexdigest()
+    assert Image.open(BytesIO(g.content)).size == (64, 64)
     assert "sandbox" in g.headers["content-security-policy"] and g.headers["x-content-type-options"] == "nosniff"
     det = op.get(f"/api/ordenes/{o['id']}").json()
     assert det["disenos"][0]["archivos"][0]["id"] == r.json()["id"]

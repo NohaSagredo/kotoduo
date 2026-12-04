@@ -1,6 +1,7 @@
 # Integración continua: cada cambio que llega a GitHub se verifica solo.
 #   1. pruebas: las pruebas automatizadas contra un PostgreSQL 16 real (migraciones + cuenta de mínimo privilegio).
-#   2. imagen: la imagen Docker se construye y la API responde /api/salud.
+#   2. e2e: la interfaz completa con navegador real en Chromium, Firefox y WebKit (el motor de Safari).
+#   3. imagen: la imagen Docker se construye y la API responde /api/salud.
 # Si algo falla, el cambio queda marcado en rojo y no debe instalarse en el taller.
 name: Pruebas
 
@@ -18,8 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
         with:
           python-version: "3.12"
       - name: Instalar dependencias (versiones exactas de uv.lock)
@@ -34,16 +35,52 @@ jobs:
         run: uv run pytest -q
       - name: Guardar evidencia
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: evidencia-pruebas
           path: evidencia/resultados.json
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        navegador: [chromium, firefox, webkit]
+    env:
+      TZ: America/Santiago
+      NAVEGADOR: ${{ matrix.navegador }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          python-version: "3.12"
+      - name: Instalar dependencias y navegador
+        run: |
+          uv sync --frozen
+          uv run --with playwright==1.52.0 playwright install --with-deps "$NAVEGADOR"
+      - name: Levantar Kotoduo con datos de demostración
+        run: |
+          uv run python scripts/servidor_local.py --reiniciar > servidor.log 2>&1 &
+          for i in $(seq 1 90); do curl -fsS http://127.0.0.1:8000/api/salud && exit 0; sleep 1; done
+          cat servidor.log; exit 1
+      - name: Prueba de extremo a extremo
+        run: uv run --script scripts/prueba_e2e.py
+      - name: Guardar evidencia
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: evidencia-e2e-${{ matrix.navegador }}
+          path: |
+            evidencia/e2e*.json
+            evidencia/e2e-fallas/
+          if-no-files-found: ignore
 
   imagen:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Levantar base de datos y API con Docker Compose
         run: |
           printf 'POSTGRES_PASSWORD=ci-%s\nAPP_DB_PASSWORD=ci-%s\n' "$RANDOM$RANDOM" "$RANDOM$RANDOM" > .env

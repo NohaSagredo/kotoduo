@@ -6,7 +6,7 @@ import statistics
 import threading
 import time
 
-import httpx
+import httpx2 as httpx
 import psycopg
 from psycopg.types.json import Jsonb
 import pytest
@@ -23,7 +23,7 @@ def servidor_http(uris, demo_cargada):
         s.bind(("127.0.0.1", 0))
         puerto = s.getsockname()[1]
     app = crear_app(Config(database_url=uris["app"], cookie_secure=False, login_max_fallos_ip=10_000))
-    srv = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=puerto, log_level="warning"))
+    srv = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=puerto, log_level="warning", ws="none"))
     hilo = threading.Thread(target=srv.run, daemon=True)
     hilo.start()
     base = f"http://127.0.0.1:{puerto}"

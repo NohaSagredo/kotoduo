@@ -38,10 +38,44 @@ class LineaNueva(Estricto):
         default_factory=dict, max_length=20)
 
 
-class EtapaNueva(Estricto):
+class FormaAvance(Estricto):
+    """Cómo empieza una etapa respecto de la anterior (por omisión, cuando la anterior termina)."""
+    en_paralelo: bool = False        # junto con la anterior
+    traspaso_parcial: bool = False   # con las primeras unidades buenas de la anterior
+
+    @model_validator(mode="after")
+    def _una_forma(self):
+        if self.en_paralelo and self.traspaso_parcial:
+            raise ValueError("Una etapa va en paralelo o con traspaso parcial, no ambas")
+        return self
+
+
+class EtapaNueva(FormaAvance):
     actividad: Texto(120)
     area_id: int = Field(gt=0)
     responsable_id: int | None = Field(default=None, gt=0)
+
+
+class EtapaModelo(FormaAvance):
+    actividad: Texto(120)
+    area_id: int = Field(gt=0)
+
+
+Codigo = Annotated[str, _mayus, StringConstraints(min_length=2, max_length=20, pattern=r"^[A-Z0-9_]+$")]
+
+
+class TipoTrabajoNuevo(Estricto):
+    codigo: Codigo
+    nombre: Texto(60)
+    requiere_diseno: bool = True
+    etapas: list[EtapaModelo] = Field(min_length=1, max_length=20)
+
+
+class TipoTrabajoCambio(Estricto):
+    nombre: Texto(60) | None = None
+    requiere_diseno: bool | None = None
+    activo: bool | None = None
+    etapas: list[EtapaModelo] | None = Field(default=None, min_length=1, max_length=20)
 
 
 Prioridad = Literal["normal", "urgente"]
@@ -117,6 +151,14 @@ class EtapaCambio(Estricto):
     area_id: int | None = Field(default=None, gt=0)
     responsable_id: int | None = Field(default=None, gt=0)
     quitar_responsable: bool = False
+    en_paralelo: bool | None = None
+    traspaso_parcial: bool | None = None
+
+    @model_validator(mode="after")
+    def _una_forma(self):
+        if self.en_paralelo and self.traspaso_parcial:
+            raise ValueError("Una etapa va en paralelo o con traspaso parcial, no ambas")
+        return self
 
 
 class Transicion(Estricto):
@@ -142,7 +184,7 @@ class ProduccionNueva(Estricto):
     @model_validator(mode="after")
     def _coherente(self):
         if self.buenas + self.merma == 0:
-            raise ValueError("Indique unidades buenas o merma")
+            raise ValueError("Indica unidades buenas o merma")
         if self.merma > 0 and not self.nota:
             raise ValueError("La merma requiere una explicación")
         return self
@@ -176,7 +218,7 @@ class UsuarioCambio(Estricto):
 
 
 class AreaNueva(Estricto):
-    codigo: Annotated[str, _mayus, StringConstraints(min_length=2, max_length=20, pattern=r"^[A-Z0-9_]+$")]
+    codigo: Codigo
     nombre: Texto(60)
 
 

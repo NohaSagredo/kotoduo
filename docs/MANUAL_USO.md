@@ -12,7 +12,7 @@ Guía para quien **pone en marcha y cuida** Kotoduo en el taller: encenderlo cad
 |---|---|
 | **Equipo servidor** | Un PC con Linux (o macOS) que quede encendido durante la jornada. Con Docker: Docker Engine 24+ y Compose v2. Sin Docker: [uv](https://docs.astral.sh/uv/). |
 | **Red** | Wi-Fi o red local del taller. Los teléfonos y PC deben estar en la misma red que el servidor. |
-| **Dispositivos de los trabajadores** | Cualquier teléfono o PC con un navegador actualizado (Chrome, Edge, Firefox o Safari). No se instala nada. |
+| **Dispositivos de los trabajadores** | Cualquier teléfono o PC con un navegador actualizado (Chrome, Edge, Firefox o Safari; probados en cada cambio). La app se puede instalar desde el navegador; no hace falta una tienda de aplicaciones. |
 | **Personas** | Una persona con el perfil **Administración** que cree las cuentas y haga los respaldos. |
 
 ---
@@ -48,9 +48,10 @@ Abra `http://localhost:8000/api/salud`. Debe responder `{"estado":"ok","version"
 ## 3. Conectar los teléfonos y PC del taller
 
 1. Averigüe la IP del servidor: en Linux, `ip addr`; busque algo como `192.168.1.10`.
-2. En el teléfono, conectado al mismo Wi-Fi, abra `http://192.168.1.10:8000`.
-3. Recomendado: en el menú del navegador elija **Agregar a la pantalla principal**. Kotoduo queda como un ícono más del teléfono.
-4. Si no carga, revise que el cortafuegos del servidor permita el puerto **8000**.
+2. **Recomendado: active HTTPS** una vez, en el servidor: `scripts/https_local.sh 192.168.1.10`. El script exporta `kotoduo-autoridad-local.crt`; instálelo en cada teléfono (Android: Ajustes → Seguridad → Instalar un certificado → Certificado de CA; iPhone: abrir el archivo, instalar el perfil y activar la confianza en Ajustes → General → Información → Ajustes de confianza de certificados). Detalle en [IMPLEMENTACION.md](IMPLEMENTACION.md), paso 3.6.
+3. En el teléfono, conectado al mismo Wi-Fi, abra `https://192.168.1.10` (sin HTTPS: `http://192.168.1.10:8000`).
+4. En el menú del navegador elija **Instalar app** o **Agregar a la pantalla de inicio**, ingrese y toque la campana → **Recibir avisos aunque la app esté cerrada**. Las notificaciones y la instalación completa requieren HTTPS.
+5. Si no carga, revise que el cortafuegos del servidor permita los puertos **443 y 80** (o **8000** sin HTTPS).
 
 Conviene fijar la IP del servidor en el router (reserva DHCP) para que la dirección no cambie.
 
@@ -97,11 +98,12 @@ Así recorre una orden el sistema, de principio a fin:
                         └── corrección ──▶ nueva versión        └── etapa siguiente ┘
 ```
 
-1. **Ventas** registra la orden. El tipo de trabajo carga la ruta de etapas habitual.
+0. **Al empezar a usar Kotoduo**, ventas importa los trabajos vigentes desde la planilla (Nueva orden → **Importar planilla**).
+1. **Ventas** registra la orden. El tipo de trabajo carga la ruta de etapas habitual (administración define los tipos y sus rutas).
 2. **Diseño** sube la imagen y la aprueba. Sin aprobación, nadie puede iniciar la producción.
-3. **Coordinación** ajusta la ruta, asigna responsables y marca los materiales disponibles.
+3. **Coordinación** ajusta la ruta (etapas en orden, en paralelo o con traspaso parcial), asigna responsables, marca los materiales disponibles e imprime la **hoja de trabajo con QR** que acompaña al trabajo.
 4. **Operación** ve el trabajo en **Mi trabajo** con la imagen del diseño, registra lo producido y completa su etapa. El trabajo pasa solo a la etapa siguiente y aparece en el teléfono del siguiente responsable.
-5. Si surge un problema, el operario lo **reporta**. Coordinación lo ve en el tablero (indicador **Detenidas**), lo resuelve y la etapa se reanuda.
+5. Si surge un problema, el operario lo **reporta**. Coordinación recibe un aviso y lo ve en el tablero (indicador **Detenidas**), lo resuelve y la etapa se reanuda.
 6. Con todas las etapas completadas, la orden queda **Lista para entregar**. Al registrar la entrega, la orden se cierra y queda solo para consulta.
 
 ### Rutina diaria sugerida
@@ -153,7 +155,7 @@ Las tareas, responsables, frecuencias y herramientas están en el [plan de mante
 |---|---|
 | Actualizar la aplicación | Respaldar, reemplazar el código y ejecutar `docker compose up -d --build api`. |
 | Aplicar una migración nueva | `docker compose exec -T db psql -U kotoduo -d kotoduo -v ON_ERROR_STOP=1 < database/migrations/00X_nombre.sql`, una vez y en orden. Respalde antes. |
-| Verificar que todo funciona | `uv run pytest` (118 pruebas) y, con el servidor encendido, `uv run --script scripts/prueba_e2e.py` (16 recorridos). En GitHub las pruebas corren solas en cada cambio. |
+| Verificar que todo funciona | `uv run pytest` (137 pruebas) y, con el servidor encendido, `uv run --script scripts/prueba_e2e.py` (24 recorridos). En GitHub las pruebas corren solas en cada cambio. |
 | Buscar vulnerabilidades en las dependencias | `uvx pip-audit -r requirements.txt` (mensual; Dependabot avisa cada semana) |
 | Ver la versión instalada | `/api/salud` o **Mi cuenta** en la app |
 | Revisar actividad sospechosa | Administración → **Bitácora de auditoría**: ingresos, cambios de perfil, contraseñas asignadas, anulaciones. |
@@ -167,6 +169,7 @@ Las tareas, responsables, frecuencias y herramientas están en el [plan de mante
 - **Una cuenta por persona** y nunca compartir contraseñas. El historial identifica a cada autor.
 - **Desactivar** de inmediato las cuentas de quien deja la empresa. No se borran: su historial se conserva.
 - **El archivo `.env`** contiene las contraseñas de la base: no lo copie, no lo envíe por correo y no lo suba a ningún repositorio.
+- **HTTPS también dentro del taller:** con `scripts/https_local.sh` nadie en el Wi-Fi puede leer contraseñas ni sesiones. Guarde el equipo servidor en un lugar seguro: el volumen `caddy_data` contiene la clave de la autoridad local.
 - **Uso fuera del taller:** si Kotoduo debe usarse desde fuera de la red local, publíquelo **solo detrás de HTTPS** (por ejemplo con Caddy o Nginx) y con `COOKIE_SECURE=true`. Sin HTTPS, las contraseñas viajan sin cifrar.
 - **No registrar datos de contacto ni montos.** El sistema no los pide, por acuerdo con la empresa y por protección de datos (Ley 19.628).
 - Mantenga el PC servidor con las actualizaciones del sistema operativo al día.
@@ -181,7 +184,10 @@ Las tareas, responsables, frecuencias y herramientas están en el [plan de mante
 | Funciona en el PC servidor, pero no en los teléfonos | Red distinta, cortafuegos, o servidor local sin `--host 0.0.0.0`. | Misma Wi-Fi, abrir el puerto 8000, iniciar con `--host 0.0.0.0`. |
 | La IP cambió y los íconos del teléfono no abren | El router asignó otra IP al servidor. | Fijar la IP en el router (reserva DHCP). |
 | El login no mantiene la sesión | `COOKIE_SECURE=true` usando `http://`. | En red local sin HTTPS use `COOKIE_SECURE=false`. |
-| "Demasiados intentos fallidos" | Bloqueo de 15 minutos por intentos fallidos. | Esperar, o que administración asigne una contraseña nueva. |
+| "Demasiados intentos fallidos" | 5 fallos desde el mismo teléfono (15 min) o demora creciente si hay fallos desde muchos equipos. | Esperar lo que indica el mensaje, o que administración asigne una contraseña nueva. |
+| El teléfono dice "La conexión no es privada" | Falta el certificado de la autoridad local en ese teléfono. | Instalar `kotoduo-autoridad-local.crt` (sección 3). |
+| No llegan notificaciones | Se entra por `http://` o el teléfono no dio permiso. | Entrar por `https://`, campana → **Recibir avisos…** y permitir. |
+| La importación muestra errores | Datos de la planilla que no cumplen las reglas (fecha, cantidad, tipo inexistente, código repetido). | Corregir las filas indicadas en Excel y volver a elegir el archivo; nada se guarda hasta que no haya errores. |
 | Una persona olvidó su contraseña | — | Administración → **Asignar contraseña** en su fila. |
 | Se perdió la cuenta de administración | — | `docker compose run --rm -it api python -m app.cli crear-admin --identificador admin2 --nombre "Administración"`. |
 | `api` se reinicia una y otra vez | Contraseña de la base cambiada en `.env` después de instalar. | Ver la tabla de problemas de [IMPLEMENTACION.md](IMPLEMENTACION.md). |

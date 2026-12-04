@@ -20,6 +20,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
+from .imagenes import procesar
 from .security import hash_password
 
 DEMO_PASSWORD_ENV = "KOTODUO_DEMO_PASSWORD"
@@ -101,8 +102,9 @@ def _diseno(conn, oid, autor, descripcion, decision=None, revisor=None, obs=None
     # que el visor 3D aplica sobre el producto.
     for nombre in (archivo, "arte_" + archivo if archivo else None):
         if nombre and (DEMO_ARCHIVOS / nombre).exists():
-            conn.execute("SELECT adjuntar_archivo_diseno(%s, %s, %s, 'image/png', %s)",
-                         (did, autor, nombre, (DEMO_ARCHIVOS / nombre).read_bytes()))
+            limpia, vista = procesar((DEMO_ARCHIVOS / nombre).read_bytes(), "image/png")
+            conn.execute("SELECT adjuntar_archivo_diseno(%s, %s, %s, 'image/png', %s, %s)",
+                         (did, autor, nombre, limpia, vista))
     if decision:
         conn.execute("SELECT revisar_diseno(%s, %s, %s, %s)", (did, decision, revisor, obs))
 

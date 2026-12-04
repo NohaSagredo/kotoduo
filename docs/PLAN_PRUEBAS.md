@@ -7,7 +7,8 @@ Verificar que Kotoduo cumple las necesidades del negocio (cada trabajador conoce
 ## 2. Alcance
 
 **Incluye:** API, reglas de la base de datos, interfaz web (escritorio y móvil), seguridad de aplicación, concurrencia, carga y volumen.
-**Excluye:** infraestructura AWS (no desplegada en esta etapa), compatibilidad con navegadores distintos de Chromium y pruebas de usabilidad con trabajadores reales (recomendada como siguiente paso).
+**Incluye además:** compatibilidad con Chromium, Firefox y WebKit (motor de Safari) y el despliegue HTTPS local con Caddy.
+**Excluye:** infraestructura AWS (no desplegada en esta etapa) y pruebas de usabilidad con trabajadores reales, que se hacen en el [piloto en el taller](PILOTO.md) con su propio protocolo y encuesta.
 
 ## 3. Casos de uso cubiertos
 
@@ -33,6 +34,13 @@ Verificar que Kotoduo cumple las necesidades del negocio (cada trabajador conoce
 | CU-18 | Detener con tipo de impedimento | Operación, coordinación |
 | CU-19 | Consultar los indicadores del taller | Coordinación, administración |
 | CU-20 | Consultar el aviso de privacidad y exportar los datos de una persona | Todos (aviso) · administración (exportación) |
+| CU-21 | Imprimir la hoja de trabajo y abrir la orden con su código QR | Coordinación (imprime) · todos (escanean) |
+| CU-22 | Etapas en paralelo y traspaso parcial de unidades | Coordinación (configura) · operación |
+| CU-23 | Administrar tipos de trabajo y sus rutas modelo | Administración |
+| CU-24 | Importar órdenes desde la planilla | Ventas, coordinación |
+| CU-25 | Recibir avisos (campana y notificaciones) | Todos |
+| CU-26 | Descargar los indicadores para Excel y comparar el piloto | Coordinación, administración |
+| CU-27 | Instalar la app y usarla con la red cortada; acceso por HTTPS | Todos |
 
 ## 4. Estrategia y niveles
 
@@ -47,9 +55,11 @@ Verificar que Kotoduo cumple las necesidades del negocio (cada trabajador conoce
 | Registro de producción | Reglas de cantidades y permisos | pytest | `tests/test_07_produccion.py` |
 | Operación diaria (CU-12 a 18) | Reglas de negocio, permisos, archivos maliciosos y bloqueos en la BD | pytest + psycopg | `tests/test_08_negocio.py` |
 | Indicadores y datos personales (CU-19, 20) | Cálculo, consistencia entre series, período, permisos, coherencia del historial y exportación | pytest + psycopg | `tests/test_09_gestion.py` |
+| Versión 1.2 (CU-21 a 27) y acceso | Imágenes con EXIF y bombas de descompresión, QR, flujos en paralelo y traspaso, rutas modelo, importación con errores y codificación de Windows, avisos por perfil, CSV, bloqueo por equipo, demora progresiva, app instalable, piloto | pytest + Pillow + TestClient con IP de cliente | `tests/test_10_mejoras.py` |
 | Concurrencia | 10 solicitudes simultáneas sincronizadas con barrera | uvicorn real + hilos | `tests/test_06_concurrencia_carga.py` |
 | Estrés y volumen | 400 lecturas con 20 usuarios; 100 escrituras paralelas; 5.000 órdenes | uvicorn real + hilos | `tests/test_06_concurrencia_carga.py` |
-| Interfaz (E2E) | Recorridos con clics en navegador real, móvil y escritorio | Playwright + Chromium | `scripts/prueba_e2e.py` |
+| Interfaz (E2E) | Recorridos con clics en navegador real, móvil y escritorio | Playwright: Chromium, Firefox y WebKit | `scripts/prueba_e2e.py` (en GitHub, los tres navegadores en cada cambio) |
+| HTTPS local | Certificado, HSTS, redirección, cookie `Secure`, IP real tras el proxy y cabecera falsificada | curl contra Caddy | `scripts/https_local.sh` |
 
 ## 5. Matriz de trazabilidad caso de uso ↔ casos de prueba
 
@@ -75,14 +85,22 @@ Verificar que Kotoduo cumple las necesidades del negocio (cada trabajador conoce
 | CU-18 Tipo de detención | CP-NEG-15 · CP-E2E-03 |
 | CU-19 Indicadores | CP-IND-01, 02, 03, 04 (5 perfiles), 05 · CP-E2E-15 |
 | CU-20 Privacidad y datos personales | CP-PRI-01, 02 (3 perfiles) · CP-SEG-03 · CP-E2E-16 |
+| CU-21 Hoja de trabajo y QR | CP-MEJ-03 · CP-E2E-17, 18 |
+| CU-22 Paralelo y traspaso parcial | CP-MEJ-04, 05, 06 · CP-E2E-22 |
+| CU-23 Rutas modelo | CP-MEJ-07, 15 · CP-E2E-21 |
+| CU-24 Importar planilla | CP-MEJ-08, 09, 15 · CP-E2E-20 |
+| CU-25 Avisos | CP-MEJ-10, 15 · CP-E2E-19 |
+| CU-26 Indicadores para Excel y piloto | CP-MEJ-11, 15, 16 · CP-E2E-23 |
+| CU-27 App instalable, sin conexión y HTTPS | CP-MEJ-14 · CP-E2E-24 · verificación HTTPS ([SEGURIDAD](SEGURIDAD.md)) |
+| Imágenes y acceso (seguridad) | CP-MEJ-01, 02, 12, 13 |
 
-Los 20 casos de uso tienen pruebas positivas y negativas. El detalle de cada caso (datos, resultado esperado y obtenido) está en el [registro de ejecución](REGISTRO_PRUEBAS.md); el docstring de cada función de prueba es su especificación.
+Los 27 casos de uso tienen pruebas positivas y negativas. El detalle de cada caso (datos, resultado esperado y obtenido) está en el [registro de ejecución](REGISTRO_PRUEBAS.md); el docstring de cada función de prueba es su especificación.
 
 ## 6. Entorno y datos de prueba
 
 - **Automatizadas:** cada ejecución crea un PostgreSQL 16 temporal, aplica las **migraciones reales** como propietario y conecta la API con la cuenta de **mínimo privilegio** `kotoduo_app`, igual que en producción. Al terminar, el servidor y sus datos se eliminan.
 - **Datos:** la carga de demostración (`app/cli.py demo`): 8 cuentas de los 5 perfiles y 6 órdenes que cubren todos los estados (en proceso, detenida, esperando diseño, diseño rechazado, completada, sin planificar), más el historial sintético `database/demo/historico.sql` (46 órdenes cerradas en 13 semanas, semilla fija) para los indicadores. Las pruebas crean sus propios registros con prefijos (`FLUJO-`, `BORDE-`, `CARGA-`, `VOL-`) para no interferir entre sí.
-- **E2E:** servidor local reiniciado (`scripts/servidor_local.py --reiniciar`) y Chromium sin interfaz en tamaños de teléfono (390×844) y escritorio (1366×900).
+- **E2E:** servidor local reiniciado (`scripts/servidor_local.py --reiniciar`) antes de **cada** navegador (los pasos crean y cambian datos) y navegador sin interfaz en tamaños de teléfono (390×844) y escritorio (1366×900). `NAVEGADOR=firefox` o `webkit` elige el motor.
 
 ## 7. Protocolo de ejecución
 
@@ -108,4 +126,4 @@ Los 20 casos de uso tienen pruebas positivas y negativas. El detalle de cada cas
 
 ## 9. Resultado de la última ejecución
 
-118/118 ejecuciones automatizadas y 16/16 pasos E2E aprobados. En GitHub, las pruebas automatizadas se ejecutan en cada cambio (`.github/workflows/pruebas.yml`). Ver [REGISTRO_PRUEBAS.md](REGISTRO_PRUEBAS.md) y el análisis en [RESULTADOS_Y_RECOMENDACIONES.md](RESULTADOS_Y_RECOMENDACIONES.md).
+137/137 ejecuciones automatizadas y 24/24 pasos E2E aprobados en Chromium y en Firefox, con 0 errores de JavaScript. En GitHub, en cada cambio se ejecutan las pruebas automatizadas y la E2E en Chromium, Firefox y WebKit (`.github/workflows/pruebas.yml`). Ver [REGISTRO_PRUEBAS.md](REGISTRO_PRUEBAS.md) y el análisis en [RESULTADOS_Y_RECOMENDACIONES.md](RESULTADOS_Y_RECOMENDACIONES.md).

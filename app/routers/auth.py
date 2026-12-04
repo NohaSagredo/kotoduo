@@ -1,10 +1,13 @@
+import math
+
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 import psycopg
 
 from ..db import auditar, conexion
 from ..modelos import CambioPassword, Login
-from ..security import (Usuario, bloqueado, cerrar_sesion, crear_sesion, hash_password, ip_cliente,
-                        necesita_rehash, registrar_intento, usuario_actual, verificar_password)
+from ..security import (Usuario, cerrar_sesion, crear_sesion, hash_password, ip_cliente,
+                        necesita_rehash, registrar_intento, segundos_de_espera, usuario_actual,
+                        verificar_password)
 
 router = APIRouter(prefix="/api/sesion", tags=["sesión"])
 
@@ -24,8 +27,11 @@ def iniciar(datos: Login, request: Request, response: Response,
     cfg = request.app.state.config
     ip = ip_cliente(request)
 
-    if bloqueado(conn, datos.identificador, ip, cfg):
-        raise HTTPException(429, f"Demasiados intentos fallidos. Espere {cfg.login_ventana_min} minutos.")
+    espera = segundos_de_espera(conn, datos.identificador, ip, cfg)
+    if espera:
+        texto = f"{math.ceil(espera / 60)} min" if espera >= 60 else f"{espera} s"
+        raise HTTPException(429, f"Demasiados intentos fallidos. Espera {texto} antes de intentar de nuevo.",
+                            headers={"Retry-After": str(espera)})
 
     fila = conn.execute(
         """SELECT u.id, u.identificador, u.nombre, u.password_hash, u.area_id, r.codigo AS rol

@@ -1,14 +1,17 @@
 # /// script
 # dependencies = ["playwright==1.52.0"]
 # ///
-"""Prueba de extremo a extremo con navegador real (Chromium) sobre la base de demostración recién creada.
+"""Prueba de extremo a extremo con navegador real sobre la base de demostración recién creada.
 
     uv run python scripts/servidor_local.py --reiniciar     # en otra terminal
-    uv run --script scripts/prueba_e2e.py
+    uv run --script scripts/prueba_e2e.py                   # Chromium
+    NAVEGADOR=firefox uv run --script scripts/prueba_e2e.py # Firefox o WebKit (motor de Safari)
 
-Escribe evidencia/e2e.json con el resultado de cada paso.
+Cada navegador necesita la base recién creada (los pasos crean y cambian datos). Escribe
+evidencia/e2e.json (Chromium) o evidencia/e2e-<navegador>.json con el resultado de cada paso.
 """
 import datetime
+from importlib.metadata import version
 import json
 import os
 import sys
@@ -19,9 +22,12 @@ from playwright.sync_api import expect, sync_playwright
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
 PW = os.environ.get("KOTODUO_DEMO_PASSWORD", "demo")
+NAVEGADOR = os.environ.get("NAVEGADOR", "chromium")
 CHROMIUM = os.environ.get("CHROMIUM", str(Path.home() / ".local/bin/chromium"))
+NOMBRES = {"chromium": "Chromium", "firefox": "Firefox", "webkit": "WebKit (motor de Safari)"}
 RAIZ = Path(__file__).resolve().parent.parent
-pasos, errores_js = [], []
+pasos, errores_js, paginas = [], [], []
+FALLAS = RAIZ / "evidencia" / "e2e-fallas"
 
 
 def paso(id_, descripcion, esperado, fn):
@@ -31,6 +37,13 @@ def paso(id_, descripcion, esperado, fn):
         resultado = "APROBADA"
     except Exception as e:  # noqa: BLE001
         obtenido, resultado = str(e).splitlines()[0], "FALLIDA"
+        # Captura de la última pantalla abierta, para diagnosticar sin repetir la prueba.
+        if paginas:
+            FALLAS.mkdir(parents=True, exist_ok=True)
+            try:
+                paginas[-1].screenshot(path=FALLAS / f"{NAVEGADOR}-{id_}.png", full_page=True)
+            except Exception:  # noqa: BLE001
+                pass
     pasos.append({"id": id_, "descripcion": descripcion, "esperado": esperado, "obtenido": obtenido,
                   "resultado": resultado, "duracion_s": round(time.perf_counter() - t, 2)})
     print("✔" if resultado == "APROBADA" else "✘", id_, descripcion, "→", obtenido)
@@ -38,12 +51,17 @@ def paso(id_, descripcion, esperado, fn):
 
 with sync_playwright() as p:
     # SwiftShader: WebGL por software, para que el visor 3D funcione también sin GPU.
-    nav = p.chromium.launch(executable_path=CHROMIUM, headless=True, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+    if NAVEGADOR == "chromium":
+        nav = p.chromium.launch(executable_path=CHROMIUM if Path(CHROMIUM).exists() else None, headless=True,
+                                args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+    else:
+        nav = getattr(p, NAVEGADOR).launch(headless=True)
 
     def pagina(movil=True):
         ctx = nav.new_context(viewport={"width": 390, "height": 844} if movil else {"width": 1366, "height": 900},
-                              is_mobile=movil, has_touch=movil, locale="es-CL")
+                              is_mobile=movil and NAVEGADOR != "firefox", has_touch=movil, locale="es-CL", accept_downloads=True)
         pg = ctx.new_page()
+        paginas.append(pg)
         pg.on("pageerror", lambda e: errores_js.append(str(e)))
         # Un bloqueo de la política de seguridad (CSP) también cuenta como error de la interfaz.
         pg.on("console", lambda m: m.type == "error" and "Content Security Policy" in m.text and errores_js.append(m.text))
@@ -71,7 +89,7 @@ with sync_playwright() as p:
         pg.locator("article.trabajo", has_text="OT-2026-0101").get_by_role("button", name="Completar etapa").click()
         pg.locator("#dialogo").get_by_role("button", name="Completar").click()
         expect(pg.locator("#toast")).to_contain_text("Sigue: Revisar calidad y cortar hilos")
-        expect(pg.locator("h1")).to_have_text("No tiene trabajos para hacer ahora")
+        expect(pg.locator("h1")).to_have_text("No tienes trabajos para hacer ahora")
         return "aviso: " + pg.locator("#toast").inner_text()
 
     def e2e03():
@@ -81,7 +99,7 @@ with sync_playwright() as p:
         expect(pg.locator("#toast")).to_have_text("Etapa reanudada")
         pg.locator("article.trabajo", has_text="Imprimir en gran formato").get_by_role("button", name="Reportar problema").click()
         pg.locator("#dialogo").get_by_role("button", name="Detener").click()
-        expect(pg.locator("#dialogo .error-campo")).to_have_text("Describa el impedimento.")
+        expect(pg.locator("#dialogo .error-campo")).to_have_text("Describe el impedimento.")
         pg.select_option("#dlg-cat", "insumos")
         pg.fill("#dlg-texto", "Lona dañada, se espera reposición")
         pg.locator("#dialogo").get_by_role("button", name="Detener").click()
@@ -160,7 +178,7 @@ with sync_playwright() as p:
         pg.get_by_role("button", name="Sumar 10", exact=True).click()
         pg.locator("#dialogo").get_by_role("button", name="Sumar 1", exact=True).nth(1).click()   # 1 de merma
         pg.locator("#dialogo").get_by_role("button", name="Registrar").click()
-        expect(pg.locator("#dialogo .error-campo")).to_have_text("Explique la causa de la merma.")
+        expect(pg.locator("#dialogo .error-campo")).to_have_text("Explica la causa de la merma.")
         pg.fill("#pr-nota", "Hilo cortado")
         pg.locator("#dialogo").get_by_role("button", name="Registrar").click()
         expect(pg.locator("#toast")).to_contain_text("45 de 60 buenas · 3 merma")
@@ -187,7 +205,7 @@ with sync_playwright() as p:
         ingresar(pg, "aperez")
         libre = pg.locator("article.trabajo", has_text="Imprimir papel de transferencia")
         libre.get_by_role("button", name="Tomar este trabajo").click()
-        expect(pg.locator("#toast")).to_contain_text("quedó a su nombre")
+        expect(pg.locator("#toast")).to_contain_text("quedó a tu nombre")
         tarjeta = pg.locator("article.trabajo.actual", has_text="OT-2026-0102")
         expect(tarjeta).to_contain_text("Imprimir papel de transferencia")
         return "la operaria tomó la etapa sin responsable de su área; pasó a su lista de trabajo actual"
@@ -266,6 +284,134 @@ with sync_playwright() as p:
         return (f"aviso visible sin sesión ({secciones} secciones); admin descarga {descarga.value.suggested_filename} "
                 f"con {len(datos['cambios_de_etapa'])} cambios de etapa y sin hash de contraseña")
 
+    def id_orden(pg, codigo):
+        return pg.request.get(f"{URL}/api/ordenes?q={codigo}").json()[0]["id"]
+
+    def e2e17():
+        pc = pagina(False)
+        ingresar(pc, "coordinacion")
+        oid = id_orden(pc, "OT-2026-0101")
+        pg = pagina()
+        pg.goto(f"{URL}/#/orden/{oid}")   # lo que abre el teléfono al escanear el QR
+        pg.wait_for_selector("#usuario")
+        pg.fill("#usuario", "lmunoz")
+        pg.fill("#clave", PW)
+        pg.click("button[type=submit]")
+        expect(pg.locator("h1")).to_have_text("OT-2026-0101")
+        return f"sin sesión → pantalla de acceso → tras ingresar abre directamente la orden #{oid}"
+
+    def e2e18():
+        pg = pagina(False)
+        ingresar(pg, "coordinacion")
+        pg.goto(f"{URL}/#/orden/{id_orden(pg, 'OT-2026-0101')}")
+        pg.get_by_role("link", name="Hoja de trabajo").click()
+        expect(pg.locator(".hoja h1")).to_contain_text("OT-2026-0101")
+        pg.wait_for_function("document.querySelector('.hoja-qr img').naturalWidth > 0")
+        etapas = pg.locator(".hoja-tabla.ruta tbody tr").count()
+        pg.emulate_media(media="print")
+        expect(pg.locator("#barra")).to_be_hidden()
+        expect(pg.get_by_role("button", name="Imprimir")).to_be_hidden()
+        expect(pg.locator(".hoja-qr img")).to_be_visible()
+        return f"hoja con QR cargado y {etapas} etapas con columnas para anotar; al imprimir se ocultan menú y botones"
+
+    def e2e19():
+        pg = pagina(False)
+        ingresar(pg, "coordinacion")
+        insignia = pg.locator("#btn-avisos .insignia")
+        expect(insignia).to_be_visible(timeout=10000)
+        n = insignia.inner_text()
+        pg.locator("#btn-avisos").click()
+        detenidas = pg.locator("#dialogo .lista-avisos li.aviso-detenida")
+        expect(detenidas.first).to_contain_text("Detenida")
+        texto = detenidas.first.inner_text().replace("\n", " · ")
+        pg.locator("#dialogo").get_by_role("button", name="Cerrar").click()
+        expect(insignia).to_have_count(0)
+        return f"campana con insignia {n}; incluye «{texto}»; al abrirlos la insignia desaparece"
+
+    def e2e20():
+        pg = pagina(False)
+        ingresar(pg, "ventas")
+        plantilla = pg.request.get(URL + "/api/ordenes/plantilla.csv").body()
+        pg.goto(URL + "/#/nueva")
+        pg.get_by_role("button", name="Importar planilla").click()
+        pg.set_input_files("#imp-archivo", files=[{"name": "ordenes.csv", "mimeType": "text/csv", "buffer": plantilla}])
+        expect(pg.locator("#dialogo .resultado-importacion")).to_contain_text("2 órdenes listas para importar")
+        filas = pg.locator("#dialogo .resultado-importacion tbody tr").count()
+        pg.locator("#dialogo").get_by_role("button", name="Importar 2 órdenes").click()
+        expect(pg.locator("#toast")).to_contain_text("2 órdenes importadas")
+        pg.wait_for_url("**/#/tablero")
+        pg.wait_for_selector(".tabla tbody tr")
+        pg.fill("#f-q", "OT-2026-050"); pg.wait_for_timeout(600)
+        expect(pg.locator("#vista .tabla tbody tr")).to_have_count(2)
+        return f"revisión previa con {filas} órdenes y 0 errores; importadas y visibles en el tablero"
+
+    def e2e21():
+        pg = pagina(False)
+        ingresar(pg, "admin")
+        pg.goto(URL + "/#/admin")
+        pg.get_by_role("button", name="Nuevo tipo").click()
+        d = pg.locator("#dialogo")
+        pg.fill("#tt-codigo", "SERIGRAFIA")
+        pg.fill("#tt-nombre", "Serigrafía textil")
+        d.locator(".editor-ruta li").nth(0).get_by_role("textbox", name="Actividad").fill("Revelar y estampar")
+        d.get_by_role("button", name="Agregar etapa").click()
+        segunda = d.locator(".editor-ruta li").nth(1)
+        segunda.get_by_role("textbox", name="Actividad").fill("Revisar y doblar")
+        segunda.get_by_role("combobox", name="Área").select_option(label="Terminaciones")
+        segunda.get_by_role("combobox", name="Empieza").select_option("paralelo")
+        d.get_by_role("button", name="Guardar").click()
+        expect(pg.locator("#toast")).to_contain_text("Tipo de trabajo creado")
+        tipo = pg.locator(".lista-tipos > li", has_text="Serigrafía textil")
+        expect(tipo).to_contain_text("Terminaciones · en paralelo")
+        return "admin creó «Serigrafía textil» con 2 etapas, la segunda en paralelo; aparece en la lista de tipos"
+
+    def e2e22():
+        pg = pagina(False)
+        ingresar(pg, "coordinacion")
+        pg.goto(f"{URL}/#/orden/{id_orden(pg, 'OT-2026-0501')}")
+        expect(pg.locator(".ruta li.actual")).to_have_count(1)
+        pg.get_by_role("button", name="Editar ruta").click()
+        segunda = pg.locator(".ruta li").nth(1)
+        actividad = segunda.locator("b").first.inner_text()
+        segunda.get_by_role("button", name=f'Editar "{actividad}"').click()
+        pg.select_option("#et-forma", "paralelo")
+        pg.locator("#dialogo").get_by_role("button", name="Guardar").click()
+        pg.get_by_role("button", name="Listo").click()
+        expect(pg.locator(".ruta li.actual")).to_have_count(2)
+        expect(pg.locator(".ruta li").nth(1)).to_contain_text("En paralelo con la anterior")
+        return f"«{actividad}» pasa a ir en paralelo: 2 etapas disponibles para iniciar a la vez"
+
+    def e2e23():
+        pg = pagina(False)
+        ingresar(pg, "coordinacion")
+        pg.locator("#nav a", has_text="Indicadores").click()
+        with pg.expect_download() as descarga:
+            pg.get_by_role("link", name="Descargar planilla").click()
+        contenido = Path(descarga.value.path()).read_bytes()
+        texto = contenido.decode("utf-8-sig")
+        fila = next(l for l in texto.splitlines() if l.startswith("Resumen;Entregas a tiempo;%;"))
+        assert contenido.startswith(b"\xef\xbb\xbf"), "falta la marca UTF-8 que Excel necesita"
+        return f"{descarga.value.suggested_filename}: {len(texto.splitlines())} filas; «{fila}»"
+
+    def e2e24():
+        pg = pagina()
+        ingresar(pg, "lmunoz")
+        alcance = pg.evaluate("navigator.serviceWorker.ready.then(r => r.scope)")
+        pg.reload(); pg.wait_for_selector("article.trabajo")   # la segunda carga queda en la caché del worker
+        pg.context.set_offline(True)
+        pg.evaluate("window.dispatchEvent(new Event('offline'))")
+        expect(pg.locator("#sin-red")).to_be_visible()
+        recarga = NAVEGADOR != "webkit"   # el WebKit de Playwright no permite recargar con la red cortada
+        if recarga:
+            pg.reload()
+            pg.wait_for_selector("#vista")
+            expect(pg.locator("#sin-red")).to_be_visible()
+        pg.context.set_offline(False)
+        pg.evaluate("window.dispatchEvent(new Event('online'))")
+        expect(pg.locator("#sin-red")).to_be_hidden()
+        abre = "la app abre igual y avisa" if recarga else "avisa (recarga sin red no disponible en WebKit de Playwright)"
+        return f"service worker activo (alcance {alcance}); sin red {abre}; al volver la red el aviso se quita"
+
     paso("CP-E2E-01", "Ingreso con contraseña incorrecta", "Mensaje genérico, sin ingresar", e2e01)
     paso("CP-E2E-10", "Operario registra unidades buenas y merma", "Avance actualizado; merma exige explicación", e2e10)
     paso("CP-E2E-13", "Operario ve la imagen del diseño en su tarjeta", "Miniatura cargada y ampliable", e2e13)
@@ -282,12 +428,20 @@ with sync_playwright() as p:
     paso("CP-E2E-12", "Coordinación registra la entrega de una orden lista", "Orden entregada con fecha y autor", e2e12)
     paso("CP-E2E-15", "Coordinación revisa los indicadores del taller", "Cifras, 4 gráficos con detalle y tabla equivalente", e2e15)
     paso("CP-E2E-16", "Aviso de privacidad y exportación de datos personales", "Aviso público; archivo JSON sin contraseña", e2e16)
+    paso("CP-E2E-17", "El QR de la hoja lleva a la orden, aun sin sesión abierta", "Tras ingresar se abre la orden escaneada", e2e17)
+    paso("CP-E2E-18", "Hoja de trabajo imprimible con código QR", "QR cargado; al imprimir solo queda la hoja", e2e18)
+    paso("CP-E2E-19", "Avisos de coordinación", "Campana con insignia; detenciones con su causa", e2e19)
+    paso("CP-E2E-20", "Ventas importa órdenes desde la planilla", "Revisión previa sin errores; órdenes en el tablero", e2e20)
+    paso("CP-E2E-21", "Administración crea un tipo de trabajo con etapa en paralelo", "Tipo creado con su ruta modelo", e2e21)
+    paso("CP-E2E-22", "Coordinación pone una etapa en paralelo", "Dos etapas disponibles a la vez", e2e22)
+    paso("CP-E2E-23", "Coordinación descarga los indicadores para Excel", "CSV con BOM y las cifras de la vista", e2e23)
+    paso("CP-E2E-24", "La app abre sin conexión y lo avisa", "Service worker activo; aviso de sin conexión", e2e24)
     nav.close()
 
 (RAIZ / "evidencia").mkdir(exist_ok=True)
-(RAIZ / "evidencia" / "e2e.json").write_text(json.dumps({
+(RAIZ / "evidencia" / ("e2e.json" if NAVEGADOR == "chromium" else f"e2e-{NAVEGADOR}.json")).write_text(json.dumps({
     "ejecutado_en": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
-    "navegador": "Chromium (Playwright); viewport móvil 390x844 y escritorio 1366x900",
+    "navegador": f"{NOMBRES[NAVEGADOR]} (Playwright {version('playwright')}); viewport móvil 390x844 y escritorio 1366x900",
     "errores_javascript": errores_js, "pasos": pasos}, ensure_ascii=False, indent=2), encoding="utf-8")
 fallidas = sum(x["resultado"] != "APROBADA" for x in pasos)
 print(f"\n{len(pasos) - fallidas}/{len(pasos)} pasos aprobados; errores JS: {len(errores_js)}")

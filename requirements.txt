@@ -29,6 +29,8 @@ idna==3.20
     # via anyio
 opentelemetry-api==1.45.3
     # via fastapi
+pillow==13.0.0
+    # via kotoduo
 psycopg==3.2.9
     # via kotoduo
 psycopg-binary==3.2.9 ; implementation_name != 'pypy'
@@ -47,6 +49,8 @@ python-dotenv==1.2.4
     # via uvicorn
 pyyaml==6.0.4
     # via uvicorn
+segno==1.6.6
+    # via kotoduo
 starlette==1.10.0
     # via fastapi
 typing-extensions==4.16.0

@@ -7,7 +7,7 @@ import re
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 import psycopg
@@ -16,7 +16,7 @@ from psycopg import errors
 from . import VERSION
 from .config import Config
 from .db import crear_pool
-from .routers import admin, auth, indicadores, operacion, ordenes
+from .routers import admin, auth, avisos, importacion, indicadores, operacion, ordenes
 
 log = logging.getLogger("kotoduo")
 ESTATICOS = Path(__file__).parent / "static"
@@ -26,7 +26,8 @@ ESTATICOS = Path(__file__).parent / "static"
 # que model-viewer inserta en su componente.
 CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; "
        "style-src 'self' 'sha256-yhlpZVZMy2vXExwTGihUWVSrOxyhMuvj+Ygg7pyBWek='; img-src 'self' data:; "
-       "connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'")
+       "connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; "
+       "form-action 'self'; object-src 'none'")
 
 
 class LimiteCuerpo:
@@ -132,7 +133,8 @@ def crear_app(config: Config | None = None) -> FastAPI:
         return respuesta
 
     app.add_middleware(LimiteCuerpo, maximo=config.max_body_bytes,
-                       excepciones=((r"/api/disenos/\d+/archivos", config.max_archivo_bytes + 1024),))
+                       excepciones=((r"/api/disenos/\d+/archivos", config.max_archivo_bytes + 1024),
+                                    (r"/api/ordenes/importar", config.max_importacion_bytes)))
 
     # -------- errores de BD → respuestas HTTP comprensibles, sin filtrar detalles internos
     @app.exception_handler(psycopg.Error)
@@ -153,7 +155,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
             mensaje = diag.message_primary if propio else "Los datos no cumplen las reglas del sistema"
             return JSONResponse({"detail": mensaje}, status_code=409)
         if isinstance(exc, (errors.LockNotAvailable, errors.QueryCanceled)):
-            return JSONResponse({"detail": "La operación tardó demasiado; intente nuevamente"}, status_code=503)
+            return JSONResponse({"detail": "La operación tardó demasiado; intenta nuevamente"}, status_code=503)
         log.exception("Error de base de datos no controlado")
         return JSONResponse({"detail": "Error interno"}, status_code=500)
 
@@ -166,10 +168,12 @@ def crear_app(config: Config | None = None) -> FastAPI:
         return JSONResponse({"detail": "Datos no válidos", "campos": campos}, status_code=422)
 
     app.include_router(auth.router)
+    app.include_router(importacion.router)  # antes que /ordenes/{orden_id}
     app.include_router(ordenes.router)
     app.include_router(operacion.router)
     app.include_router(admin.router)
     app.include_router(indicadores.router)
+    app.include_router(avisos.router)
 
     @app.get("/api/salud", tags=["operación"])
     def salud(request: Request) -> dict:
@@ -184,5 +188,14 @@ def crear_app(config: Config | None = None) -> FastAPI:
     @app.get("/", include_in_schema=False)
     def inicio() -> FileResponse:
         return FileResponse(ESTATICOS / "index.html")
+
+    # El service worker se sirve desde la raíz para controlar toda la app (no solo /static/).
+    # Lleva la versión de la app: al actualizar el servidor, los teléfonos renuevan su copia.
+    trabajador = (ESTATICOS / "sw.js").read_text(encoding="utf-8").replace("__VERSION__", VERSION)
+
+    @app.get("/sw.js", include_in_schema=False)
+    def service_worker() -> Response:
+        return Response(trabajador, media_type="text/javascript",
+                        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
 
     return app

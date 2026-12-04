@@ -16,6 +16,11 @@ Equipo de desarrollo: Rodrigo Peña · Jorge Essus.
 | Indicadores del taller e historial de demostración | `app/routers/indicadores.py`, `database/demo/historico.sql` | Rodrigo Peña | Jorge Essus |
 | Protección de datos personales (exportación) | `app/routers/admin.py` | Rodrigo Peña | Jorge Essus |
 | Integración continua, Dependabot y respaldos | `.github/`, `scripts/respaldo.sh` | Jorge Essus | Rodrigo Peña |
+| Rutas en paralelo, rutas modelo, importación y avisos (1.2) | migración 008, `app/routers/importacion.py`, `app/routers/avisos.py`, `app/routers/admin.py` | Rodrigo Peña | Jorge Essus |
+| Imágenes saneadas, QR y bloqueo por equipo (1.2) | `app/imagenes.py`, `app/routers/operacion.py`, `app/security.py` | Rodrigo Peña | Jorge Essus |
+| App instalable, hoja de trabajo, avisos en pantalla y tuteo (1.2) | `app/static/` (`sw.js`, manifiesto, íconos) | Jorge Essus | Rodrigo Peña |
+| HTTPS local con Caddy y E2E en tres navegadores (1.2) | `deploy/Caddyfile`, `scripts/https_local.sh`, `.github/workflows/` | Jorge Essus | Rodrigo Peña |
+| Piloto en el taller | `docs/PILOTO.md`, `scripts/comparar_piloto.py` | Ambos | — |
 | Plan de mantención | `docs/PLAN_MANTENCION.md`, `CHANGELOG.md` | Ambos | — |
 | Documentación | `README.md`, `docs/` | Ambos | — |
 

@@ -1,6 +1,7 @@
-# Kotoduo · entorno completo: PostgreSQL 16 + API/frontend.
+# Kotoduo · entorno completo: PostgreSQL 16 + API/frontend (+ HTTPS opcional con Caddy).
 #   cp .env.example .env   (definir las contraseñas)
-#   docker compose up -d --build
+#   docker compose up -d --build                             # http://<IP del servidor>:8000
+#   docker compose --profile https up -d --build             # además https://<SITIO> (ver deploy/Caddyfile)
 #   docker compose run --rm api python -m app.cli demo      # datos de demostración (opcional)
 services:
   db:
@@ -37,11 +38,46 @@ services:
       # La API usa la cuenta de mínimo privilegio, nunca el propietario del esquema.
       DATABASE_URL: postgresql://kotoduo_app:${APP_DB_PASSWORD}@db:5432/kotoduo
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      URL_PUBLICA: ${URL_PUBLICA:-}
+      # Solo se cree la IP del cliente que informa el proxy HTTPS (Caddy, IP fija en la red interna):
+      # así el bloqueo por intentos fallidos usa la IP real del teléfono y nadie puede falsificarla.
+      FORWARDED_ALLOW_IPS: 172.30.70.10
       SESION_HORAS: ${SESION_HORAS:-10}
       KOTODUO_DEMO_PASSWORD: ${KOTODUO_DEMO_PASSWORD:-}
     ports:
       # 0.0.0.0 permite entrar desde los teléfonos del taller en la misma red.
-      - "${PUERTO:-8000}:8000"
+      # Con HTTPS, API_HOST=127.0.0.1 en .env deja el puerto 8000 solo para este equipo.
+      - "${API_HOST:-0.0.0.0}:${PUERTO:-8000}:8000"
+
+  caddy:
+    image: caddy:2
+    profiles: ["https"]
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      SITIO: ${SITIO:-localhost}
+      SNI: ${SNI:-localhost}
+      TLS: ${TLS:-internal}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data      # autoridad local y certificados: se conservan entre reinicios
+      - caddy_config:/config
+    networks:
+      default:
+        ipv4_address: 172.30.70.10
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.70.0/24
 
 volumes:
   postgres_data:
+  caddy_data:
+  caddy_config:

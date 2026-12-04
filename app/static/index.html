@@ -9,6 +9,7 @@
   <title>Kotoduo · Control de producción</title>
   <link rel="icon" href="/static/icono.svg" type="image/svg+xml">
   <link rel="manifest" href="/static/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/static/iconos/apple-touch-icon.png">
   <link rel="preload" href="/static/fuentes/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/fuentes/montserrat-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/styles.css">
@@ -21,9 +22,11 @@
     <a class="marca" href="#/inicio" aria-label="Kotoduo, inicio"><img class="marca-logo para-oscuro" src="/static/marca/kotoduo-oscuro.svg" alt="Kotoduo"><img class="marca-logo para-claro" src="/static/marca/kotoduo-claro.svg" alt=""><span class="marca-sub">Control de producción</span></a>
     <nav class="nav" id="nav" aria-label="Secciones"></nav>
     <div class="cuenta">
+      <button type="button" class="quiet" id="btn-avisos" aria-haspopup="dialog" aria-label="Avisos"></button>
       <button type="button" class="quiet" id="btn-cuenta" aria-haspopup="dialog"></button>
     </div>
   </header>
+  <div class="sin-red" id="sin-red" role="status" hidden>Sin conexión con el servidor del taller: lo que ves puede no estar al día.</div>
   <main id="vista" tabindex="-1"></main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <dialog id="dialogo"></dialog>

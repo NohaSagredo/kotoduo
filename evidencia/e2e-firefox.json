@@ -1,0 +1,199 @@
+{
+  "ejecutado_en": "2026-12-03T23:55:43-03:00",
+  "navegador": "Firefox (Playwright 1.52.0); viewport móvil 390x844 y escritorio 1366x900",
+  "errores_javascript": [],
+  "pasos": [
+    {
+      "id": "CP-E2E-01",
+      "descripcion": "Ingreso con contraseña incorrecta",
+      "esperado": "Mensaje genérico, sin ingresar",
+      "obtenido": "mensaje genérico visible; permanece en la pantalla de acceso",
+      "resultado": "APROBADA",
+      "duracion_s": 1.75
+    },
+    {
+      "id": "CP-E2E-10",
+      "descripcion": "Operario registra unidades buenas y merma",
+      "esperado": "Avance actualizado; merma exige explicación",
+      "obtenido": "35→45 de 60 buenas; merma sin explicación bloqueada; con explicación registrada (3 merma)",
+      "resultado": "APROBADA",
+      "duracion_s": 3.95
+    },
+    {
+      "id": "CP-E2E-13",
+      "descripcion": "Operario ve la imagen del diseño en su tarjeta",
+      "esperado": "Miniatura cargada y ampliable",
+      "obtenido": "miniatura del diseño aprobado cargada (960 px de ancho); al tocarla se abre en grande",
+      "resultado": "APROBADA",
+      "duracion_s": 2.6
+    },
+    {
+      "id": "CP-E2E-14",
+      "descripcion": "Operario ve el diseño aplicado al producto en 3D",
+      "esperado": "Modelo cargado, arte aplicado y color de tela cambiable",
+      "obtenido": "polera 3D cargada con el arte 'arte_escudo_v2.png' aplicado; tela cambiada a blanco (RGB lineal 0.89 0.88 0.84)",
+      "resultado": "APROBADA",
+      "duracion_s": 3.73
+    },
+    {
+      "id": "CP-E2E-02",
+      "descripcion": "Operario completa su etapa desde el teléfono",
+      "esperado": "Aviso con la siguiente actividad",
+      "obtenido": "aviso: Listo. Sigue: Revisar calidad y cortar hilos",
+      "resultado": "APROBADA",
+      "duracion_s": 4.25
+    },
+    {
+      "id": "CP-E2E-03",
+      "descripcion": "Operario reanuda y detiene con motivo",
+      "esperado": "Motivo obligatorio y visible",
+      "obtenido": "reanudó; detener sin motivo bloqueado; con tipo y motivo queda visible en la tarjeta",
+      "resultado": "APROBADA",
+      "duracion_s": 5.25
+    },
+    {
+      "id": "CP-E2E-11",
+      "descripcion": "Operaria toma trabajo sin responsable de su área",
+      "esperado": "La etapa pasa a su nombre",
+      "obtenido": "la operaria tomó la etapa sin responsable de su área; pasó a su lista de trabajo actual",
+      "resultado": "APROBADA",
+      "duracion_s": 4.59
+    },
+    {
+      "id": "CP-E2E-04",
+      "descripcion": "Etapa bloqueada por diseño pendiente",
+      "esperado": "Botón Iniciar deshabilitado",
+      "obtenido": "botón Iniciar deshabilitado con aviso de diseño no aprobado",
+      "resultado": "APROBADA",
+      "duracion_s": 2.06
+    },
+    {
+      "id": "CP-E2E-05",
+      "descripcion": "Diseño aprueba, se recibe el material y producción se desbloquea",
+      "esperado": "El operario puede iniciar",
+      "obtenido": "diseño aprobado; material marcado disponible; el operario de sublimación inició la etapa",
+      "resultado": "APROBADA",
+      "duracion_s": 10.68
+    },
+    {
+      "id": "CP-E2E-06",
+      "descripcion": "Ventas registra una orden con el formulario",
+      "esperado": "Orden con ruta de 4 etapas",
+      "obtenido": "OT-2026-0200 creada (código normalizado) con 4 etapas; se abrió su detalle",
+      "resultado": "APROBADA",
+      "duracion_s": 2.87
+    },
+    {
+      "id": "CP-E2E-07",
+      "descripcion": "Coordinación filtra detenidas y ve el historial",
+      "esperado": "1 orden; motivo en historial",
+      "obtenido": "filtro 'Detenida' → 1 orden; su historial muestra el motivo y el actor",
+      "resultado": "APROBADA",
+      "duracion_s": 3.13
+    },
+    {
+      "id": "CP-E2E-08",
+      "descripcion": "Navegación a sección no permitida",
+      "esperado": "Mensaje de permiso",
+      "obtenido": "operación no accede a Administración",
+      "resultado": "APROBADA",
+      "duracion_s": 2.63
+    },
+    {
+      "id": "CP-E2E-09",
+      "descripcion": "Cada indicador del tablero filtra lo que cuenta",
+      "esperado": "N.º del indicador = filas mostradas",
+      "obtenido": "En proceso 1=1; Detenidas 1=1; Por iniciar 4=4; Diseño por resolver 3=3; Atrasadas 0=0; Urgentes 2=2; Listas para entregar 1=1",
+      "resultado": "APROBADA",
+      "duracion_s": 5.3
+    },
+    {
+      "id": "CP-E2E-12",
+      "descripcion": "Coordinación registra la entrega de una orden lista",
+      "esperado": "Orden entregada con fecha y autor",
+      "obtenido": "orden lista → entregada; queda el registro de fecha y autor; sale del tablero",
+      "resultado": "APROBADA",
+      "duracion_s": 5.33
+    },
+    {
+      "id": "CP-E2E-15",
+      "descripcion": "Coordinación revisa los indicadores del taller",
+      "esperado": "Cifras, 4 gráficos con detalle y tabla equivalente",
+      "obtenido": "4 cifras y 4 gráficos; cumplimiento 79,5%; 8 áreas = 8 filas de la tabla; detalle al pasar el mouse; hallazgo: Confección es donde más se demora un trabajo: ",
+      "resultado": "APROBADA",
+      "duracion_s": 3.73
+    },
+    {
+      "id": "CP-E2E-16",
+      "descripcion": "Aviso de privacidad y exportación de datos personales",
+      "esperado": "Aviso público; archivo JSON sin contraseña",
+      "obtenido": "aviso visible sin sesión (6 secciones); admin descarga datos-lmunoz.json con 68 cambios de etapa y sin hash de contraseña",
+      "resultado": "APROBADA",
+      "duracion_s": 4.53
+    },
+    {
+      "id": "CP-E2E-17",
+      "descripcion": "El QR de la hoja lleva a la orden, aun sin sesión abierta",
+      "esperado": "Tras ingresar se abre la orden escaneada",
+      "obtenido": "sin sesión → pantalla de acceso → tras ingresar abre directamente la orden #1",
+      "resultado": "APROBADA",
+      "duracion_s": 4.76
+    },
+    {
+      "id": "CP-E2E-18",
+      "descripcion": "Hoja de trabajo imprimible con código QR",
+      "esperado": "QR cargado; al imprimir solo queda la hoja",
+      "obtenido": "hoja con QR cargado y 4 etapas con columnas para anotar; al imprimir se ocultan menú y botones",
+      "resultado": "APROBADA",
+      "duracion_s": 3.31
+    },
+    {
+      "id": "CP-E2E-19",
+      "descripcion": "Avisos de coordinación",
+      "esperado": "Campana con insignia; detenciones con su causa",
+      "obtenido": "campana con insignia 1; incluye «Detenida: «Imprimir en gran formato» · OT-2026-0103 · Falta de insumos: Lona dañada, se espera reposición · hace 1 min»; al abrirlos la insignia desaparece",
+      "resultado": "APROBADA",
+      "duracion_s": 3.1
+    },
+    {
+      "id": "CP-E2E-20",
+      "descripcion": "Ventas importa órdenes desde la planilla",
+      "esperado": "Revisión previa sin errores; órdenes en el tablero",
+      "obtenido": "revisión previa con 2 órdenes y 0 errores; importadas y visibles en el tablero",
+      "resultado": "APROBADA",
+      "duracion_s": 4.54
+    },
+    {
+      "id": "CP-E2E-21",
+      "descripcion": "Administración crea un tipo de trabajo con etapa en paralelo",
+      "esperado": "Tipo creado con su ruta modelo",
+      "obtenido": "admin creó «Serigrafía textil» con 2 etapas, la segunda en paralelo; aparece en la lista de tipos",
+      "resultado": "APROBADA",
+      "duracion_s": 4.14
+    },
+    {
+      "id": "CP-E2E-22",
+      "descripcion": "Coordinación pone una etapa en paralelo",
+      "esperado": "Dos etapas disponibles a la vez",
+      "obtenido": "«Laminar y montar en estructura» pasa a ir en paralelo: 2 etapas disponibles para iniciar a la vez",
+      "resultado": "APROBADA",
+      "duracion_s": 4.27
+    },
+    {
+      "id": "CP-E2E-23",
+      "descripcion": "Coordinación descarga los indicadores para Excel",
+      "esperado": "CSV con BOM y las cifras de la vista",
+      "obtenido": "indicadores-20260904-20261203.csv: 94 filas; «Resumen;Entregas a tiempo;%;79,5»",
+      "resultado": "APROBADA",
+      "duracion_s": 3.45
+    },
+    {
+      "id": "CP-E2E-24",
+      "descripcion": "La app abre sin conexión y lo avisa",
+      "esperado": "Service worker activo; aviso de sin conexión",
+      "obtenido": "service worker activo (alcance http://127.0.0.1:8000/); sin red la app abre igual y avisa; al volver la red el aviso se quita",
+      "resultado": "APROBADA",
+      "duracion_s": 2.83
+    }
+  ]
+}

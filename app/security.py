@@ -5,7 +5,7 @@ Patrones aplicados:
 * Sesión de servidor: el navegador guarda un token aleatorio en una cookie HttpOnly,
   SameSite=Strict; la BD solo guarda su SHA-256, por lo que puede revocarse.
 * Token CSRF por sesión exigido en toda operación que modifica datos.
-* Bloqueo temporal tras intentos fallidos por usuario y por IP.
+* Bloqueo temporal tras intentos fallidos por cuenta y equipo, por IP, y demora progresiva por cuenta.
 * Mensaje de error único para usuario inexistente o contraseña incorrecta y
   verificación contra un hash ficticio para no revelar cuentas por tiempo de respuesta.
 * Autorización en el servidor (dependencia `requiere`) y, de nuevo, en la BD.
@@ -17,6 +17,7 @@ from dataclasses import dataclass
 import hashlib
 import hmac
 import ipaddress
+import math
 import secrets
 
 from argon2 import PasswordHasher
@@ -75,17 +76,38 @@ def ip_cliente(request: Request) -> str | None:
         return None
 
 
-def bloqueado(conn: psycopg.Connection, identificador: str, ip: str | None, cfg) -> bool:
+def segundos_de_espera(conn: psycopg.Connection, identificador: str, ip: str | None, cfg) -> int:
+    """Segundos que hay que esperar antes de volver a intentar el ingreso (0 = puede intentar).
+
+    * Misma cuenta desde un mismo equipo (IP): bloqueo tras `login_max_fallos` fallos. Quien se
+      equivoca a propósito con la cuenta de un compañero solo bloquea su propio equipo; el dueño
+      sigue entrando desde el suyo.
+    * Un mismo equipo contra cualquier cuenta: bloqueo tras `login_max_fallos_ip` fallos.
+    * Misma cuenta desde varios equipos (ataque distribuido): desde `login_fallos_demora` fallos,
+      cada intento exige esperar el doble que el anterior (15 s, 30 s, 1 min… hasta la ventana).
+    """
     fila = conn.execute(
         """SELECT
-               count(*) FILTER (WHERE lower(identificador) = lower(%(id)s)) AS por_usuario,
-               count(*) FILTER (WHERE ip = %(ip)s::inet) AS por_ip
+               count(*) FILTER (WHERE lower(identificador) = lower(%(id)s)
+                                  AND ip IS NOT DISTINCT FROM %(ip)s::inet) AS cuenta_equipo,
+               count(*) FILTER (WHERE ip = %(ip)s::inet) AS por_ip,
+               count(*) FILTER (WHERE lower(identificador) = lower(%(id)s)) AS por_cuenta,
+               extract(epoch FROM now() - max(ocurrido_en)
+                       FILTER (WHERE lower(identificador) = lower(%(id)s)))::float AS desde_ultimo
            FROM intentos_acceso
            WHERE NOT exitoso AND ocurrido_en > now() - make_interval(mins => %(min)s)
              AND (lower(identificador) = lower(%(id)s) OR ip = %(ip)s::inet)""",
         {"id": identificador, "ip": ip, "min": cfg.login_ventana_min},
     ).fetchone()
-    return fila["por_usuario"] >= cfg.login_max_fallos or fila["por_ip"] >= cfg.login_max_fallos_ip
+    ventana = cfg.login_ventana_min * 60
+    if fila["cuenta_equipo"] >= cfg.login_max_fallos or fila["por_ip"] >= cfg.login_max_fallos_ip:
+        return ventana
+    exceso = fila["por_cuenta"] - cfg.login_fallos_demora
+    if exceso >= 0:
+        falta = min(15 * 2 ** exceso, ventana) - (fila["desde_ultimo"] or 0)
+        if falta > 0:
+            return math.ceil(falta)
+    return 0
 
 
 def registrar_intento(conn: psycopg.Connection, identificador: str, ip: str | None, exitoso: bool) -> None:
@@ -159,7 +181,7 @@ def requiere(*roles: str):
 
     def _verificar(usuario: Usuario = Depends(usuario_actual)) -> Usuario:
         if usuario.rol not in permitidos:
-            raise HTTPException(403, "Su perfil no tiene permiso para esta acción")
+            raise HTTPException(403, "Tu perfil no tiene permiso para esta acción")
         return usuario
 
     return _verificar

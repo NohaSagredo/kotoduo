@@ -80,7 +80,7 @@ def main() -> None:
         print("Historial de demostración cargado.")
 
     print(f"\nKotoduo disponible en http://{args.host}:{args.puerto}  (Ctrl+C para detener)\n")
-    uvicorn.run("app.main:crear_app", factory=True, host=args.host, port=args.puerto, log_level="info")
+    uvicorn.run("app.main:crear_app", factory=True, host=args.host, port=args.puerto, log_level="info", ws="none")
 
 
 if __name__ == "__main__":

@@ -6,3 +6,5 @@ __pycache__/
 evidencia/tmp/
 kotoduo.zip
 respaldos/
+*.crt
+evidencia/e2e-fallas/
