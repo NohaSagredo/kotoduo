@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.12"
@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Levantar base de datos y API con Docker Compose
         run: |
           printf 'POSTGRES_PASSWORD=ci-%s\nAPP_DB_PASSWORD=ci-%s\n' "$RANDOM$RANDOM" "$RANDOM$RANDOM" > .env
