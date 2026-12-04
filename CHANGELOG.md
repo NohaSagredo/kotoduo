@@ -18,6 +18,9 @@ El proyecto usa versiones semánticas `MAYOR.MENOR.PARCHE`:
 
 ### Corregido
 - En Firefox, a 320 px de ancho, la vista de una orden se salía 298 px hacia el lado (las pestañas ensanchaban la columna).
+- **Indicadores: al abrir «Ver tabla de datos» la tarjeta se ensanchaba**, el gráfico crecía y tapaba la tarjeta vecina (la tabla heredaba el ancho mínimo de 960 px de la lista del tablero). Ahora la tabla cabe en su tarjeta con las unidades en el encabezado («Espera (h)»), los números alineados a la derecha y, en el teléfono, sigue siendo tabla con encabezados (antes se convertía en tarjetas sin ellos).
+- En el teléfono, la etiqueta de la barra más larga («9,2 días · 13 veces») ya no sobresale del gráfico.
+- «Saltar al contenido» legible también en modo oscuro.
 
 ## 1.2.3 · 2026-12-04
 

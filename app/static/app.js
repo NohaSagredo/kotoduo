@@ -2068,7 +2068,10 @@ const sinDatos = () => h('p', { class: 'muted vacio-grafico', text: 'Sin datos e
 function barrasHorizontales(filas, series, { formato, total = true, etiqueta }) {
   // En el teléfono el gráfico se dibuja más angosto para que el texto conserve su tamaño legible.
   const angosto = window.innerWidth < 600;
-  const ANCHO = angosto ? 360 : 520, ETQ = angosto ? 132 : 150, FILA = 34, ALTO_BARRA = 18, DER = angosto ? 96 : 116;
+  const ANCHO = angosto ? 360 : 520, ETQ = angosto ? 132 : 150, FILA = 34, ALTO_BARRA = 18;
+  // Espacio a la derecha para el valor de la barra más larga (≈ 7,4 unidades por carácter a 13 px), sin salirse del gráfico.
+  const largo = total ? Math.max(0, ...filas.map(f => formato(f).length)) : 0;
+  const DER = Math.max(angosto ? 96 : 116, Math.ceil(largo * 7.4) + 12);
   const corta = (t) => angosto && t.length > 17 ? t.slice(0, 16) + '…' : t;
   const max = Math.max(...filas.map(f => series.reduce((a, [k]) => a + (f[k] || 0), 0)), 0.0001);
   const escala = (ANCHO - ETQ - DER) / max;
@@ -2177,7 +2180,7 @@ async function vistaIndicadores() {
         tiempos.length ? [leyenda([['s-espera', 'Espera'], ['s-trabajo', 'Trabajo'], ['s-detenida', 'Detenida']]),
           barrasHorizontales(tiempos, [['espera', 's-espera'], ['trabajo', 's-trabajo'], ['detenida', 's-detenida']],
             { formato: (f) => horas(f.espera + f.trabajo + f.detenida), etiqueta: 'Tiempo promedio por área' }),
-          tablaDatos(['Área', 'Espera', 'Trabajo', 'Detenida', 'Etapas'], d.por_area.map(a => [a.area, horas(a.espera_h), horas(a.trabajo_h), horas(a.detenida_h), a.etapas]))] : sinDatos()),
+          tablaDatos(['Área', 'Espera (h)', 'Trabajo (h)', 'Detenida (h)', 'Etapas'], d.por_area.map(a => [a.area, num(a.espera_h, 1), num(a.trabajo_h, 1), num(a.detenida_h, 1), a.etapas]))] : sinDatos()),
       tarjetaGrafico('Entregas por semana', 'Órdenes entregadas, según si se cumplió la fecha comprometida.',
         d.entregas_semana.length ? [leyenda([['s-ok', 'A tiempo'], ['s-alerta', 'Atrasada']]), columnasSemanas(d.entregas_semana),
           tablaDatos(['Semana', 'A tiempo', 'Atrasadas'], d.entregas_semana.map(s => [fmtFecha(s.semana), s.a_tiempo, s.atrasadas]))] : sinDatos()),

@@ -1590,7 +1590,23 @@ main > section > .centinela-filtros + .barra-filtros { margin-top: 20px; }
 .cifra-det { font-size: 12.5px; color: var(--texto-3); }
 .hallazgo { margin-bottom: 14px; }
 .graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr)); gap: 14px; }
-.grafico { display: grid; align-content: start; gap: 10px; }
+.grafico { display: grid; align-content: start; gap: 10px; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+/* Abrir la tabla de datos no ensancha la tarjeta ni agranda el gráfico: si no cabe, la tabla se desplaza dentro. */
+.datos-grafico { min-width: 0; overflow-x: auto; }
+/* La tabla de datos de un gráfico es una tabla, no la lista del tablero: sin su ancho mínimo de 960 px
+   y, en el teléfono, sin convertirse en tarjetas (los encabezados siguen visibles: 1.3.1). */
+.datos-grafico .tabla.compacta { min-width: 0; width: 100%; }
+.datos-grafico .tabla th:not(:first-child), .datos-grafico .tabla td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 860px) {
+  .datos-grafico .tabla { display: table; }
+  .datos-grafico .tabla thead { display: table-header-group; }
+  .datos-grafico .tabla tbody { display: table-row-group; }
+  .datos-grafico .tabla tr { display: table-row; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+  .datos-grafico .tabla.compacta th, .datos-grafico .tabla.compacta td { display: table-cell; padding: 8px 3px; border-bottom: 1px solid var(--linea) !important; font-size: 12.5px; }
+  .datos-grafico .tabla.compacta th { font-size: 11px; letter-spacing: 0; text-transform: none; white-space: normal; }
+  .datos-grafico .tabla td:not(:first-child) { white-space: nowrap; }
+  .datos-grafico .tabla th:first-child, .datos-grafico .tabla td:first-child { padding-left: 0; }
+}
 .grafico h2 { margin: 0; font-size: 17px; }
 .grafico .sub { margin: 0; }
 .svg-grafico { width: 100%; height: auto; overflow: visible; font-family: inherit; }
@@ -1974,7 +1990,7 @@ main > section > .centinela-filtros + .barra-filtros { margin-top: 20px; }
 
 /* Saltar al contenido (2.4.1): invisible hasta que llega el foco con el teclado. */
 .saltar { position: fixed; left: 12px; top: -80px; z-index: 1000; padding: 10px 16px; border-radius: var(--radio-sm, 8px);
-  background: var(--texto, #1f1c29); color: var(--fondo, #fff); font-weight: 650; text-decoration: none; transition: top .15s; }
+  background: #1f1c29; color: #fff; border: 2px solid #fff; font-weight: 650; text-decoration: none; transition: top .15s; }
 .saltar:focus { top: 12px; box-shadow: var(--anillo); }
 /* El título recibe el foco al cambiar de vista (2.4.3) para que el lector de pantalla lo anuncie; no es un control. */
 #vista h1[tabindex="-1"]:focus { outline: none; box-shadow: none; }

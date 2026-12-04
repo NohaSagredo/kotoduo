@@ -243,41 +243,41 @@ Cada ejecución corresponde a una función de prueba; los casos parametrizados (
 
 ## CP-E2E · Interfaz con navegador real
 
-- **Fecha:** 2026-12-04T15:08:29-03:00 · **Navegador:** Chromium (Playwright 1.52.0); viewport móvil 390x844 y escritorio 1366x900
+- **Fecha:** 2026-12-04T15:24:26-03:00 · **Navegador:** Chromium (Playwright 1.52.0); viewport móvil 390x844 y escritorio 1366x900
 - **Comando:** `uv run --script scripts/prueba_e2e.py` (con `scripts/servidor_local.py --reiniciar` en marcha)
 - **Resultado:** 29/29 pasos aprobados · errores de JavaScript: 0
 
 | ID | Caso | Resultado esperado | Resultado obtenido | Estado | Tiempo |
 |---|---|---|---|---|---:|
-| CP-E2E-01 | Ingreso con contraseña incorrecta | Mensaje genérico, sin ingresar | mensaje genérico visible; permanece en la pantalla de acceso | ✅ Aprobada | 1.64 s |
-| CP-E2E-10 | Operario registra unidades buenas y merma | Avance actualizado; merma exige explicación | 35→45 de 60 buenas; merma sin explicación bloqueada; con explicación registrada (3 merma) | ✅ Aprobada | 4.30 s |
-| CP-E2E-13 | Operario ve la imagen del diseño en su tarjeta | Miniatura cargada y ampliable | miniatura del diseño aprobado cargada (960 px de ancho); al tocarla se abre en grande | ✅ Aprobada | 2.02 s |
-| CP-E2E-14 | Operario ve el diseño aplicado al producto en 3D | Modelo cargado, arte aplicado y color de tela cambiable | polera 3D cargada con el arte 'arte_escudo_v2.png' aplicado; tela cambiada a blanco (RGB lineal 0.89 0.88 0.84) | ✅ Aprobada | 10.60 s |
-| CP-E2E-02 | Operario completa su etapa desde el teléfono | Aviso con la siguiente actividad | aviso: Listo. Sigue: Revisar calidad y cortar hilos | ✅ Aprobada | 4.07 s |
-| CP-E2E-03 | Operario reanuda y detiene con motivo | Motivo obligatorio y visible | reanudó; detener sin motivo bloqueado; con tipo y motivo queda visible en la tarjeta | ✅ Aprobada | 4.38 s |
-| CP-E2E-11 | Operaria toma trabajo sin responsable de su área | La etapa pasa a su nombre | la operaria tomó la etapa sin responsable de su área; pasó a su lista de trabajo actual | ✅ Aprobada | 3.39 s |
-| CP-E2E-04 | Etapa bloqueada por diseño pendiente | Botón Iniciar deshabilitado | botón Iniciar deshabilitado con aviso de diseño no aprobado | ✅ Aprobada | 1.58 s |
-| CP-E2E-05 | Diseño aprueba, se recibe el material y producción se desbloquea | El operario puede iniciar | diseño aprobado; material marcado disponible; el operario de sublimación inició la etapa | ✅ Aprobada | 10.04 s |
-| CP-E2E-06 | Ventas registra una orden con el formulario | Orden con ruta de 4 etapas | OT-2026-0200 creada (código normalizado) con 4 etapas; se abrió su detalle | ✅ Aprobada | 2.94 s |
-| CP-E2E-07 | Coordinación filtra detenidas y ve el historial | 1 orden; motivo en historial | filtro 'Detenida' → 1 orden; su historial muestra el motivo y el actor | ✅ Aprobada | 3.92 s |
-| CP-E2E-08 | Navegación a sección no permitida | Mensaje de permiso | operación no accede a Administración | ✅ Aprobada | 1.40 s |
-| CP-E2E-09 | Cada indicador del tablero filtra lo que cuenta | N.º del indicador = filas mostradas | En proceso 1=1; Detenidas 1=1; Por iniciar 4=4; Diseño por resolver 3=3; Atrasadas 0=0; Urgentes 2=2; Listas para entregar 1=1 | ✅ Aprobada | 12.35 s |
-| CP-E2E-12 | Coordinación registra la entrega de una orden lista | Orden entregada con fecha y autor | orden lista → entregada; queda el registro de fecha y autor; sale del tablero | ✅ Aprobada | 6.26 s |
-| CP-E2E-15 | Coordinación revisa los indicadores del taller | Cifras, 4 gráficos con detalle y tabla equivalente | 4 cifras y 4 gráficos; cumplimiento 79,5%; 8 áreas = 8 filas de la tabla; detalle al pasar el mouse; hallazgo: Confección es donde más se demora un trabajo: | ✅ Aprobada | 4.25 s |
-| CP-E2E-16 | Aviso de privacidad y exportación de datos personales | Aviso público; archivo JSON sin contraseña | aviso visible sin sesión (6 secciones); admin descarga datos-lmunoz.json con 68 cambios de etapa y sin hash de contraseña | ✅ Aprobada | 4.52 s |
-| CP-E2E-17 | El QR de la hoja lleva a la orden, aun sin sesión abierta | Tras ingresar se abre la orden escaneada | sin sesión → pantalla de acceso → tras ingresar abre directamente la orden #1 | ✅ Aprobada | 3.54 s |
-| CP-E2E-18 | Hoja de trabajo imprimible con código QR | QR cargado; al imprimir solo queda la hoja | hoja con QR cargado y 4 etapas con columnas para anotar; al imprimir se ocultan menú y botones | ✅ Aprobada | 3.06 s |
-| CP-E2E-19 | Avisos de coordinación | Campana con insignia; detenciones con su causa | campana con insignia 1; incluye «Detenida: «Imprimir en gran formato» · OT-2026-0103 · Falta de insumos: Lona dañada, se espera reposición · recién»; al abrirlos la insignia desaparece | ✅ Aprobada | 3.55 s |
-| CP-E2E-20 | Ventas importa órdenes desde la planilla | Revisión previa sin errores; órdenes en el tablero | revisión previa con 2 órdenes y 0 errores; importadas y visibles en el tablero | ✅ Aprobada | 4.76 s |
-| CP-E2E-21 | Administración crea un tipo de trabajo con etapa en paralelo | Tipo creado con su ruta modelo | admin creó «Serigrafía textil» con 2 etapas, la segunda en paralelo; aparece en la lista de tipos | ✅ Aprobada | 4.95 s |
-| CP-E2E-22 | Coordinación pone una etapa en paralelo | Dos etapas disponibles a la vez | «Laminar y montar en estructura» pasa a ir en paralelo: 2 etapas disponibles para iniciar a la vez | ✅ Aprobada | 5.93 s |
-| CP-E2E-23 | Coordinación descarga los indicadores para Excel | CSV con BOM y las cifras de la vista | indicadores-20260905-20261204.csv: 94 filas; «Resumen;Entregas a tiempo;%;79,5» | ✅ Aprobada | 2.96 s |
-| CP-E2E-24 | La app abre sin conexión y lo avisa | Service worker activo; aviso de sin conexión | service worker activo (alcance http://127.0.0.1:8000/); sin red la app abre igual y avisa; al volver la red el aviso se quita | ✅ Aprobada | 2.32 s |
-| CP-E2E-25 | Diseño sube una versión con su imagen desde la mesa | Orden elegida; versión por revisar con su imagen | desde el encabezado de la mesa: orden elegida, imagen con vista previa; la versión queda por revisar con su imagen | ✅ Aprobada | 4.67 s |
-| CP-E2E-26 | Ventas consulta los materiales de una orden en producción | Solo lectura; aviso de que los ajusta coordinación | orden en producción: ventas ve 2 materiales sin casillas, sin agregar ni quitar, y el aviso de que los ajusta coordinación | ✅ Aprobada | 4.25 s |
-| CP-ACC-01 | Revisión automática WCAG 2.2 AA de cada pantalla y perfil | axe-core sin incumplimientos A/AA en escritorio y teléfono | 28 pantallas (6 perfiles, escritorio y teléfono) sin incumplimientos WCAG 2.2 A/AA según axe-core 4.14.1 | ✅ Aprobada | 60.52 s |
-| CP-ACC-02 | Recorrido completo solo con teclado | Saltar al contenido, foco al título, Enter abre, Esc devuelve el foco | saltar al contenido es el primer Tab; ingreso con teclado; foco al título y pestaña «OT-2026-0103 · Kotoduo»; orden abierta con Enter; pestañas con Fin; diálogo cerrado con Esc devuelve el foco | ✅ Aprobada | 2.37 s |
-| CP-ACC-03 | Pantalla de 320 px, tamaño de los controles y pausa de la animación | Sin desborde; controles ≥ 24 px; animación detenible | a 320 px sin desplazamiento horizontal ni controles bajo 24 px en 4 pantallas; animación del ingreso pausada y la elección recordada al volver | ✅ Aprobada | 8.42 s |
+| CP-E2E-01 | Ingreso con contraseña incorrecta | Mensaje genérico, sin ingresar | mensaje genérico visible; permanece en la pantalla de acceso | ✅ Aprobada | 1.60 s |
+| CP-E2E-10 | Operario registra unidades buenas y merma | Avance actualizado; merma exige explicación | 35→45 de 60 buenas; merma sin explicación bloqueada; con explicación registrada (3 merma) | ✅ Aprobada | 4.20 s |
+| CP-E2E-13 | Operario ve la imagen del diseño en su tarjeta | Miniatura cargada y ampliable | miniatura del diseño aprobado cargada (960 px de ancho); al tocarla se abre en grande | ✅ Aprobada | 2.04 s |
+| CP-E2E-14 | Operario ve el diseño aplicado al producto en 3D | Modelo cargado, arte aplicado y color de tela cambiable | polera 3D cargada con el arte 'arte_escudo_v2.png' aplicado; tela cambiada a blanco (RGB lineal 0.89 0.88 0.84) | ✅ Aprobada | 9.95 s |
+| CP-E2E-02 | Operario completa su etapa desde el teléfono | Aviso con la siguiente actividad | aviso: Listo. Sigue: Revisar calidad y cortar hilos | ✅ Aprobada | 4.32 s |
+| CP-E2E-03 | Operario reanuda y detiene con motivo | Motivo obligatorio y visible | reanudó; detener sin motivo bloqueado; con tipo y motivo queda visible en la tarjeta | ✅ Aprobada | 4.44 s |
+| CP-E2E-11 | Operaria toma trabajo sin responsable de su área | La etapa pasa a su nombre | la operaria tomó la etapa sin responsable de su área; pasó a su lista de trabajo actual | ✅ Aprobada | 3.34 s |
+| CP-E2E-04 | Etapa bloqueada por diseño pendiente | Botón Iniciar deshabilitado | botón Iniciar deshabilitado con aviso de diseño no aprobado | ✅ Aprobada | 1.42 s |
+| CP-E2E-05 | Diseño aprueba, se recibe el material y producción se desbloquea | El operario puede iniciar | diseño aprobado; material marcado disponible; el operario de sublimación inició la etapa | ✅ Aprobada | 10.38 s |
+| CP-E2E-06 | Ventas registra una orden con el formulario | Orden con ruta de 4 etapas | OT-2026-0200 creada (código normalizado) con 4 etapas; se abrió su detalle | ✅ Aprobada | 2.88 s |
+| CP-E2E-07 | Coordinación filtra detenidas y ve el historial | 1 orden; motivo en historial | filtro 'Detenida' → 1 orden; su historial muestra el motivo y el actor | ✅ Aprobada | 3.62 s |
+| CP-E2E-08 | Navegación a sección no permitida | Mensaje de permiso | operación no accede a Administración | ✅ Aprobada | 1.52 s |
+| CP-E2E-09 | Cada indicador del tablero filtra lo que cuenta | N.º del indicador = filas mostradas | En proceso 1=1; Detenidas 1=1; Por iniciar 4=4; Diseño por resolver 3=3; Atrasadas 0=0; Urgentes 2=2; Listas para entregar 1=1 | ✅ Aprobada | 11.71 s |
+| CP-E2E-12 | Coordinación registra la entrega de una orden lista | Orden entregada con fecha y autor | orden lista → entregada; queda el registro de fecha y autor; sale del tablero | ✅ Aprobada | 5.96 s |
+| CP-E2E-15 | Coordinación revisa los indicadores del taller | Cifras, 4 gráficos con detalle y tabla equivalente | 4 cifras y 4 gráficos; cumplimiento 79,5%; 8 áreas = 8 filas de la tabla; detalle al pasar el mouse; hallazgo: Confección es donde más se demora un trabajo: | ✅ Aprobada | 4.10 s |
+| CP-E2E-16 | Aviso de privacidad y exportación de datos personales | Aviso público; archivo JSON sin contraseña | aviso visible sin sesión (6 secciones); admin descarga datos-lmunoz.json con 68 cambios de etapa y sin hash de contraseña | ✅ Aprobada | 4.69 s |
+| CP-E2E-17 | El QR de la hoja lleva a la orden, aun sin sesión abierta | Tras ingresar se abre la orden escaneada | sin sesión → pantalla de acceso → tras ingresar abre directamente la orden #1 | ✅ Aprobada | 3.99 s |
+| CP-E2E-18 | Hoja de trabajo imprimible con código QR | QR cargado; al imprimir solo queda la hoja | hoja con QR cargado y 4 etapas con columnas para anotar; al imprimir se ocultan menú y botones | ✅ Aprobada | 3.44 s |
+| CP-E2E-19 | Avisos de coordinación | Campana con insignia; detenciones con su causa | campana con insignia 1; incluye «Detenida: «Imprimir en gran formato» · OT-2026-0103 · Falta de insumos: Lona dañada, se espera reposición · recién»; al abrirlos la insignia desaparece | ✅ Aprobada | 3.45 s |
+| CP-E2E-20 | Ventas importa órdenes desde la planilla | Revisión previa sin errores; órdenes en el tablero | revisión previa con 2 órdenes y 0 errores; importadas y visibles en el tablero | ✅ Aprobada | 5.01 s |
+| CP-E2E-21 | Administración crea un tipo de trabajo con etapa en paralelo | Tipo creado con su ruta modelo | admin creó «Serigrafía textil» con 2 etapas, la segunda en paralelo; aparece en la lista de tipos | ✅ Aprobada | 4.88 s |
+| CP-E2E-22 | Coordinación pone una etapa en paralelo | Dos etapas disponibles a la vez | «Laminar y montar en estructura» pasa a ir en paralelo: 2 etapas disponibles para iniciar a la vez | ✅ Aprobada | 5.74 s |
+| CP-E2E-23 | Coordinación descarga los indicadores para Excel | CSV con BOM y las cifras de la vista | indicadores-20260905-20261204.csv: 94 filas; «Resumen;Entregas a tiempo;%;79,5» | ✅ Aprobada | 3.00 s |
+| CP-E2E-24 | La app abre sin conexión y lo avisa | Service worker activo; aviso de sin conexión | service worker activo (alcance http://127.0.0.1:8000/); sin red la app abre igual y avisa; al volver la red el aviso se quita | ✅ Aprobada | 1.92 s |
+| CP-E2E-25 | Diseño sube una versión con su imagen desde la mesa | Orden elegida; versión por revisar con su imagen | desde el encabezado de la mesa: orden elegida, imagen con vista previa; la versión queda por revisar con su imagen | ✅ Aprobada | 4.20 s |
+| CP-E2E-26 | Ventas consulta los materiales de una orden en producción | Solo lectura; aviso de que los ajusta coordinación | orden en producción: ventas ve 2 materiales sin casillas, sin agregar ni quitar, y el aviso de que los ajusta coordinación | ✅ Aprobada | 4.50 s |
+| CP-ACC-01 | Revisión automática WCAG 2.2 AA de cada pantalla y perfil | axe-core sin incumplimientos A/AA en escritorio y teléfono | 28 pantallas (6 perfiles, escritorio y teléfono) sin incumplimientos WCAG 2.2 A/AA según axe-core 4.14.1 | ✅ Aprobada | 61.42 s |
+| CP-ACC-02 | Recorrido completo solo con teclado | Saltar al contenido, foco al título, Enter abre, Esc devuelve el foco | saltar al contenido es el primer Tab; ingreso con teclado; foco al título y pestaña «OT-2026-0103 · Kotoduo»; orden abierta con Enter; pestañas con Fin; diálogo cerrado con Esc devuelve el foco | ✅ Aprobada | 2.39 s |
+| CP-ACC-03 | Pantalla de 320 px, tamaño de los controles y pausa de la animación | Sin desborde; controles ≥ 24 px; animación detenible | a 320 px sin desplazamiento horizontal ni controles bajo 24 px en 4 pantallas; animación del ingreso pausada y la elección recordada al volver | ✅ Aprobada | 8.59 s |
 
 ### Otros navegadores
 
