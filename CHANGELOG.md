@@ -3,6 +3,27 @@
 El proyecto usa versiones semánticas `MAYOR.MENOR.PARCHE`:
 **MAYOR** cuando un cambio obliga a modificar datos o procedimientos existentes, **MENOR** cuando se agregan funciones compatibles y **PARCHE** para correcciones. La versión instalada se ve en `/api/salud` y en *Mi cuenta*.
 
+## 1.4.0 · 2026-12-04
+
+### Cambiado
+- **El «pliego» del ingreso llega a toda la app**, quieto y de bajo contraste:
+  - **Ceja con marca de registro** (⊕) sobre el título de cada pantalla: «Control de producción · vie 04 dic».
+  - **Menú lateral** con la barra de control de color (cuatricromía y tintas de la marca) bajo el logo y una trama de semitono tenue al pie.
+  - **Área de trabajo como pliego**: marcas de corte en las esquinas y trama de semitono fija en la esquina del fondo.
+  - **Diálogos** con la franja tricolor (cian, azul, naranja) de la tarjeta de ingreso; en el teléfono, la cabecera termina en la misma franja.
+  - Botones principales con el brillo de *Ingresar* al pasar el puntero (sin él con «reducir movimiento» o *Pausar animación*).
+  - Nada de esto se imprime: la hoja de trabajo sale limpia.
+
+### Corregido (auditoría visual: 24 pantallas y diálogos × 6 perfiles, a 1440, 1024, 390 y 320 px, claro y oscuro)
+- **Portátil (861–1180 px)**: el menú lateral pasa a solo íconos (el nombre sigue disponible para lectores de pantalla y al pasar el puntero) y la tabla del tablero cabe sin desplazarse: responsable y motivo de detención en dos líneas, sin la flecha invisible de orden en cada encabezado.
+- **Gráfico «Tiempo por etapa»**: la barra de trabajo heredaba el relleno de la tarjeta de *Mi trabajo* (mismo nombre de clase) y tapaba la duración.
+- **Gráficos de indicadores**: se dibujan al ancho real de su tarjeta; el texto queda en 13 px a cualquier ancho (antes ≈ 8 px a 320 px y ≈ 21 px en portátil). El eje de entregas usa un paso parejo (0, 2, 4, 6).
+- **Hoja de trabajo en el teléfono**: sin desborde de 200 px; el código de la orden no se parte, el área y el responsable van bajo cada etapa y «Visto bueno» queda solo en papel.
+- **Tablero en el teléfono**: «Avance» junto a «Compromiso»; «Hoy y mañana» se apila con «…»; chips largos no invaden la celda vecina; la franja de indicadores ya no se pasa 2 px del borde.
+- **Diálogos y botones**: *Mi cuenta* con dos acciones arriba y la principal ancha abajo; la última acción impar ocupa la fila completa; a 320 px las acciones van de a una y las de cada cuenta en dos filas.
+- **Administración**: perfil y área legibles en portátil; nombre de área y «Desactivar» siempre alineados.
+- Barra inferior a 320 px con nombres cortos («Cifras») sin cortes; ceja en una línea; campos con «…» cuando el texto de ejemplo no cabe.
+
 ## 1.3.2 · 2026-12-04
 
 ### Cambiado

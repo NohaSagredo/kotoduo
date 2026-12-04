@@ -283,6 +283,15 @@ function tramaIngreso(escena) {
   };
 }
 
+/* Ceja del pliego sobre el título de cada pantalla: marca de registro y rótulo con la fecha.
+   Decorativa (aria-hidden): repite datos que ya están en pantalla. Mi trabajo y la orden ya traen su propia ceja. */
+function cejaVista(vista) {
+  const h1 = vista.querySelector('.encabezado h1');
+  if (!h1 || h1.previousElementSibling || !yo) return;
+  const fecha = new Date().toLocaleDateString('es-CL', { weekday: 'short', day: '2-digit', month: 'short', timeZone: 'America/Santiago' }).replace(/[.,]/g, '');
+  h1.before(h('p', { class: 'ceja-vista', 'aria-hidden': 'true' }, h('i'), `Control de producción · ${fecha}`));
+}
+
 /* Hora del taller (Temuco), para la ceja del ingreso. Se detiene sola al salir de la vista. */
 function relojTaller() {
   const el = h('span', { class: 'reloj' });
@@ -709,7 +718,7 @@ function pintarBarra() {
   if (!yo) return;
   const ruta = location.hash.split('?')[0];
   $('#nav').replaceChildren(...NAV.filter(n => n.roles.includes(yo.rol)).map(n =>
-    h('a', { href: n.href, title: n.corto ? n.texto : null, 'aria-current': ruta === n.href ? 'page' : null }, ic(n.icono), h('span', { class: n.corto ? 'largo' : null, text: n.texto }),
+    h('a', { href: n.href, title: n.texto, 'aria-current': ruta === n.href ? 'page' : null }, ic(n.icono), h('span', { class: n.corto ? 'largo' : null, text: n.texto }),
       // En el teléfono se ve el nombre corto: se anuncia primero lo que se ve («Cifras») y luego el nombre completo.
       n.corto ? h('span', { class: 'corto' }, n.corto, h('span', { class: 'oculto', text: ', ' + n.texto.toLowerCase() })) : null)));
   const b = $('#btn-cuenta');
@@ -783,6 +792,7 @@ async function render() {
     vista.classList.toggle('entrar', entrando && !window.Motion);
     vista.replaceChildren(nodo);
     // Título de la pestaña según la vista (2.4.2): «Tablero · Kotoduo», «OT-2026-0101 · Kotoduo».
+    cejaVista(vista);
     const titulo = vista.querySelector('h1');
     document.title = titulo ? `${titulo.textContent.trim()} · Kotoduo` : 'Kotoduo';
     if (entrando) {
@@ -2050,7 +2060,10 @@ async function vistaHoja(id) {
         h('td', { text: Object.entries(l.especificaciones).map(([k, v]) => `${k}: ${v}`).join(' · ') })))),
       h('h2', { text: 'Ruta de etapas' }),
       tabla(['#', 'Etapa', 'Área', 'Responsable', 'Estado hoy', 'Buenas', 'Merma', 'Visto bueno'], o.etapas.map((e, i) => h('tr', {},
-        h('td', { text: i + 1 }), h('td', {}, h('b', { text: e.actividad }), i && formaDe(e) !== 'secuencial' ? h('small', { text: e.en_paralelo ? 'en paralelo con la anterior' : 'empieza con unidades parciales' }) : null),
+        h('td', { text: i + 1 }), h('td', {}, h('b', { text: e.actividad }),
+          // En pantallas angostas el área y el responsable van bajo la etapa (sus columnas se ocultan).
+          h('small', { class: 'solo-angosta', text: [e.area, e.responsable].filter(Boolean).join(' · ') }),
+          i && formaDe(e) !== 'secuencial' ? h('small', { text: e.en_paralelo ? 'en paralelo con la anterior' : 'empieza con unidades parciales' }) : null),
         h('td', { text: e.area }), h('td', { text: e.responsable || '' }), h('td', { text: ESTADOS_ETAPA[e.estado] }),
         h('td', { class: 'anotar', text: e.buenas || '' }), h('td', { class: 'anotar', text: e.merma || '' }), h('td', { class: 'anotar' }))), 'ruta'),
       h('div', { class: 'hoja-pie' },
@@ -2190,15 +2203,28 @@ const tarjetaGrafico = (titulo, bajada, ...contenido) => h('article', { class: '
   h('h2', { text: titulo }), h('p', { class: 'sub', text: bajada }), ...contenido);
 const sinDatos = () => h('p', { class: 'muted vacio-grafico', text: 'Sin datos en este período.' });
 
+/* Ancho interior de una tarjeta de la grilla .graficos (auto-fit, mínimo 460 px, separación 14 px), medido sobre
+ * el área de contenido actual: el SVG se dibuja a ese ancho para que 1 unidad ≈ 1 px y el texto quede en 13 px
+ * tanto a 320 px (sin encogerse) como en un portátil con una sola columna (sin agrandarse). */
+function anchoGrafico() {
+  const v = $('#vista'), cs = getComputedStyle(v);
+  const contenido = v.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const cols = Math.max(1, Math.floor((contenido + 14) / (460 + 14)));
+  const columna = (contenido - 14 * (cols - 1)) / cols;
+  const relleno = window.innerWidth <= 860 ? 18 : 22;
+  return Math.round(Math.min(720, Math.max(250, columna - 2 * relleno - 2)));
+}
+
 /* Barras horizontales apiladas: una fila por categoría, segmentos separados por 2 px. */
 function barrasHorizontales(filas, series, { formato, total = true, etiqueta }) {
   // En el teléfono el gráfico se dibuja más angosto para que el texto conserve su tamaño legible.
-  const angosto = window.innerWidth < 600;
-  const ANCHO = angosto ? 360 : 520, ETQ = angosto ? 132 : 150, FILA = 34, ALTO_BARRA = 18;
+  const ANCHO = anchoGrafico(), angosto = ANCHO < 420;
+  const ETQ = ANCHO < 300 ? 104 : angosto ? 122 : 150, FILA = 34, ALTO_BARRA = 18;
   // Espacio a la derecha para el valor de la barra más larga (≈ 7,4 unidades por carácter a 13 px), sin salirse del gráfico.
   const largo = total ? Math.max(0, ...filas.map(f => formato(f).length)) : 0;
-  const DER = Math.max(angosto ? 96 : 116, Math.ceil(largo * 7.4) + 12);
-  const corta = (t) => angosto && t.length > 17 ? t.slice(0, 16) + '…' : t;
+  const DER = Math.max(angosto ? 90 : 116, Math.ceil(largo * 7.4) + 12);
+  const lim = ANCHO < 300 ? 13 : 17;
+  const corta = (t) => angosto && t.length > lim ? t.slice(0, lim - 1) + '…' : t;
   const max = Math.max(...filas.map(f => series.reduce((a, [k]) => a + (f[k] || 0), 0)), 0.0001);
   const escala = (ANCHO - ETQ - DER) / max;
   const alto = filas.length * FILA + 8;
@@ -2227,15 +2253,16 @@ function barrasHorizontales(filas, series, { formato, total = true, etiqueta }) 
 
 /* Columnas apiladas por semana (a tiempo abajo, atrasadas arriba). */
 function columnasSemanas(semanas) {
-  const ANCHO = window.innerWidth < 600 ? 360 : 520, ALTO = 230, IZQ = 30, ABAJO = 26, ARRIBA = 14;
-  const max = Math.max(...semanas.map(s => s.a_tiempo + s.atrasadas), 1);
+  const ANCHO = anchoGrafico(), ALTO = 230, IZQ = 30, ABAJO = 26, ARRIBA = 14;
+  // Eje con paso entero parejo (0, 2, 4, 6…): el tope se redondea al múltiplo siguiente del paso.
+  const mayor = Math.max(...semanas.map(s => s.a_tiempo + s.atrasadas), 1);
+  const pasoEje = Math.max(1, Math.ceil(mayor / 4)), max = pasoEje * Math.ceil(mayor / pasoEje);
   const paso = (ANCHO - IZQ) / semanas.length, w = Math.min(36, paso - 8);
   const ey = (v) => ALTO - ABAJO - v * (ALTO - ABAJO - ARRIBA) / max;
   const g = svg('svg', { viewBox: `0 0 ${ANCHO} ${ALTO}`, class: 'svg-grafico', role: 'img',
     'aria-label': 'Entregas por semana, a tiempo y atrasadas' });
-  const marcas = max <= 4 ? max : 4;
-  for (let k = 0; k <= marcas; k++) {
-    const v = Math.round(max * k / marcas), y = ey(v);
+  for (let v = 0; v <= max; v += pasoEje) {
+    const y = ey(v);
     g.append(svg('line', { x1: IZQ, x2: ANCHO, y1: y, y2: y, class: 'grilla' }),
       svg('text', { x: IZQ - 8, y, class: 'eje-etq', 'text-anchor': 'end', 'dominant-baseline': 'middle' }, document.createTextNode(v)));
   }
@@ -2252,7 +2279,7 @@ function columnasSemanas(semanas) {
       col.append(svg('path', { class: 'marca s-alerta', d: `M${x},${fondo}V${yT + 4}a4,4 0 0 1 4,-4h${w - 8}a4,4 0 0 1 4,4V${fondo}z` }));
     }
     const fecha = new Date(s.semana + 'T12:00:00');
-    if (i % Math.ceil(semanas.length / (ANCHO < 400 ? 5 : 8)) === 0)
+    if (i % Math.ceil(semanas.length / (ANCHO < 300 ? 4 : ANCHO < 400 ? 5 : 8)) === 0)
       col.append(svg('text', { x: x + w / 2, y: ALTO - 8, class: 'eje-etq', 'text-anchor': 'middle' },
         document.createTextNode(fecha.toLocaleDateString('es-CL', { day: 'numeric', month: 'short' }))));
     col.append(svg('rect', { x: IZQ + i * paso, y: ARRIBA, width: paso, height: ALTO - ARRIBA - ABAJO, class: 'zona' }));

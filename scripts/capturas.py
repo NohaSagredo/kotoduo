@@ -25,9 +25,12 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path=CHROMIUM, headless=True, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
     def nueva(movil=False):
         ctx = b.new_context(viewport={"width": 390, "height": 844} if movil else {"width": 1366, "height": 900},
-                            device_scale_factor=2, is_mobile=movil, has_touch=movil, locale="es-CL")
+                            device_scale_factor=2, is_mobile=movil, has_touch=movil, locale="es-CL",
+                            # Sin transiciones: la captura de página completa cambia el alto de la ventana y
+                            # dejaría a medio camino la barra de filtros «fija» u otras animaciones.
+                            reduced_motion="reduce")
         pg = ctx.new_page()
-        pg.on("console", lambda m: m.type in ("error", "warning") and errores.append(f"{m.type}: {m.text}"))
+        pg.on("console", lambda m: m.type in ("error", "warning") and errores.append(f"{m.type}: {m.text} [{m.location.get('url', '')}]"))
         pg.on("pageerror", lambda e: errores.append(f"pageerror: {e}"))
         return ctx, pg
 
