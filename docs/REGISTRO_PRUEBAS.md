@@ -274,4 +274,4 @@ Mismos pasos, cada uno con la base de demostración recién creada.
 | Navegador | Fecha | Pasos aprobados | Errores de JavaScript | Pasos fallidos |
 |---|---|---:|---:|---|
 | Firefox (Playwright 1.52.0); viewport móvil 390x844 y escritorio 1366x900 | 2026-12-04T09:27:25-03:00 | 26/26 | 0 | — |
-| WebKit (motor de Safari) (Playwright 1.52.0); viewport móvil 390x844 y escritorio 1366x900 | 2026-12-04T08:37:54-03:00 | 25/25 | 0 | — |
+| WebKit (motor de Safari) (Playwright 1.52.0); viewport móvil 390x844 y escritorio 1366x900 | 2026-12-04T09:41:37-03:00 | 26/26 | 0 | — |
