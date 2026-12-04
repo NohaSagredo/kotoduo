@@ -1,0 +1,17 @@
+# Kotoduo en AWS · HTTPS con certificado de Let's Encrypt, obtenido y renovado solo por Caddy.
+# SITIO es el nombre público (p. ej., kotoduo.duckdns.org) y debe apuntar a la IP elástica.
+{
+	admin off
+}
+
+{$SITIO} {
+	# Sin compresión: la API no se comprime para no exponer datos de sesión a ataques BREACH.
+	reverse_proxy api:8000 {
+		header_up X-Forwarded-Proto https
+	}
+	header -Server   # HSTS y demás cabeceras de seguridad las envía la API
+	log {
+		output stdout
+		format console
+	}
+}

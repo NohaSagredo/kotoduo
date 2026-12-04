@@ -1,0 +1,49 @@
+# Kotoduo en AWS: API + Caddy (HTTPS con Let's Encrypt). La base de datos es RDS PostgreSQL 16.
+# Lo usa deploy/aws/remoto.sh desde la raíz del repositorio:
+#   docker compose --project-directory . -f deploy/aws/compose.yaml up -d --build
+# Las variables vienen de /opt/kotoduo/.env, que remoto.sh escribe desde SSM Parameter Store.
+services:
+  api:
+    build: .
+    restart: unless-stopped
+    environment:
+      # Cuenta de mínimo privilegio y conexión cifrada (TLS) a RDS.
+      DATABASE_URL: postgresql://kotoduo_app:${APP_DB_PASSWORD:?falta APP_DB_PASSWORD}@${BD_HOST:?falta BD_HOST}:5432/kotoduo?sslmode=require
+      COOKIE_SECURE: "true"
+      URL_PUBLICA: https://${SITIO:?falta SITIO}
+      FORWARDED_ALLOW_IPS: 172.30.70.10
+      SESION_HORAS: ${SESION_HORAS:-10}
+      KOTODUO_DEMO_PASSWORD: ${KOTODUO_DEMO_PASSWORD:-}
+      # Solo para una presentación con la base de demostración; nunca con cuentas reales.
+      KOTODUO_ACCESO_RAPIDO: ${KOTODUO_ACCESO_RAPIDO:-0}
+    # Sin puertos publicados: solo Caddy llega a la API por la red interna.
+    expose: ["8000"]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      SITIO: ${SITIO}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/aws/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      default:
+        ipv4_address: 172.30.70.10
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.70.0/24
+
+volumes:
+  caddy_data:
+  caddy_config:

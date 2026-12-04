@@ -1,0 +1,194 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Kotoduo en AWS: EC2 (Docker con la API y Caddy para HTTPS) + RDS PostgreSQL 16 + S3 para
+  respaldos. La base de datos no es accesible desde internet: solo la EC2 llega al puerto 5432.
+  Se crea y se borra completa con deploy/aws/desplegar.sh.
+
+Parameters:
+  TipoInstancia:
+    Type: String
+    Default: t3.small
+    Description: Tamaño de la EC2 (2 GB de memoria alcanzan para construir la imagen y servir el taller).
+  ClaseBaseDatos:
+    Type: String
+    Default: db.t3.micro
+  VersionPostgres:
+    Type: String
+    Default: "16"
+  ClaveBaseDatos:
+    Type: String
+    NoEcho: true
+    MinLength: 16
+    Description: Contraseña del propietario del esquema (la genera desplegar.sh; nunca va al repositorio).
+  LlaveSSH:
+    Type: String
+    Default: vockey
+    Description: Par de llaves de emergencia. El puerto 22 queda cerrado; la administración va por SSM.
+  PerfilInstancia:
+    Type: String
+    Default: LabInstanceProfile
+    Description: Perfil IAM de la EC2 (en AWS Academy no se pueden crear roles propios).
+  Ami:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+
+Resources:
+  # ---------------------------------------------------------------- perímetro
+  GrupoWeb:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Kotoduo - solo HTTP (redirige a HTTPS) y HTTPS desde internet
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0 }
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0 }
+        - { IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIpv6: "::/0" }
+        - { IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIpv6: "::/0" }
+      Tags: [{ Key: Name, Value: kotoduo-web }]
+
+  GrupoBaseDatos:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Kotoduo - PostgreSQL solo desde la EC2 de la aplicacion
+      SecurityGroupIngress:
+        - { IpProtocol: tcp, FromPort: 5432, ToPort: 5432, SourceSecurityGroupId: !GetAtt GrupoWeb.GroupId }
+      Tags: [{ Key: Name, Value: kotoduo-bd }]
+
+  # ---------------------------------------------------------------- base de datos
+  BaseDatos:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot          # al borrar la pila queda una copia final
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      DBInstanceIdentifier: kotoduo-bd
+      Engine: postgres
+      EngineVersion: !Ref VersionPostgres
+      DBInstanceClass: !Ref ClaseBaseDatos
+      AllocatedStorage: "20"
+      StorageType: gp3
+      StorageEncrypted: true
+      DBName: kotoduo
+      MasterUsername: kotoduo
+      MasterUserPassword: !Ref ClaveBaseDatos
+      PubliclyAccessible: false
+      MultiAZ: false
+      BackupRetentionPeriod: 7          # recuperación a cualquier punto de los últimos 7 días
+      PreferredBackupWindow: "06:00-06:30"            # 03:00 en Chile
+      PreferredMaintenanceWindow: "sun:07:00-sun:07:30"
+      AutoMinorVersionUpgrade: true
+      CopyTagsToSnapshot: true
+      VPCSecurityGroups: [!GetAtt GrupoBaseDatos.GroupId]
+      Tags: [{ Key: Name, Value: kotoduo-bd }]
+
+  # ---------------------------------------------------------------- respaldos propios
+  Respaldos:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain            # los respaldos sobreviven aunque se borre la pila
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration: { Status: Enabled }
+      LifecycleConfiguration:
+        Rules:
+          - Id: retencion-30-dias
+            Status: Enabled
+            ExpirationInDays: 30
+            NoncurrentVersionExpiration: { NoncurrentDays: 7 }
+      Tags: [{ Key: Name, Value: kotoduo-respaldos }]
+
+  # ---------------------------------------------------------------- aplicación
+  Servidor:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref Ami
+      InstanceType: !Ref TipoInstancia
+      KeyName: !Ref LlaveSSH
+      IamInstanceProfile: !Ref PerfilInstancia
+      SecurityGroupIds: [!GetAtt GrupoWeb.GroupId]
+      MetadataOptions: { HttpTokens: required, HttpEndpoint: enabled }   # IMDSv2
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: { VolumeSize: 20, VolumeType: gp3, Encrypted: true }
+      Tags: [{ Key: Name, Value: kotoduo-servidor }]
+      UserData:
+        Fn::Base64: |
+          #!/bin/bash
+          # Preparación de la máquina; la instalación de Kotoduo la hace deploy/aws/remoto.sh vía SSM.
+          set -euxo pipefail
+          timedatectl set-timezone America/Santiago
+          dnf -y update --security
+          dnf -y install docker git cronie dnf-automatic
+          mkdir -p /usr/local/lib/docker/cli-plugins
+          curl -fsSL "https://github.com/docker/compose/releases/download/v2.32.4/docker-compose-linux-x86_64" \
+            -o /usr/local/lib/docker/cli-plugins/docker-compose
+          chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+          # Parches de seguridad del sistema operativo, automáticos.
+          sed -i 's/^upgrade_type.*/upgrade_type = security/; s/^apply_updates.*/apply_updates = yes/' /etc/dnf/automatic.conf
+          systemctl enable --now docker crond dnf-automatic.timer
+          touch /var/run/kotoduo-listo
+
+  DireccionFija:
+    Type: AWS::EC2::EIP
+    Properties:
+      Domain: vpc
+      InstanceId: !Ref Servidor
+      Tags: [{ Key: Name, Value: kotoduo-ip }]
+
+  # ---------------------------------------------------------------- monitoreo
+  AlarmaEstado:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: kotoduo-servidor-sin-respuesta
+      AlarmDescription: La EC2 de Kotoduo falla sus controles de estado; AWS la recupera sola.
+      Namespace: AWS/EC2
+      MetricName: StatusCheckFailed_System
+      Dimensions: [{ Name: InstanceId, Value: !Ref Servidor }]
+      Statistic: Maximum
+      Period: 60
+      EvaluationPeriods: 2
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      AlarmActions: [!Sub "arn:aws:automate:${AWS::Region}:ec2:recover"]
+
+  AlarmaCpu:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: kotoduo-cpu-alta
+      AlarmDescription: CPU de la EC2 sobre 80 % durante 15 minutos.
+      Namespace: AWS/EC2
+      MetricName: CPUUtilization
+      Dimensions: [{ Name: InstanceId, Value: !Ref Servidor }]
+      Statistic: Average
+      Period: 300
+      EvaluationPeriods: 3
+      Threshold: 80
+      ComparisonOperator: GreaterThanThreshold
+
+  AlarmaBaseDatosEspacio:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: kotoduo-bd-poco-espacio
+      AlarmDescription: Quedan menos de 2 GB libres en la base de datos.
+      Namespace: AWS/RDS
+      MetricName: FreeStorageSpace
+      Dimensions: [{ Name: DBInstanceIdentifier, Value: !Ref BaseDatos }]
+      Statistic: Minimum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 2147483648
+      ComparisonOperator: LessThanThreshold
+
+Outputs:
+  IpPublica:
+    Value: !Ref DireccionFija
+  Instancia:
+    Value: !Ref Servidor
+  ServidorBaseDatos:
+    Value: !GetAtt BaseDatos.Endpoint.Address
+  BucketRespaldos:
+    Value: !Ref Respaldos
