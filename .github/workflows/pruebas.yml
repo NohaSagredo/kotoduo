@@ -34,7 +34,7 @@ jobs:
         run: uv run pytest -q
       - name: Guardar evidencia
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: evidencia-pruebas
           path: evidencia/resultados.json
