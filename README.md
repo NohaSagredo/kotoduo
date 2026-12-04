@@ -21,7 +21,7 @@ Reglas del negocio que se cumplen en la base de datos (no solo en la pantalla): 
 ### Opción A · Docker
 
 ```bash
-cp .env.example .env              # completar POSTGRES_PASSWORD, APP_DB_PASSWORD y KOTODUO_DEMO_PASSWORD
+cp .env.example .env              # completar POSTGRES_PASSWORD y APP_DB_PASSWORD
 docker compose up -d --build
 docker compose run --rm api python -m app.cli demo   # datos de demostración (opcional)
 ```
@@ -34,14 +34,14 @@ Requiere [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync
-KOTODUO_DEMO_PASSWORD='Kotoduo-Demo-2026' uv run python scripts/servidor_local.py --reiniciar
+uv run python scripts/servidor_local.py --reiniciar
 ```
 
 Detalle paso a paso, variables y solución de problemas: [docs/IMPLEMENTACION.md](docs/IMPLEMENTACION.md).
 
 ### Cuentas de demostración
 
-Todas usan la contraseña definida en `KOTODUO_DEMO_PASSWORD`.
+Todas usan la contraseña `demo` (o la definida en `KOTODUO_DEMO_PASSWORD`). Son solo para probar la app.
 
 | Usuario | Persona (ficticia) | Perfil | Área |
 |---|---|---|---|
@@ -112,11 +112,11 @@ evidencia/           resultados.json y e2e.json de la última ejecución
 
 ## Créditos
 
-Identidad: marca con una "k" bordada en puntada corrida. El bermellón del hilo es el color de la acción principal; la puntada (líneas discontinuas) une las etapas y separa secciones, y el color de estado se usa solo para comunicar. Modo claro y oscuro según el sistema.
+Identidad de [Kotoduo](https://kotoduo.cl): logo oficial (`app/static/marca/`, versiones para fondo oscuro y claro y el símbolo como ícono), tipografía Montserrat y la paleta de la marca: tinta `#111316`, azules del logo (`#18487D` → `#3D8FD5` → cian `#08E6FF`) y naranja `#FF5208` para la acción principal. La puntada (líneas discontinuas) une las etapas y separa secciones; el color de estado se usa solo para comunicar. Modo claro y oscuro según el sistema.
 
 Tipografías, todas con SIL Open Font License 1.1 e incluidas en `app/static/fuentes/` para que la app funcione sin internet:
 
-- [Bricolage Grotesque](https://github.com/ateliertriay/bricolage) para títulos.
+- [Montserrat](https://github.com/JulietaUla/Montserrat) para títulos (la tipografía de la marca).
 - [Inter](https://rsms.me/inter/) para el texto.
 - [Geist Mono](https://github.com/vercel/geist-font) para códigos de orden y cifras.
 

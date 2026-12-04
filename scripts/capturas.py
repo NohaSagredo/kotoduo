@@ -10,7 +10,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
-PW = os.environ.get("KOTODUO_DEMO_PASSWORD", "Kotoduo-Demo-2026")
+PW = os.environ.get("KOTODUO_DEMO_PASSWORD", "demo")
 OUT = Path(__file__).resolve().parent.parent / "docs" / "capturas"
 OUT.mkdir(parents=True, exist_ok=True)
 CHROMIUM = os.environ.get("CHROMIUM", str(Path.home() / ".local/bin/chromium"))

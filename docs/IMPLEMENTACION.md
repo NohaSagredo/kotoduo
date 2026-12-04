@@ -44,7 +44,7 @@ Guía para instalar Kotoduo desde cero, repetir la instalación y mantenerla.
    | `COOKIE_SECURE` | `false` en red local sin HTTPS; `true` detrás de HTTPS. | `false` |
    | `SESION_HORAS` | Duración de la sesión (un turno). | `10` |
    | `PUERTO` | Puerto publicado en el anfitrión. | `8000` |
-   | `KOTODUO_DEMO_PASSWORD` | Contraseña común de las cuentas demo. | `Kotoduo-Demo-2026` |
+   | `KOTODUO_DEMO_PASSWORD` | Contraseña común de las cuentas demo (opcional; por defecto `demo`). | `demo` |
 
    Generar contraseñas: `openssl rand -base64 24`.
 
@@ -88,7 +88,7 @@ Guía para instalar Kotoduo desde cero, repetir la instalación y mantenerla.
 
 ```bash
 uv sync                                                         # dependencias en .venv
-KOTODUO_DEMO_PASSWORD='Kotoduo-Demo-2026' uv run python scripts/servidor_local.py
+uv run python scripts/servidor_local.py                         # cuentas de ejemplo con contraseña "demo"
 ```
 
 El script:

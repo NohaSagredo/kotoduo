@@ -6,7 +6,7 @@
 Usa un PostgreSQL 16 embebido (pgserver) con datos en ~/.local/share/kotoduo/pgdata, aplica las
 migraciones con el usuario propietario, conecta la API con la cuenta kotoduo_app y,
 si la base está vacía, carga los datos de demostración.
-La contraseña de las cuentas demo se toma de KOTODUO_DEMO_PASSWORD o se pide por consola.
+La contraseña de las cuentas demo es "demo", o la definida en KOTODUO_DEMO_PASSWORD.
 """
 
 from __future__ import annotations

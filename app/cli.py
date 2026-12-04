@@ -23,6 +23,9 @@ from psycopg.types.json import Jsonb
 from .security import hash_password
 
 DEMO_PASSWORD_ENV = "KOTODUO_DEMO_PASSWORD"
+# Las cuentas de ejemplo usan "demo" si no se define otra. Son solo para probar la app:
+# en producción no se cargan (se crea el administrador con crear-admin, que exige 10 caracteres).
+DEMO_PASSWORD_DEFECTO = "demo"
 DEMO_ARCHIVOS = Path(__file__).parent / "demo"  # imágenes de diseño ficticias
 
 # Personas ficticias para la demostración.
@@ -134,7 +137,7 @@ def _producir(conn, oid, posicion, registros):
 
 
 def demo() -> None:
-    password = pedir_password(DEMO_PASSWORD_ENV, "Contraseña común de las cuentas de demostración")
+    password = os.environ.get(DEMO_PASSWORD_ENV) or DEMO_PASSWORD_DEFECTO
     with conectar() as conn:
         if conn.execute("SELECT 1 FROM usuarios LIMIT 1").fetchone():
             sys.exit("La base ya tiene usuarios; la carga de demostración solo se usa en una base vacía.")

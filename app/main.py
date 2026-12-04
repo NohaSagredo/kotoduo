@@ -119,6 +119,10 @@ def crear_app(config: Config | None = None) -> FastAPI:
             h["Strict-Transport-Security"] = "max-age=31536000"
         if request.url.path.startswith("/api/"):
             h.setdefault("Cache-Control", "no-store")
+        else:
+            # La página y sus archivos se revalidan siempre (ETag → 304 si no cambiaron):
+            # después de actualizar la app, los navegadores cargan la versión nueva sin recargar a la fuerza.
+            h.setdefault("Cache-Control", "no-cache")
         return respuesta
 
     app.add_middleware(LimiteCuerpo, maximo=config.max_body_bytes,

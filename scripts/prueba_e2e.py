@@ -18,7 +18,7 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
-PW = os.environ.get("KOTODUO_DEMO_PASSWORD", "Kotoduo-Demo-2026")
+PW = os.environ.get("KOTODUO_DEMO_PASSWORD", "demo")
 CHROMIUM = os.environ.get("CHROMIUM", str(Path.home() / ".local/bin/chromium"))
 RAIZ = Path(__file__).resolve().parent.parent
 pasos, errores_js = [], []

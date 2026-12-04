@@ -16,7 +16,7 @@ import pytest
 
 RAIZ = Path(__file__).resolve().parent.parent
 MIGRACIONES = sorted((RAIZ / "database" / "migrations").glob("*.sql"))
-PASSWORD_DEMO = "Kotoduo-Demo-2026"
+PASSWORD_DEMO = "demo"
 
 
 def aplicar_migraciones(uri_propietario: str) -> None:

@@ -76,11 +76,8 @@ function svg(tag, attrs = {}, ...hijos) {
   hijos.flat().forEach(c => c && el.append(c));
   return el;
 }
-/* Marca: una "k" bordada con puntada corrida, con su hebra suelta. */
-const logo = (clase = '') => svg('svg', { viewBox: '0 0 40 40', class: ('logo-svg ' + clase).trim(), 'aria-hidden': 'true' },
-  svg('rect', { class: 'logo-fondo', width: 40, height: 40, rx: 12 }),
-  svg('path', { class: 'logo-puntada', d: 'M14 9.5v21M27 10 14 23.5M18.6 19.6l8.9 10.9' }),
-  svg('path', { class: 'logo-hebra', d: 'M27.5 30.5c2.6 1.6 5.6.9 6.6-2.4' }));
+/* Logo oficial de Kotoduo (app/static/marca): versión para fondo oscuro o claro. */
+const logo = (fondo = 'oscuro') => h('img', { class: 'logo-marca', src: `/static/marca/kotoduo-${fondo}.svg`, alt: 'Kotoduo' });
 /* Ilustración del ingreso: un bastidor de bordado con la "k" a medio coser y la aguja. */
 const K_BORDADA = 'M160 120v180M262 124 160 230M196 196l78 104';
 const K_TRAZOS = ['M160 120v180', 'M262 124 160 230', 'M196 196l78 104'];  // en el orden en que se cosen
@@ -126,8 +123,20 @@ function animarEntrada(vista) {
   if (!seccion || sinMovimiento()) return;
   const { stagger } = window.Motion;
   mover([...seccion.children], { opacity: [0, 1], y: [14, 0] }, { ...RESORTE_SUAVE, delay: stagger(0.045) });
-  const piezas = [...vista.querySelectorAll('.kpi, .trabajos > *, .piezas > *, .tabla tbody tr, .kanban-col')].slice(0, 24);
-  mover(piezas, { opacity: [0, 1], y: [18, 0], scale: [0.98, 1] }, { ...RESORTE, delay: stagger(0.035, { startDelay: 0.08 }) });
+  // Lo que ya se ve entra en cascada; lo que está más abajo aparece al llegar a ello con el scroll
+  // (como en kotoduo.cl: sube y aparece, con un pequeño retraso).
+  const piezas = [...vista.querySelectorAll('.kpi, .trabajos > *, .piezas > *, .tabla tbody tr, .kanban-col, .version, .ruta > li, .linea-tiempo > li')];
+  const alto = innerHeight;
+  const abajo = piezas.filter(el => el.getBoundingClientRect().top > alto);
+  const ahora = piezas.filter(el => !abajo.includes(el)).slice(0, 24);
+  mover(ahora, { opacity: [0, 1], y: [18, 0], scale: [0.98, 1] }, { ...RESORTE, delay: stagger(0.035, { startDelay: 0.08 }) });
+  if (abajo.length && window.Motion.inView) {
+    abajo.forEach(el => { el.style.opacity = '0'; });
+    window.Motion.inView(abajo, (a, b) => {
+      const el = a instanceof Element ? a : (a?.target || b?.target);
+      mover(el, { opacity: [0, 1], y: [28, 0] }, { ...RESORTE_SUAVE, delay: 0.08 });
+    }, { margin: '0px 0px -6% 0px' });
+  }
   mover(vista.querySelectorAll('.avance > div'), { scaleX: [0, 1] }, { type: 'spring', stiffness: 80, damping: 17, delay: 0.25 });
 }
 
@@ -178,9 +187,24 @@ function animarBastidor(raiz) {
     // Al ingresar: se cose el resto de la "k" y la marca da un pequeño salto.
     terminar: () => Promise.all([
       Promise.resolve(animate(0.62, 1, { duration: 0.5, ease: 'easeOut', onUpdate: coser })).catch(() => {}),
-      mover(raiz.querySelector('.acceso-marca .logo-svg'), { scale: [1, 1.18, 1], rotate: [0, -8, 0] }, { duration: 0.5 })]),
+      mover(raiz.querySelector('.acceso-marca .logo-marca'), { scale: [1, 1.06, 1] }, { duration: 0.5 })]),
   };
 }
+
+/* Marcador a mano alzada bajo una palabra clave (como el titular de kotoduo.cl). Es CSS puro:
+   funciona sin Motion y queda quieto con "reducir movimiento". repetir: se vuelve a dibujar en bucle. */
+function marcado(texto, { repetir = false } = {}) {
+  return h('span', { class: 'marcado' + (repetir ? ' repetir' : '') }, texto,
+    svg('svg', { class: 'marcador', viewBox: '0 0 200 20', preserveAspectRatio: 'none', 'aria-hidden': 'true' },
+      svg('path', { d: 'M4 14C42 7 96 5 196 9', pathLength: 1 }),
+      svg('path', { d: 'M18 17C70 12 128 11 186 13', pathLength: 1 })));
+}
+
+/* Cinta de servicios del ingreso: avanza sin parar (dos copias para que el giro no se note). */
+const SERVICIOS = ['Bordado', 'Sublimación', 'Letreros y estructuras', 'Impresión gran formato', 'Grabado láser',
+  'Confección', 'Uniformes deportivos', 'Merchandising', 'Estandartes y banderines'];
+const cintaServicios = () => h('div', { class: 'cinta', 'aria-hidden': 'true' },
+  h('div', { class: 'cinta-pista' }, [0, 1].map(() => SERVICIOS.map(t => [h('span', { text: t }), h('i', { class: 'rombo' })]))));
 
 // ------------------------------------------------------------------ visor 3D (model-viewer)
 /* Modelos por tipo de trabajo (generados por scripts/modelos_3d.py). El material "estampado"
@@ -641,14 +665,15 @@ async function vistaAcceso() {
   const punto = (icono, titulo, texto) => h('li', {}, h('span', { class: 'punto-ic' }, ic(icono)), h('div', {}, h('b', { text: titulo }), h('span', { text: texto })));
   return h('section', { class: 'acceso' },
     h('div', { class: 'acceso-marca' }, ilustracionBastidor(),
-      h('div', { class: 'logo' }, logo(), 'kotoduo'),
-      h('h2', { text: 'Cada trabajo, a la vista de todo el taller.' }),
+      h('div', { class: 'logo' }, logo('oscuro')),
+      cintaServicios(),
+      h('h2', {}, 'Cada trabajo, a la vista de ', marcado('todo el taller', { repetir: true }), '.'),
       h('ul', { class: 'puntos' },
         punto('trabajo', 'Su trabajo de hoy', 'Lo que le toca, en qué etapa está y qué sigue.'),
         punto('diseno', 'El diseño aprobado', 'La imagen exacta que hay que producir.'),
         punto('tablero', 'Todo el taller en un tablero', 'Detenidas, urgentes y listas para entregar.'))),
     h('div', { class: 'acceso-form' }, h('div', { class: 'card' },
-      h('div', { class: 'logo solo-movil' }, logo(), 'kotoduo'),
+      h('div', { class: 'logo solo-movil' }, logo('claro')),
       h('h1', { text: 'Ingreso al taller' }),
       h('p', { class: 'sub', text: 'Use la cuenta que le entregó administración.' }),
       form)));
@@ -768,7 +793,8 @@ async function vistaMiTrabajo() {
   return h('section', {},
     h('div', { class: 'encabezado' }, h('div', {},
       h('p', { class: 'saludo' }, h('b', { text: saludo() }), ' · ', FECHA_LARGA.format(new Date())),
-      h('h1', { text: hacer ? `Tiene ${hacer} ${hacer === 1 ? 'trabajo' : 'trabajos'} para hacer ahora` : 'No tiene trabajos para hacer ahora' }),
+      hacer ? h('h1', {}, 'Tiene ', marcado(`${hacer} ${hacer === 1 ? 'trabajo' : 'trabajos'}`), ' para hacer ahora')
+        : h('h1', { text: 'No tiene trabajos para hacer ahora' }),
       bloqueadas ? h('p', { class: 'sub', text: `${bloqueadas} más ${bloqueadas === 1 ? 'espera' : 'esperan'} diseño aprobado o materiales.` }) : null),
       h('button', { class: 'secundario', onclick: () => render() }, ic('refrescar'), 'Actualizar')),
     actuales.length ? h('div', { class: 'trabajos' }, actuales.map(tarjetaTrabajo))
@@ -909,6 +935,24 @@ function vistaAreas(ordenes, areas) {
   }));
 }
 
+/* Los filtros del tablero quedan fijos arriba al hacer scroll y se compactan (cabecera fija de kotoduo.cl).
+   Un marcador invisible justo antes de la barra indica cuándo ya se pasó de largo. */
+function filtrosFijos() {
+  const marca = h('div', { class: 'centinela-filtros', 'aria-hidden': 'true' });
+  requestAnimationFrame(() => {
+    const barra = marca.nextElementSibling;
+    if (!barra || !('IntersectionObserver' in window)) return;
+    // Estado inicial antes de pintar: al redibujar mientras se busca, la barra no "salta".
+    barra.classList.toggle('fija', marca.getBoundingClientRect().top < 0);
+    const obs = new IntersectionObserver(([e]) => {
+      if (!marca.isConnected) return obs.disconnect();
+      barra.classList.toggle('fija', !e.isIntersecting && e.boundingClientRect.top < 0);
+    });
+    obs.observe(marca);
+  });
+  return marca;
+}
+
 async function vistaTablero() {
   const qs = new URLSearchParams(Object.entries(filtros).filter(([, v]) => v));
   if (indicador) {
@@ -956,6 +1000,7 @@ async function vistaTablero() {
       tarjeta('Urgentes', 'urgentes', 'bandera', 'alerta'),
       tarjeta('Listas para entregar', 'completadas', 'entrega', 'ok')),
     franjaVencimientos(todas || ordenes),
+    filtrosFijos(),
     h('div', { class: 'barra-filtros' },
       h('div', { class: 'filtros' },
         h('div', {}, h('label', { for: 'f-q', text: 'Buscar' }), h('div', { class: 'campo-ic' }, ic('buscar'), buscar)),
@@ -976,6 +1021,8 @@ async function vistaDiseno() {
     h('div', { class: 'lienzo' + (o.archivos?.length ? '' : ' vacio-lienzo') },
       o.archivos?.length ? miniatura(o.archivos[0], `${o.codigo} · versión ${o.version}`)
         : h('div', {}, ic('diseno'), h('span', { text: o.diseno_id ? 'Versión sin imagen' : 'Sin diseño todavía' })),
+      o.archivos?.length ? h('span', { class: 'lienzo-velo', 'aria-hidden': 'true' }, h('span', {}, ic('buscar'), 'Ver en grande')) : null,
+      botonVer3D(o.tipo_codigo, o.archivos, `${o.codigo} · versión ${o.version}`, 'sobre-arte'),
       o.archivos?.length > 1 ? h('span', { class: 'lienzo-extra', text: `+${o.archivos.length - 1}` }) : null),
     h('div', { class: 'pieza-cuerpo' },
       h('div', { class: 'fila entre' }, h('a', { class: 'codigo', href: `#/orden/${o.orden_id}`, text: o.codigo }),
@@ -990,8 +1037,7 @@ async function vistaDiseno() {
         h('button', { class: 'primario', text: 'Aprobar', onclick: (ev) => accion(() => api('POST', `/api/disenos/${o.diseno_id}/revision`, { decision: 'aprobado' }), `Diseño de ${o.codigo} aprobado: producción puede iniciar`, ev.currentTarget) }),
         h('button', { text: 'Pedir corrección', onclick: async (ev) => { const b = ev.currentTarget; const obs = await pedirTexto('Pedir corrección', '¿Qué debe corregirse?', { max: 500, textoBoton: 'Enviar' }); if (obs) accion(() => api('POST', `/api/disenos/${o.diseno_id}/revision`, { decision: 'rechazado', observaciones: obs }), 'Corrección solicitada', b); } }),
       ] : null,
-      o.estado_diseno !== 'pendiente' && puede.registrarDiseno() ? h('button', { onclick: () => dialogoDiseno(o.orden_id) }, ic('mas'), o.diseno_id ? 'Registrar nueva versión' : 'Registrar diseño') : null,
-      botonVer3D(o.tipo_codigo, o.archivos, `${o.codigo} · versión ${o.version}`))));
+      o.estado_diseno !== 'pendiente' && puede.registrarDiseno() ? h('button', { onclick: () => dialogoDiseno(o.orden_id) }, ic('mas'), o.diseno_id ? 'Registrar nueva versión' : 'Registrar diseño') : null)));
   return h('section', {},
     h('div', { class: 'encabezado' }, h('div', {},
       h('h1', { text: porRevisar.length ? `${porRevisar.length} ${porRevisar.length === 1 ? 'diseño espera' : 'diseños esperan'} revisión` : 'No hay diseños por revisar' }),
