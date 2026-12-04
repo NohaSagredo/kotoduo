@@ -25,6 +25,7 @@ GRUPOS = {
     "CP-IND": "Indicadores de gestión",
     "CP-PRI": "Protección de datos personales (Ley 21.719)",
     "CP-MEJ": "Versión 1.2: imágenes, hoja con QR, rutas en paralelo, rutas modelo, importación, avisos, acceso y app instalable",
+    "CP-ACC": "Accesibilidad WCAG 2.2 AA (sin navegador; con navegador en la E2E)",
 }
 
 

@@ -1,4 +1,4 @@
 """Kotoduo · control de producción."""
 
 # Versión semántica (MAYOR.MENOR.PARCHE). Se actualiza en cada entrega junto con CHANGELOG.md.
-VERSION = "1.2.3"
+VERSION = "1.3.0"

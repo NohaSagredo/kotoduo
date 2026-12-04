@@ -77,9 +77,9 @@ En producción no se carga la demostración: `python -m app.cli crear-admin --id
 ## Pruebas
 
 ```bash
-uv run pytest                                  # 142 casos: funcionales, borde, seguridad, BD, concurrencia, carga, indicadores, privacidad y v1.2
+uv run pytest                                  # 143 casos: funcionales, borde, seguridad, BD, concurrencia, carga, indicadores, privacidad y v1.2
 uv run python scripts/generar_registro.py      # actualiza docs/REGISTRO_PRUEBAS.md
-uv run --script scripts/prueba_e2e.py          # 24 pasos con navegador real (requiere el servidor local; NAVEGADOR=firefox|webkit)
+uv run --script scripts/prueba_e2e.py          # 29 pasos con navegador real (3 de accesibilidad WCAG 2.2 AA) (requiere el servidor local; NAVEGADOR=firefox|webkit)
 uvx pip-audit -r requirements.txt              # vulnerabilidades conocidas en las dependencias
 ```
 

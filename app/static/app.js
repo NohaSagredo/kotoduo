@@ -215,6 +215,47 @@ function marcado(texto, { repetir = false } = {}) {
 /* Cinta de servicios del ingreso: avanza sin parar (dos copias para que el giro no se note). */
 const SERVICIOS = ['Bordado', 'Sublimación', 'Letreros y estructuras', 'Impresión gran formato', 'Grabado láser',
   'Confección', 'Uniformes deportivos', 'Merchandising', 'Estandartes y banderines'];
+let campoSeq = 0;
+/* Etiqueta visible asociada a su campo (WCAG 1.3.1 y 4.1.2): el lector de pantalla la anuncia al
+ * llegar al campo y tocar la etiqueta enfoca el campo. */
+function campo(texto, el, clase) {
+  if (!el.id) el.id = 'campo-' + (++campoSeq);
+  return h('div', { class: clase || null }, h('label', { for: el.id, text: texto }), el);
+}
+
+/* Error de validación (WCAG 3.3.1 y 4.1.3): el mensaje se anuncia (role="alert" en .error-campo), queda
+ * ligado al campo que falla (aria-describedby) y el campo se marca inválido hasta que se corrige. */
+function marcarError(err, mensaje, campo) {
+  if (!err.id) err.id = 'error-' + (++campoSeq);
+  err.textContent = mensaje;
+  if (!campo) return;
+  campo.setAttribute('aria-invalid', 'true');
+  campo.setAttribute('aria-describedby', err.id);
+  campo.addEventListener('input', () => campo.removeAttribute('aria-invalid'), { once: true });
+  campo.focus();
+}
+
+/* Pausar animaciones (WCAG 2.2.2): la cinta, el fondo y el bastidor del ingreso se mueven más de 5 s.
+ * El botón las detiene en toda la app y la elección queda guardada en este equipo. Con «reducir
+ * movimiento» del sistema no se mueven desde el principio. */
+const QUIETO = 'kotoduo-sin-movimiento';
+if (localStorage.getItem(QUIETO) === '1') document.documentElement.classList.add('quieto');
+function botonPausarMovimiento() {
+  const b = h('button', { type: 'button', class: 'pausar-mov' });
+  const pintar = () => {
+    const quieto = document.documentElement.classList.contains('quieto');
+    b.setAttribute('aria-pressed', String(quieto));
+    b.replaceChildren(ic(quieto ? 'play' : 'pausa'), quieto ? 'Reanudar animación' : 'Pausar animación');
+  };
+  b.onclick = () => {
+    const quieto = document.documentElement.classList.toggle('quieto');
+    localStorage.setItem(QUIETO, quieto ? '1' : '0');
+    pintar();
+  };
+  pintar();
+  return b;
+}
+
 const cintaServicios = () => h('div', { class: 'cinta', 'aria-hidden': 'true' },
   h('div', { class: 'cinta-pista' }, [0, 1].map(() => SERVICIOS.map(t => [h('span', { text: t }), h('i', { class: 'rombo' })]))));
 
@@ -435,7 +476,13 @@ let toastTimer;
 function aviso(msg, error = false) {
   const t = $('#toast');
   t.replaceChildren(ic(error ? 'alerta' : 'check'), h('span', { text: msg })); t.className = 'toast visible' + (error ? ' error' : '');
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.className = 'toast'; }, error ? 6000 : 3200);
+  // Un error se anuncia de inmediato (role="alert"); una confirmación, sin interrumpir (role="status") (4.1.3).
+  if (error) { const a = $('#anuncio-error'); a.textContent = ''; setTimeout(() => { a.textContent = msg; }, 50); }
+  const ocultar = () => { toastTimer = setTimeout(() => { t.className = 'toast'; }, error ? 6000 : 3200); };
+  clearTimeout(toastTimer); ocultar();
+  // Mientras el puntero o el foco están sobre el aviso, no desaparece (2.2.1).
+  t.onmouseenter = t.onfocusin = () => clearTimeout(toastTimer);
+  t.onmouseleave = t.onfocusout = ocultar;
 }
 
 /* Ejecuta una acción, muestra el resultado y vuelve a dibujar la vista. */
@@ -466,13 +513,13 @@ function dialogo(titulo, contenido, botones) {
 function pedirTexto(titulo, etiqueta, { obligatorio = true, max = 300, textoBoton = 'Confirmar', ayuda = '' } = {}) {
   return new Promise((resolve) => {
     const campo = h('textarea', { id: 'dlg-texto', maxlength: max, required: obligatorio });
-    const err = h('p', { class: 'error-campo' });
+    const err = h('p', { class: 'error-campo', role: 'alert' });
     const cuerpo = h('div', {}, ayuda ? h('p', { class: 'sub', text: ayuda }) : null, h('label', { for: 'dlg-texto', text: etiqueta }), campo, err);
     const d = dialogo(titulo, cuerpo, [
       h('button', { type: 'button', text: 'Cancelar', onclick: () => { d.close(); resolve(null); } }),
       h('button', { type: 'button', class: 'primario', text: textoBoton, onclick: () => {
         const v = campo.value.trim();
-        if (obligatorio && !v) { err.textContent = 'Este dato es obligatorio.'; campo.focus(); return; }
+        if (obligatorio && !v) { marcarError(err, 'Este dato es obligatorio.', campo); return; }
         d.close(); resolve(v);
       } }),
     ]);
@@ -486,7 +533,7 @@ function pedirDetencion() {
   return new Promise((resolve) => {
     const tipo = h('select', { id: 'dlg-cat' }, Object.entries(CATEGORIAS).map(([v, t]) => h('option', { value: v, text: t })));
     const campo = h('textarea', { id: 'dlg-texto', maxlength: 300, placeholder: 'Ej.: falta tinta negra; se pidió al proveedor' });
-    const err = h('p', { class: 'error-campo' });
+    const err = h('p', { class: 'error-campo', role: 'alert' });
     const d = dialogo('Reportar un problema', h('div', { class: 'stack' },
       h('p', { class: 'sub', text: 'La etapa queda detenida. Coordinación lo ve en el tablero y el motivo queda en el historial.' }),
       h('div', {}, h('label', { for: 'dlg-cat', text: 'Tipo de impedimento' }), tipo),
@@ -494,7 +541,7 @@ function pedirDetencion() {
       h('button', { type: 'button', text: 'Cancelar', onclick: () => { d.close(); resolve(null); } }),
       h('button', { type: 'button', class: 'primario', text: 'Detener etapa', onclick: () => {
         const motivo = campo.value.trim();
-        if (!motivo) { err.textContent = 'Describe el impedimento.'; campo.focus(); return; }
+        if (!motivo) { marcarError(err, 'Describe el impedimento.', campo); return; }
         d.close(); resolve({ categoria: tipo.value, motivo });
       } })]);
     d.addEventListener('cancel', () => resolve(null), { once: true });
@@ -504,7 +551,7 @@ function pedirDetencion() {
 
 /* Formulario genérico en diálogo. campos: [{id, etiqueta, el}]. leer() devuelve el cuerpo o lanza Error. */
 function dialogoFormulario(titulo, campos, textoBoton, enviar) {
-  const err = h('p', { class: 'error-campo' });
+  const err = h('p', { class: 'error-campo', role: 'alert' });
   const d = dialogo(titulo, h('div', { class: 'stack' },
     campos.map(c => { c.el.id = c.id; return h('div', {}, c.etiqueta ? h('label', { for: c.id, text: c.etiqueta }) : null, c.el); }), err), [
     h('button', { type: 'button', text: 'Cancelar', onclick: () => d.close() }),
@@ -531,10 +578,11 @@ function dialogoCuenta() {
   apiSinCarga('GET', '/api/salud').then(r => { version.textContent = `Kotoduo v${r.version}`; }).catch(() => {});
   const actual = h('input', { type: 'password', id: 'pw-actual', autocomplete: 'current-password' });
   const nueva = h('input', { type: 'password', id: 'pw-nueva', autocomplete: 'new-password', minlength: 10 });
-  const err = h('p', { class: 'error-campo' });
+  const err = h('p', { class: 'error-campo', role: 'alert' });
   const d = dialogo('Mi cuenta', h('div', { class: 'stack' },
     h('p', { class: 'sub' }, yo.nombre, ' · ', ROLES[yo.rol], ' · usuario ', h('b', { text: yo.identificador })),
-    h('p', { class: 'muted' }, h('a', { href: '#/privacidad', onclick: () => d.close(), text: 'Aviso de privacidad y tus derechos' }), ' · ', version),
+    h('p', { class: 'muted' }, h('a', { href: '#/privacidad', onclick: () => d.close(), text: 'Aviso de privacidad y tus derechos' }), ' · ',
+      h('a', { href: '#/accesibilidad', onclick: () => d.close(), text: 'Accesibilidad' }), ' · ', version),
     h('div', {}, h('label', { for: 'pw-actual', text: 'Contraseña actual' }), actual),
     h('div', {}, h('label', { for: 'pw-nueva', text: 'Nueva contraseña (mínimo 10 caracteres)' }), nueva, err),
   ), [
@@ -545,7 +593,7 @@ function dialogoCuenta() {
     } }, ic('salir'), 'Cerrar sesión'),
     h('button', { type: 'button', text: 'Cancelar', onclick: () => d.close() }),
     h('button', { type: 'button', class: 'primario', text: 'Cambiar contraseña', onclick: async () => {
-      if (nueva.value.length < 10) { err.textContent = 'La nueva contraseña debe tener al menos 10 caracteres.'; return; }
+      if (nueva.value.length < 10) { marcarError(err, 'La nueva contraseña debe tener al menos 10 caracteres.', nueva); return; }
       try {
         await api('POST', '/api/sesion/password', { actual: actual.value, nueva: nueva.value });
         yo = await api('GET', '/api/sesion');
@@ -572,11 +620,15 @@ function pintarBarra() {
   if (!yo) return;
   const ruta = location.hash.split('?')[0];
   $('#nav').replaceChildren(...NAV.filter(n => n.roles.includes(yo.rol)).map(n =>
-    h('a', { href: n.href, 'aria-label': n.corto ? n.texto : null, 'aria-current': ruta === n.href ? 'page' : null }, ic(n.icono), h('span', { class: n.corto ? 'largo' : null, text: n.texto }), n.corto ? h('span', { class: 'corto', 'aria-hidden': 'true', text: n.corto }) : null)));
+    h('a', { href: n.href, title: n.corto ? n.texto : null, 'aria-current': ruta === n.href ? 'page' : null }, ic(n.icono), h('span', { class: n.corto ? 'largo' : null, text: n.texto }),
+      // En el teléfono se ve el nombre corto: se anuncia primero lo que se ve («Cifras») y luego el nombre completo.
+      n.corto ? h('span', { class: 'corto' }, n.corto, h('span', { class: 'oculto', text: ', ' + n.texto.toLowerCase() })) : null)));
   const b = $('#btn-cuenta');
-  b.replaceChildren(h('span', { class: 'avatar', text: iniciales(yo.nombre) }),
-    h('span', { class: 'quien' }, h('b', { text: yo.nombre.split(' ')[0] }), h('small', { text: ROLES[yo.rol] })));
-  b.setAttribute('aria-label', `Mi cuenta: ${yo.nombre}, ${ROLES[yo.rol]}`);
+  // Se anuncia lo que se ve (nombre y perfil) más «mi cuenta»; las iniciales son decorativas.
+  b.replaceChildren(h('span', { class: 'avatar', 'aria-hidden': 'true', text: iniciales(yo.nombre) }),
+    h('span', { class: 'quien' }, h('b', { text: yo.nombre.split(' ')[0] }), h('small', { text: ROLES[yo.rol] })),
+    h('span', { class: 'oculto', text: `, mi cuenta de ${yo.nombre}` }));
+  b.removeAttribute('aria-label');
   b.onclick = dialogoCuenta;
   pintarCampana();
 }
@@ -592,6 +644,7 @@ const RUTAS = [
   [/^#\/admin$/, vistaAdmin],
   [/^#\/indicadores$/, vistaIndicadores],
   [/^#\/privacidad$/, vistaPrivacidad],
+  [/^#\/accesibilidad$/, vistaAccesibilidad],
 ];
 
 let renderando = 0;
@@ -606,12 +659,13 @@ function esqueleto() {
     h('div', { class: 'card stack' }, Array.from({ length: 5 }, (_, i) => linea(`${90 - i * 9}%`, 16))));
 }
 
-const PUBLICAS = ['#/acceso', '#/privacidad'];  // se ven sin iniciar sesión
+const PUBLICAS = ['#/acceso', '#/privacidad', '#/accesibilidad'];  // se ven sin iniciar sesión
 
 async function render() {
   const turno = ++renderando;
   const vista = $('#vista');
   const clave = location.hash.split('?')[0];
+  const primeraCarga = rutaAnterior === null;
   entrando = clave !== rutaAnterior;
   rutaAnterior = clave;
   if (!yo && !PUBLICAS.includes(location.hash)) {
@@ -639,7 +693,15 @@ async function render() {
     if (turno !== renderando) return;  // llegó otra navegación mientras se cargaba
     vista.classList.toggle('entrar', entrando && !window.Motion);
     vista.replaceChildren(nodo);
-    if (entrando) { window.scrollTo({ top: 0 }); animarEntrada(vista); animarNumeros(vista); }
+    // Título de la pestaña según la vista (2.4.2): «Tablero · Kotoduo», «OT-2026-0101 · Kotoduo».
+    const titulo = vista.querySelector('h1');
+    document.title = titulo ? `${titulo.textContent.trim()} · Kotoduo` : 'Kotoduo';
+    if (entrando) {
+      window.scrollTo({ top: 0 }); animarEntrada(vista); animarNumeros(vista);
+      // Al llegar a otra pantalla, el foco va a su título (2.4.3): el lector de pantalla anuncia dónde está
+      // y la siguiente tecla Tab sigue desde ahí. En la primera carga no se mueve.
+      if (!primeraCarga && titulo) { titulo.tabIndex = -1; titulo.focus({ preventScroll: true }); }
+    }
   } catch (e) {
     clearTimeout(silueta);
     if (turno !== renderando) return;
@@ -670,7 +732,15 @@ function animarNumeros(raiz) {
   });
 }
 
-window.addEventListener('hashchange', () => { render(); $('#vista').focus({ preventScroll: true }); });
+window.addEventListener('hashchange', render);   // el foco lo mueve render() al título de la vista nueva
+/* Saltar al contenido: la navegación usa el hash, así que se mueve el foco sin cambiar la dirección. */
+document.addEventListener('click', (ev) => {
+  if (!ev.target.closest?.('.saltar')) return;
+  ev.preventDefault();
+  const destino = $('#vista h1') || $('#vista');
+  if (destino.tagName === 'H1') destino.tabIndex = -1;
+  destino.focus();
+});
 window.addEventListener('DOMContentLoaded', render);
 
 // ------------------------------------------------------------------ avisos
@@ -782,7 +852,7 @@ async function vistaAcceso() {
       sessionStorage.removeItem('kotoduo-destino');
       location.hash = destino && RUTAS.some(([re]) => re.test(destino)) ? destino : INICIO[yo.rol];
     } catch (e) {
-      err.textContent = e.message; clave.value = ''; clave.focus();
+      clave.value = ''; marcarError(err, e.message, clave);
       mover(form.closest('.card'), { x: [0, -10, 9, -6, 4, 0] }, { duration: 0.42, ease: 'easeOut' });
     }
     finally { boton.disabled = false; }
@@ -796,7 +866,7 @@ async function vistaAcceso() {
   });
   const punto = (icono, titulo, texto) => h('li', {}, h('span', { class: 'punto-ic' }, ic(icono)), h('div', {}, h('b', { text: titulo }), h('span', { text: texto })));
   return h('section', { class: 'acceso' },
-    h('div', { class: 'acceso-marca' }, ilustracionBastidor(),
+    h('div', { class: 'acceso-marca' }, ilustracionBastidor(), botonPausarMovimiento(),
       h('div', { class: 'logo' }, logo('oscuro')),
       cintaServicios(),
       h('h2', {}, 'Cada trabajo, a la vista de ', marcado('todo el taller', { repetir: true }), '.'),
@@ -809,7 +879,8 @@ async function vistaAcceso() {
       h('h1', { text: 'Ingreso al taller' }),
       h('p', { class: 'sub', text: 'Usa la cuenta que te entregó administración.' }),
       form,
-      h('p', { class: 'pie-acceso' }, ic('escudo'), h('span', {}, h('a', { href: '#/privacidad', text: 'Aviso de privacidad' }), ': qué datos guardamos y para qué.'))),
+      h('p', { class: 'pie-acceso' }, ic('escudo'), h('span', {}, h('a', { href: '#/privacidad', text: 'Aviso de privacidad' }), ': qué datos guardamos y para qué. ',
+        h('a', { href: '#/accesibilidad', text: 'Accesibilidad' }), '.'))),
       rapido,
       rapido ? null : h('ul', { class: 'puntos puntos-movil' },
         punto('trabajo', 'Tu trabajo de hoy', 'Lo que te toca y qué sigue.'),
@@ -873,7 +944,7 @@ function dialogoProduccion(e, total) {
   const buenas = h('input', { id: 'pr-buenas', type: 'number', min: 0, max: 100000, value: 0, inputmode: 'numeric' });
   const merma = h('input', { id: 'pr-merma', type: 'number', min: 0, max: 100000, value: 0, inputmode: 'numeric' });
   const nota = h('input', { id: 'pr-nota', maxlength: 300, placeholder: 'Obligatoria si hay merma' });
-  const err = h('p', { class: 'error-campo' });
+  const err = h('p', { class: 'error-campo', role: 'alert' });
   const ajustar = (campo, delta) => h('button', { type: 'button', text: (delta > 0 ? '+' : '−') + Math.abs(delta), 'aria-label': `${delta > 0 ? 'Sumar' : 'Restar'} ${Math.abs(delta)}`,
     onclick: () => { campo.value = Math.max(0, (Number(campo.value) || 0) + delta); } });
   const d = dialogo('Registrar producción', h('div', { class: 'stack' },
@@ -885,8 +956,8 @@ function dialogoProduccion(e, total) {
     h('button', { type: 'button', text: 'Cancelar', onclick: () => d.close() }),
     h('button', { type: 'button', class: 'primario', text: 'Registrar', onclick: async () => {
       const cuerpo = { buenas: Number(buenas.value) || 0, merma: Number(merma.value) || 0, nota: nota.value.trim() || null };
-      if (cuerpo.buenas + cuerpo.merma === 0) { err.textContent = 'Indica unidades buenas o merma.'; return; }
-      if (cuerpo.merma > 0 && !cuerpo.nota) { err.textContent = 'Explica la causa de la merma.'; nota.focus(); return; }
+      if (cuerpo.buenas + cuerpo.merma === 0) { marcarError(err, 'Indica unidades buenas o merma.', buenas); return; }
+      if (cuerpo.merma > 0 && !cuerpo.nota) { marcarError(err, 'Explica la causa de la merma.', nota); return; }
       try {
         const r = await api('POST', `/api/etapas/${e.id}/produccion`, cuerpo);
         d.close(); aviso(`Registrado: ${r.buenas} de ${r.cantidad_total} buenas · ${r.merma} merma`); render();
@@ -1040,10 +1111,11 @@ function vistaLista(ordenes) {
   const columna = COLUMNAS.find(c => c.t === ordenTabla.col);
   if (columna) ordenes = [...ordenes].sort((a, b) => { const x = columna.clave(a), y = columna.clave(b); return (x < y ? -1 : x > y ? 1 : 0) * ordenTabla.dir; });
   const mostradas = ordenes.slice(0, visibles);
-  const filas = mostradas.map(o => h('tr', { tabindex: 0, class: o.prioridad === 'urgente' ? 'urgente' : '', onclick: irA(o),
-    onkeydown: (ev) => { if (ev.key === 'Enter') irA(o)(); } },
-    h('td', { 'data-k': 'Orden', class: 'col-orden' }, h('span', { class: 'codigo', text: o.codigo }),
-      o.prioridad === 'urgente' ? h('span', { class: 'bandera', title: 'Urgente', 'aria-label': 'Urgente' }, ic('bandera')) : null,
+  // Con el teclado y el lector de pantalla se entra por el enlace del código (4.1.2); con el mouse o el
+  // dedo, toda la fila abre la orden.
+  const filas = mostradas.map(o => h('tr', { class: o.prioridad === 'urgente' ? 'urgente' : '', onclick: irA(o) },
+    h('td', { 'data-k': 'Orden', class: 'col-orden' }, h('a', { class: 'codigo', href: `#/orden/${o.id}`, text: o.codigo }),
+      o.prioridad === 'urgente' ? h('span', { class: 'bandera', role: 'img', title: 'Urgente', 'aria-label': 'Urgente' }, ic('bandera')) : null,
       h('small', { class: 'corta', title: o.cliente || '', text: o.cliente || '—' })),
     h('td', { 'data-k': 'Estado' }, chip(o.estado, ESTADOS[o.estado]),
       o.estado === 'pausada' && o.motivo_detencion ? h('small', { class: 'detencion corta', title: textoDetencion(o.categoria_detencion, o.motivo_detencion),
@@ -1219,7 +1291,8 @@ async function vistaDiseno() {
       h('h1', { text: porRevisar.length ? `${porRevisar.length} ${porRevisar.length === 1 ? 'diseño espera' : 'diseños esperan'} revisión` : 'No hay diseños por revisar' }),
       h('p', { class: 'sub', text: 'Producción no puede iniciar una orden hasta que su última versión de diseño esté aprobada. Puedes arrastrar un archivo sobre una tarjeta.' })),
       puede.registrarDiseno() && sinVersion.length ? h('button', { class: 'primario', onclick: () => dialogoDiseno(null, null, sinVersion) }, ic('subir'), 'Subir diseño') : null),
-    porRevisar.length ? h('div', { class: 'piezas' }, porRevisar.map(tarjeta)) : null,
+    // Título de sección para el lector de pantalla (el h1 ya lo dice a la vista): h1 → h2 → h3 sin saltos.
+    porRevisar.length ? [h('h2', { class: 'oculto', text: 'Por revisar' }), h('div', { class: 'piezas' }, porRevisar.map(tarjeta))] : null,
     otros.length ? [h('h2', { class: 'titulo-seccion' }, 'Sin diseño o con corrección pendiente', h('span', { class: 'contador-sec', text: otros.length })), h('div', { class: 'piezas' }, otros.map(tarjeta))] : null,
     !lista.length ? h('div', { class: 'card vacio', text: 'Todas las órdenes tienen su diseño aprobado.' }) : null);
 }
@@ -1268,7 +1341,7 @@ function dialogoDiseno(ordenId, inicial = null, ordenes = null) {
   const desc = h('textarea', { id: 'dz-desc', maxlength: 500, placeholder: 'Ej.: Escudo institucional v2, 8 cm, hilos azul y amarillo' });
   const zona = zonaArchivo('dz-archivo', inicial);
   const ref = h('input', { id: 'dz-ref', maxlength: 300, placeholder: 'Ej.: Drive / Diseños / Colegio San José / escudo-v3.ai' });
-  const err = h('p', { class: 'error-campo' });
+  const err = h('p', { class: 'error-campo', role: 'alert' });
   const d = dialogo('Subir diseño', h('div', { class: 'stack' },
     orden ? h('div', {}, h('label', { for: 'dz-orden', text: 'Orden' }), orden) : null,
     h('div', {}, h('span', { class: 'etiqueta', text: 'Imagen o PDF del diseño' }), zona.el,
@@ -1279,8 +1352,8 @@ function dialogoDiseno(ordenId, inicial = null, ordenes = null) {
     h('button', { type: 'button', class: 'primario', text: 'Subir', onclick: async (ev) => {
       const b = ev.currentTarget;
       const destino = ordenId || Number(orden.value);
-      if (!destino) { err.textContent = 'Elige la orden.'; orden.focus(); return; }
-      if (!desc.value.trim()) { err.textContent = 'Describe la versión.'; desc.focus(); return; }
+      if (!destino) { marcarError(err, 'Elige la orden.', orden); return; }
+      if (!desc.value.trim()) { marcarError(err, 'Describe la versión.', desc); return; }
       const f = zona.archivo();
       if (f && f.size > MAX_DISENO) { err.textContent = 'El archivo supera 5 MB.'; return; }
       b.disabled = true;
@@ -1299,7 +1372,7 @@ function dialogoDiseno(ordenId, inicial = null, ordenes = null) {
 /* Agregar otra imagen a la versión por revisar (hasta 4). */
 function adjuntarArchivo(disenoId, inicial = null) {
   const zona = zonaArchivo('adj-archivo', inicial);
-  const err = h('p', { class: 'error-campo' });
+  const err = h('p', { class: 'error-campo', role: 'alert' });
   const d = dialogo('Agregar imagen al diseño', h('div', { class: 'stack' }, zona.el, err), [
     h('button', { type: 'button', text: 'Cancelar', onclick: () => d.close() }),
     h('button', { type: 'button', class: 'primario', text: 'Subir', onclick: async (ev) => {
@@ -1354,7 +1427,8 @@ async function vistaNuevaOrden() {
   const nuevaLinea = () => {
     const producto = h('input', { maxlength: 120, placeholder: 'Ej.: Polera piqué azul' });
     const cantidad = h('input', { type: 'number', min: 1, max: 100000, value: 1, inputmode: 'numeric' });
-    const specs = h('div', { class: 'stack' });
+    const idSpecs = 'specs-' + (++campoSeq);
+    const specs = h('div', { class: 'stack', role: 'group', 'aria-labelledby': idSpecs });
     let tabla = null;
     const nuevaSpec = (k = '', v = '') => {
       const fila = h('div', { class: 'kv' },
@@ -1376,9 +1450,9 @@ async function vistaNuevaOrden() {
       tabla[2].focus(); actualizar();
     } }, ic('capas'), 'Tabla de tallas');
     const bloque = h('div', { class: 'linea-form' },
-      h('div', { class: 'grid-producto' }, h('div', {}, h('label', { text: 'Producto' }), producto), h('div', {}, h('label', { text: 'Cantidad total' }), cantidad)),
+      h('div', { class: 'grid-producto' }, campo(`producto-${++campoSeq}`, 'Producto', producto), campo(`cantidad-${campoSeq}`, 'Cantidad total', cantidad)),
       h('div', { class: 'fila entre' }, h('span', { class: 'muted', text: 'Tallas' }), botonTallas), zonaTallas,
-      h('label', { text: 'Especificaciones (color, medidas, ubicación del logo…)' }), specs,
+      h('p', { class: 'etiqueta', id: idSpecs, text: 'Especificaciones (color, medidas, ubicación del logo…)' }), specs,
       h('div', { class: 'fila entre' },
         h('button', { type: 'button', class: 'quiet', onclick: () => nuevaSpec() }, ic('mas'), 'Dato'),
         h('button', { type: 'button', class: 'quiet peligro', onclick: () => { if (lineas.children.length > 1) { bloque.remove(); actualizar(); } } }, ic('basura'), 'Quitar producto')));
@@ -1444,8 +1518,12 @@ async function vistaNuevaOrden() {
       materiales: [...materiales.children].map(f => [...f.querySelectorAll('input')].map(i => i.value.trim()))
         .filter(([d]) => d).map(([descripcion, cantidad]) => ({ descripcion, cantidad: cantidad || null })),
     };
-    if (!cuerpo.codigo || !cuerpo.descripcion) { err.textContent = 'Código y descripción son obligatorios.'; secciones[0].scrollIntoView({ behavior: 'smooth' }); return; }
-    if (cuerpo.lineas.some(l => !l.producto || !(l.cantidad > 0))) { err.textContent = 'Cada producto necesita nombre y una cantidad mayor que cero.'; secciones[1].scrollIntoView({ behavior: 'smooth' }); return; }
+    if (!cuerpo.codigo || !cuerpo.descripcion) { marcarError(err, 'Código y descripción son obligatorios.', cuerpo.codigo ? desc : codigo); return; }
+    if (cuerpo.lineas.some(l => !l.producto || !(l.cantidad > 0))) {
+      const mala = [...lineas.children].find(b => { const l = b._leer(); return !l.producto || !(l.cantidad > 0); });
+      const [prod, cant] = mala.querySelectorAll('.grid-producto input');
+      marcarError(err, 'Cada producto necesita nombre y una cantidad mayor que cero.', prod.value.trim() ? cant : prod); return;
+    }
     boton.disabled = true;
     try {
       const o = await api('POST', '/api/ordenes', cuerpo);
@@ -1485,7 +1563,7 @@ async function enviarPlanilla(contenido, probar) {
 function dialogoImportar() {
   const archivo = h('input', { type: 'file', id: 'imp-archivo', accept: '.csv,text/csv' });
   const resultado = h('div', { class: 'stack resultado-importacion', 'aria-live': 'polite' });
-  const err = h('p', { class: 'error-campo' });
+  const err = h('p', { class: 'error-campo', role: 'alert' });
   const importar = h('button', { type: 'button', class: 'primario', disabled: true, text: 'Importar' });
   let contenido = null;
   const mostrar = (r) => {
@@ -1644,12 +1722,12 @@ async function vistaOrden(id) {
     const act = h('input', { maxlength: 120, placeholder: 'Actividad', 'aria-label': 'Actividad de la nueva etapa' });
     const area = h('select', { 'aria-label': 'Área' }, areas.filter(a => a.activa).map(a => h('option', { value: a.id, text: a.nombre })));
     const resp = h('select', { 'aria-label': 'Responsable' }, h('option', { value: '', text: 'Sin responsable' }), personas.map(p => h('option', { value: p.id, text: p.nombre })));
-    const forma = selectForma('secuencial', { 'aria-label': 'Cuándo empieza' });
+    const forma = selectForma('secuencial');
     agregar = h('form', { class: 'stack', onsubmit: (ev) => { ev.preventDefault(); if (!act.value.trim()) return aviso('Escribe la actividad', true);
       accion(() => api('POST', `/api/ordenes/${o.id}/etapas`, { actividad: act.value.trim(), area_id: Number(area.value), responsable_id: resp.value ? Number(resp.value) : null,
         ...(o.etapas.length ? cuerpoForma(forma.value) : {}) }), 'Etapa agregada al final de la ruta'); } },
       h('h3', { text: 'Agregar etapa al final' }), act, h('div', { class: 'grid2' }, area, resp),
-      o.etapas.length ? h('div', {}, h('label', { text: 'Empieza' }), forma) : null, h('button', { type: 'submit' }, ic('mas'), 'Agregar etapa'));
+      o.etapas.length ? campo('Empieza', forma) : null, h('button', { type: 'submit' }, ic('mas'), 'Agregar etapa'));
     agregar.classList.add('agregar-etapa');
   }
 
@@ -1871,8 +1949,9 @@ function pestanas(o, faltantes, paneles) {
     'aria-selected': pestanaOrden.nombre === clave ? 'true' : 'false', tabindex: pestanaOrden.nombre === clave ? 0 : -1,
     onclick: () => elegir(clave), onkeydown: (ev) => {
       const i = defs.findIndex(d => d[0] === clave);
-      const sig = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0;
-      if (sig) { ev.preventDefault(); const k = defs[(i + sig + defs.length) % defs.length][0]; elegir(k); $('#tab-' + k).focus(); }
+      // Patrón de pestañas WAI-ARIA: flechas para moverse; Inicio y Fin para la primera y la última.
+      const destino = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: defs.length - 1 }[ev.key];
+      if (destino !== undefined) { ev.preventDefault(); const k = defs[(destino + defs.length) % defs.length][0]; elegir(k); $('#tab-' + k).focus(); }
     } }, ic(icono), h('span', { text: texto }), insignia ? h('span', { class: 'insignia' + (insignia.tono ? ' ' + insignia.tono : ''), text: insignia.n }) : null));
   const panelesEl = defs.map(([clave]) => {
     const p = h('div', { role: 'tabpanel', id: 'panel-' + clave, 'aria-labelledby': 'tab-' + clave, class: 'panel', hidden: pestanaOrden.nombre !== clave }, paneles[clave]);
@@ -1968,6 +2047,7 @@ const ocultarTip = () => tipGrafico?.classList.remove('visible');
 /* Marca interactiva: el área sensible es la marca más un margen (o toda la fila). */
 function conTip(el, texto) {
   el.setAttribute('tabindex', '0');
+  el.setAttribute('role', 'img');   // un g o rect del SVG no admite nombre sin rol (WCAG 4.1.2)
   el.setAttribute('aria-label', texto);
   el.addEventListener('pointermove', (ev) => mostrarTip(ev, texto));
   el.addEventListener('pointerleave', ocultarTip);
@@ -2145,6 +2225,39 @@ function vistaPrivacidad() {
         'Se respalda la base de datos todos los días.')));
 }
 
+/* Declaración de accesibilidad: nivel, cómo se evaluó, límites conocidos y cómo reportar una barrera. */
+function vistaAccesibilidad() {
+  const bloque = (titulo, ...contenido) => h('section', { class: 'card stack' }, h('h2', { text: titulo }), ...contenido);
+  const lista = (...items) => h('ul', { class: 'lista-texto' }, items.map(t => h('li', {}, t)));
+  const b = (t) => h('b', { text: t });
+  return h('section', { class: 'privacidad' },
+    h('div', { class: 'encabezado' }, h('div', {},
+      h('h1', { text: 'Accesibilidad' }),
+      h('p', { class: 'sub', text: 'Kotoduo se diseña para que todas las personas del taller puedan usarlo, también con lector de pantalla, solo con el teclado, con la pantalla ampliada o sin movimiento.' })),
+      h('a', { class: 'boton', href: yo ? INICIO[yo.rol] : '#/acceso' }, ic('atras'), yo ? 'Volver' : 'Volver al ingreso')),
+    bloque('Nivel de cumplimiento',
+      h('p', {}, 'El objetivo es el nivel ', b('AA de las Pautas de Accesibilidad para el Contenido Web (WCAG) 2.2'), ' del W3C, en línea con la ',
+        b('Ley 20.422'), ' sobre igualdad de oportunidades e inclusión social de personas con discapacidad.'),
+      h('p', { text: 'Estado: cumple con las excepciones indicadas más abajo. Evaluado en la versión 1.3.0 (diciembre de 2026).' })),
+    bloque('Qué puedes hacer',
+      lista(h('span', {}, b('Usar solo el teclado: '), 'Tab avanza, Mayús+Tab retrocede, Enter y Espacio activan, Esc cierra los diálogos. El primer Tab muestra «Saltar al contenido».'),
+        h('span', {}, b('Usar un lector de pantalla: '), 'cada pantalla tiene su título, los campos están etiquetados, los avisos y errores se anuncian solos y los gráficos tienen su tabla de datos.'),
+        h('span', {}, b('Ampliar la pantalla: '), 'hasta 400 % o en un teléfono de 320 px de ancho, sin perder información.'),
+        h('span', {}, b('Detener el movimiento: '), 'el botón «Pausar animación» del ingreso detiene las animaciones en toda la app; con «reducir movimiento» activado en el teléfono o computador, no se mueven desde el principio.'),
+        h('span', {}, b('Elegir modo claro u oscuro: '), 'la app sigue la preferencia del sistema; ambos cumplen el contraste mínimo.'))),
+    bloque('Cómo se evaluó',
+      lista('Revisión automática con axe-core en cada pantalla y perfil, en escritorio y teléfono, en Chromium, Firefox y WebKit (el motor de Safari), en cada cambio del sistema.',
+        'Recorrido completo solo con teclado: ingreso, tablero, orden, diálogos y pestañas.',
+        'Contraste medido en modo claro y oscuro; tamaño mínimo de los botones (24 px); pantalla de 320 px sin desplazamiento horizontal.',
+        'Revisión manual con lector de pantalla (NVDA u Orca) según la lista de docs/ACCESIBILIDAD.md.')),
+    bloque('Límites conocidos',
+      lista(h('span', {}, b('Vista 3D del producto: '), 'girar el modelo requiere arrastrar o usar las flechas; la misma información está en la imagen del diseño, que siempre se muestra junto al modelo.'),
+        h('span', {}, b('Hoja de trabajo impresa: '), 'está pensada para el papel; su contenido es el mismo de la orden en pantalla, que es la versión accesible.'),
+        h('span', {}, b('Imágenes de diseño: '), 'se describen por orden y versión; el detalle visual del arte depende del archivo que sube diseño.'))),
+    bloque('Reportar una barrera',
+      h('p', { text: 'Si algo no puedes leer, alcanzar o usar, avisa a administración del taller indicando la pantalla y qué intentabas hacer. Se registra como un problema de severidad alta según el plan de mantención y se responde en un máximo de 2 días hábiles; mientras tanto, coordinación te ayuda a completar la tarea.' })));
+}
+
 // ------------------------------------------------------------------ administración
 /* Alta o edición de un tipo de trabajo con su ruta modelo: actividades en orden, área y cómo empieza cada una. */
 function dialogoTipo(tipo, areas) {
@@ -2217,14 +2330,14 @@ async function vistaAdmin() {
   const nu = { id: h('input', { maxlength: 40, placeholder: 'usuario', autocapitalize: 'none' }), nombre: h('input', { maxlength: 80 }),
     rol: h('select', {}, Object.entries(ROLES).map(([v, t]) => h('option', { value: v, text: t, selected: v === 'operacion' }))),
     area: h('select', {}, opcionesArea(null)), pw: h('input', { type: 'password', minlength: 10, maxlength: 128, autocomplete: 'new-password' }) };
-  const errU = h('p', { class: 'error-campo' });
+  const errU = h('p', { class: 'error-campo', role: 'alert' });
   const formUsuario = h('form', { class: 'stack', onsubmit: async (ev) => { ev.preventDefault(); errU.textContent = '';
     try { await api('POST', '/api/admin/usuarios', { identificador: nu.id.value.trim(), nombre: nu.nombre.value.trim(), rol: nu.rol.value, area_id: nu.area.value ? Number(nu.area.value) : null, password: nu.pw.value });
       aviso('Cuenta creada'); render(); } catch (e) { errU.textContent = e.message; } } },
     h('h2', { text: 'Crear cuenta' }),
-    h('div', { class: 'grid2' }, h('div', {}, h('label', { text: 'Usuario' }), nu.id), h('div', {}, h('label', { text: 'Nombre' }), nu.nombre)),
-    h('div', { class: 'grid2' }, h('div', {}, h('label', { text: 'Perfil' }), nu.rol), h('div', {}, h('label', { text: 'Área habitual' }), nu.area)),
-    h('div', {}, h('label', { text: 'Contraseña inicial (mín. 10)' }), nu.pw), errU, h('button', { type: 'submit', class: 'primario', text: 'Crear cuenta' }));
+    h('div', { class: 'grid2' }, campo('Usuario', nu.id), campo('Nombre', nu.nombre)),
+    h('div', { class: 'grid2' }, campo('Perfil', nu.rol), campo('Área habitual', nu.area)),
+    campo('Contraseña inicial (mín. 10)', nu.pw), errU, h('button', { type: 'submit', class: 'primario', text: 'Crear cuenta' }));
 
   const na = { codigo: h('input', { maxlength: 20, placeholder: 'Ej.: SER', 'aria-label': 'Código del área' }), nombre: h('input', { maxlength: 60, placeholder: 'Ej.: Serigrafía', 'aria-label': 'Nombre del área' }) };
   const formArea = h('form', { class: 'stack', onsubmit: (ev) => { ev.preventDefault();
@@ -2233,7 +2346,7 @@ async function vistaAdmin() {
     h('ul', { class: 'ruta lista-areas' }, areas.map(a => h('li', { class: a.activa ? '' : 'inactiva' }, h('span', { class: 'paso', text: a.codigo.slice(0, 2) }),
       h('div', { class: 'fila entre' }, h('span', {}, h('b', { text: a.nombre }), a.activa ? '' : ' (inactiva)'),
         h('button', { type: 'button', class: 'mini quiet', text: a.activa ? 'Desactivar' : 'Activar', onclick: () => accion(() => api('PATCH', `/api/admin/areas/${a.id}`, { activa: !a.activa }), 'Área actualizada') }))))),
-    h('div', { class: 'grid2' }, h('div', {}, h('label', { text: 'Código' }), na.codigo), h('div', {}, h('label', { text: 'Nombre' }), na.nombre)),
+    h('div', { class: 'grid2' }, campo('Código', na.codigo), campo('Nombre', na.nombre)),
     h('button', { type: 'submit' }, ic('mas'), 'Agregar área'));
 
   return h('section', {},

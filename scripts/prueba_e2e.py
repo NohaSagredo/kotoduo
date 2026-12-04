@@ -28,6 +28,18 @@ NOMBRES = {"chromium": "Chromium", "firefox": "Firefox", "webkit": "WebKit (moto
 RAIZ = Path(__file__).resolve().parent.parent
 pasos, errores_js, paginas = [], [], []
 FALLAS = RAIZ / "evidencia" / "e2e-fallas"
+# axe-core 4.14.1 (Deque Systems, licencia MPL-2.0, archivo sin modificar): revisión automática WCAG.
+AXE = (RAIZ / "scripts" / "vendor" / "axe.min.js").read_text(encoding="utf-8")
+WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]
+# Pantallas revisadas por perfil (None = sin sesión). La orden 1 existe en la base de demostración.
+VISTAS_ACC = {
+    None: ["#/acceso", "#/privacidad", "#/accesibilidad"],
+    "lmunoz": ["#/mi-trabajo", "#/tablero", "#/orden/1"],
+    "diseno": ["#/diseno"],
+    "ventas": ["#/tablero", "#/nueva"],
+    "coordinacion": ["#/tablero", "#/indicadores", "#/orden/1", "#/orden/1/imprimir"],
+    "admin": ["#/admin"],
+}
 
 
 def paso(id_, descripcion, esperado, fn):
@@ -462,6 +474,97 @@ with sync_playwright() as p:
         n = bloque.locator("ul.materiales li").count()
         return f"orden en producción: ventas ve {n} materiales sin casillas, sin agregar ni quitar, y el aviso de que los ajusta coordinación"
 
+    def contexto_acc(movil, ancho=None):
+        # bypass_csp solo en la prueba: axe se inyecta como script; la CSP de la app no cambia.
+        tam = {"width": ancho or (390 if movil else 1366), "height": 844 if movil else 900}
+        ctx = nav.new_context(bypass_csp=True, reduced_motion="reduce", locale="es-CL", viewport=tam,
+                              is_mobile=movil and NAVEGADOR != "firefox", has_touch=movil)
+        pg = ctx.new_page()
+        paginas.append(pg)
+        pg.on("pageerror", lambda e: errores_js.append(str(e)))
+        return pg
+
+    def abrir(pg, ruta):
+        pg.goto(URL + "/" + ruta)
+        pg.wait_for_selector("#vista > :not(.esqueleto)")
+        pg.wait_for_timeout(1200)   # imágenes y gráficos
+
+    def acc01():
+        revisadas, problemas = 0, []
+        for movil in (False, True):
+            for usuario, rutas in VISTAS_ACC.items():
+                pg = contexto_acc(movil)
+                if usuario:
+                    ingresar(pg, usuario)
+                for ruta in rutas:
+                    abrir(pg, ruta)
+                    pg.add_script_tag(content=AXE)
+                    r = pg.evaluate("t => axe.run(document, {runOnly: {type: 'tag', values: t}})", WCAG)
+                    revisadas += 1
+                    problemas += [f"{'teléfono' if movil else 'escritorio'} {ruta}: {v['id']} ({v['impact']}, {len(v['nodes'])})"
+                                  for v in r["violations"]]
+                pg.context.close()
+        assert not problemas, "; ".join(problemas[:6])
+        return f"{revisadas} pantallas (6 perfiles, escritorio y teléfono) sin incumplimientos WCAG 2.2 A/AA según axe-core 4.14.1"
+
+    def acc02():
+        pg = contexto_acc(False)
+        abrir(pg, "#/acceso")
+        pg.evaluate("document.activeElement.blur()")
+        pg.keyboard.press("Tab")
+        expect(pg.locator(".saltar")).to_be_focused()
+        pg.locator("#usuario").focus()
+        pg.keyboard.type("coordinacion"); pg.keyboard.press("Tab"); pg.keyboard.type(PW); pg.keyboard.press("Enter")
+        expect(pg.locator("#vista h1")).to_be_focused()            # 2.4.3: el foco llega al título de la vista
+        expect(pg).to_have_title("Tablero de producción · Kotoduo")   # 2.4.2
+        pg.locator(".saltar").focus(); pg.keyboard.press("Enter")
+        expect(pg.locator("#vista h1")).to_be_focused()            # 2.4.1
+        pg.locator(".tabla tbody a.codigo").first.focus(); pg.keyboard.press("Enter")
+        pg.wait_for_url("**/#/orden/*")
+        expect(pg.locator("#vista h1")).to_be_focused()
+        titulo = pg.title()
+        tab = pg.locator("[role=tab][aria-selected=true]")
+        tab.focus(); pg.keyboard.press("End")
+        expect(pg.locator("[role=tab]").last).to_be_focused()
+        expect(pg.locator("[role=tab]").last).to_have_attribute("aria-selected", "true")
+        pg.locator("#btn-cuenta").focus(); pg.keyboard.press("Enter")
+        expect(pg.locator("#dialogo")).to_have_attribute("open", "")
+        pg.keyboard.press("Escape")
+        expect(pg.locator("#btn-cuenta")).to_be_focused()           # el foco vuelve a quien abrió el diálogo
+        return (f"saltar al contenido es el primer Tab; ingreso con teclado; foco al título y pestaña «{titulo}»; "
+                "orden abierta con Enter; pestañas con Fin; diálogo cerrado con Esc devuelve el foco")
+
+    def acc03():
+        pg = contexto_acc(True, ancho=320)
+        ingresar(pg, "coordinacion")
+        datos = []
+        for ruta in ("#/tablero", "#/orden/1", "#/indicadores", "#/nueva"):
+            abrir(pg, ruta)
+            m = pg.evaluate("""() => {
+              const chicos = [...document.querySelectorAll('#vista a[href], #vista button, #vista input, #vista select, #barra a, #barra button')]
+                .filter(e => { const r = e.getBoundingClientRect(); return r.width && r.height && !e.closest('p')
+                  && (r.height < 23.5 || r.width < 23.5) && !(e.type === 'checkbox' && r.width >= 20); })
+                .map(e => e.tagName.toLowerCase() + '.' + [...e.classList].join('.'));
+              return { desborde: document.documentElement.scrollWidth - document.documentElement.clientWidth, chicos };
+            }""")
+            assert m["desborde"] <= 0, f"{ruta}: desborde horizontal de {m['desborde']} px a 320 px"
+            assert not m["chicos"], f"{ruta}: controles bajo 24 px: {m['chicos'][:4]}"
+            datos.append(ruta)
+        pg.context.close()
+        # 2.2.2: la animación del ingreso se puede pausar y la elección se recuerda.
+        pg = nav.new_context(locale="es-CL").new_page(); paginas.append(pg)
+        abrir(pg, "#/acceso")
+        boton = pg.get_by_role("button", name="Pausar animación")
+        boton.click()
+        expect(pg.get_by_role("button", name="Reanudar animación")).to_have_attribute("aria-pressed", "true")
+        estado = pg.evaluate("getComputedStyle(document.querySelector('.cinta-pista')).animationPlayState")
+        pg.reload(); pg.wait_for_selector("#usuario")
+        recordado = pg.evaluate("document.documentElement.classList.contains('quieto')")
+        assert estado == "paused" and recordado, (estado, recordado)
+        pg.context.close()
+        return (f"a 320 px sin desplazamiento horizontal ni controles bajo 24 px en {len(datos)} pantallas; "
+                "animación del ingreso pausada y la elección recordada al volver")
+
     paso("CP-E2E-01", "Ingreso con contraseña incorrecta", "Mensaje genérico, sin ingresar", e2e01)
     paso("CP-E2E-10", "Operario registra unidades buenas y merma", "Avance actualizado; merma exige explicación", e2e10)
     paso("CP-E2E-13", "Operario ve la imagen del diseño en su tarjeta", "Miniatura cargada y ampliable", e2e13)
@@ -488,6 +591,9 @@ with sync_playwright() as p:
     paso("CP-E2E-24", "La app abre sin conexión y lo avisa", "Service worker activo; aviso de sin conexión", e2e24)
     paso("CP-E2E-25", "Diseño sube una versión con su imagen desde la mesa", "Orden elegida; versión por revisar con su imagen", e2e25)
     paso("CP-E2E-26", "Ventas consulta los materiales de una orden en producción", "Solo lectura; aviso de que los ajusta coordinación", e2e26)
+    paso("CP-ACC-01", "Revisión automática WCAG 2.2 AA de cada pantalla y perfil", "axe-core sin incumplimientos A/AA en escritorio y teléfono", acc01)
+    paso("CP-ACC-02", "Recorrido completo solo con teclado", "Saltar al contenido, foco al título, Enter abre, Esc devuelve el foco", acc02)
+    paso("CP-ACC-03", "Pantalla de 320 px, tamaño de los controles y pausa de la animación", "Sin desborde; controles ≥ 24 px; animación detenible", acc03)
     nav.close()
 
 (RAIZ / "evidencia").mkdir(exist_ok=True)

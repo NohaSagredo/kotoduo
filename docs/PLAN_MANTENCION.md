@@ -38,7 +38,7 @@ Este plan asegura que el sistema siga funcionando, seguro y útil para el taller
 
 | Frecuencia | Tarea | Responsable | Herramienta | Tiempo estimado |
 |---|---|---|---|---|
-| **Cada cambio** | Pruebas automatizadas (142), E2E en Chromium, Firefox y WebKit, y construcción de la imagen Docker; no se instala nada en rojo | Automático | GitHub Actions | 0 (≈ 3 min de máquina) |
+| **Cada cambio** | Pruebas automatizadas (143), E2E en Chromium, Firefox y WebKit, y construcción de la imagen Docker; no se instala nada en rojo | Automático | GitHub Actions | 0 (≈ 3 min de máquina) |
 | **Diaria (21:00)** | Respaldo de la base de datos, comprobado y con retención de 30 días | Automático | `scripts/respaldo.sh` + cron | 0 |
 | **Diaria** | El sistema responde al abrir la jornada (`/api/salud`) | Coordinación | Navegador | 1 min |
 | **Semanal (lunes)** | Restauración automática del último respaldo en una base temporal | Automático | `scripts/respaldo.sh verificar` | 0 |

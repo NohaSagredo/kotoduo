@@ -3,6 +3,22 @@
 El proyecto usa versiones semánticas `MAYOR.MENOR.PARCHE`:
 **MAYOR** cuando un cambio obliga a modificar datos o procedimientos existentes, **MENOR** cuando se agregan funciones compatibles y **PARCHE** para correcciones. La versión instalada se ve en `/api/salud` y en *Mi cuenta*.
 
+## 1.3.0 · 2026-12-04
+
+### Nuevo
+- **Accesibilidad WCAG 2.2 nivel AA** ([docs/ACCESIBILIDAD.md](docs/ACCESIBILIDAD.md)). La auditoría inicial con axe-core encontró 10 problemas críticos y 83 graves en 26 pantallas; ahora no hay incumplimientos A/AA en 28 pantallas, en Chromium, Firefox y WebKit.
+  - **Saltar al contenido** como primer elemento del teclado; al cambiar de pantalla el foco va a su título y la pestaña del navegador dice dónde estás («OT-2026-0101 · Kotoduo»).
+  - Cada campo con su etiqueta; los errores se anuncian, quedan ligados al campo que falla y lo marcan como no válido.
+  - Los avisos de error se anuncian de inmediato y los de confirmación sin interrumpir; el aviso no desaparece mientras el puntero o el foco están sobre él.
+  - **Pausar animación** en el ingreso: detiene el movimiento en toda la app y se recuerda en el equipo.
+  - Nombres que coinciden con lo que se ve (útil también para el control por voz), contraste ≥ 4,5:1, controles de al menos 24 px y sin desplazamiento horizontal a 320 px.
+  - En el tablero se entra a cada orden por el enlace de su código; las pestañas de la orden aceptan Inicio y Fin.
+- **Declaración de accesibilidad** pública (`#/accesibilidad`), enlazada desde el ingreso y *Mi cuenta*: nivel, cómo se evaluó, límites conocidos y cómo reportar una barrera (Ley 20.422).
+- Pruebas **CP-ACC-01** (axe-core en cada pantalla y perfil), **CP-ACC-02** (recorrido solo con teclado) y **CP-ACC-03** (320 px, tamaño de controles y pausa) en la E2E de los tres navegadores.
+
+### Corregido
+- En Firefox, a 320 px de ancho, la vista de una orden se salía 298 px hacia el lado (las pestañas ensanchaban la columna).
+
 ## 1.2.3 · 2026-12-04
 
 ### Corregido

@@ -47,6 +47,7 @@ Guía para las personas que usan Kotoduo en el taller, ordenada por perfil. Cada
 - **Tu sesión dura un turno** (10 horas). Si ves "Tu sesión terminó. Ingresa nuevamente.", vuelve a ingresar.
 - **Cambiar tu contraseña:** toca tu nombre (abajo a la izquierda en el computador, o el círculo con tus iniciales arriba a la derecha en el teléfono) → **Mi cuenta** → **Cambiar contraseña**. La nueva debe tener al menos 10 caracteres. Al cambiarla se cierran tus otras sesiones abiertas.
 - **Salir:** en **Mi cuenta** → **Cerrar sesión**. Hazlo siempre en equipos compartidos.
+- **Accesibilidad:** la app se puede usar solo con el teclado (el primer Tab muestra **Saltar al contenido**), con lector de pantalla, con la pantalla ampliada y en modo oscuro. El botón **Pausar animación** del ingreso detiene el movimiento en toda la app. El enlace **Accesibilidad** (bajo el botón Ingresar, o en **Mi cuenta**) explica qué se puede hacer y cómo avisar si algo no se puede usar.
 - **Tus datos personales:** el enlace **Aviso de privacidad** (bajo el botón Ingresar, o en **Mi cuenta**) explica qué datos guarda el sistema, para qué, por cuánto tiempo y cómo pedir una copia o su corrección. En **Mi cuenta** también se ve la versión instalada.
 
 ### 2.1 Avisos
