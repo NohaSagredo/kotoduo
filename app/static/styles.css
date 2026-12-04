@@ -1872,3 +1872,30 @@ main > section > .centinela-filtros + .barra-filtros { margin-top: 20px; }
   .tabla .col-etapa, .tabla .etapa-flujo, .tabla.compacta .etapa-flujo { min-width: 0; max-width: 100%; }
   .tabla tbody tr:hover td { background: transparent; }
 }
+
+/* ---------- subir diseño: zona para elegir o soltar el archivo */
+.etiqueta { display: block; font-size: 12.5px; font-weight: 600; color: var(--texto-2); margin: 0 0 6px; letter-spacing: .01em; }
+.zona-archivo {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 14px; margin: 0;
+  padding: 18px; border: 2px dashed var(--linea-fuerte); border-radius: var(--radio-md); background: var(--superficie-2);
+  cursor: pointer; transition: border-color .15s, background-color .15s;
+}
+.zona-archivo:hover, .zona-archivo.encima { border-color: var(--acento); background: color-mix(in srgb, var(--acento) 6%, var(--superficie)); }
+.zona-archivo:has(input:focus-visible) { box-shadow: var(--anillo); }
+.zona-ic { grid-row: span 2; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--superficie); color: var(--acento); box-shadow: var(--sombra-1); }
+.zona-texto { display: grid; gap: 2px; min-width: 0; }
+.zona-texto b { font-size: 14.5px; color: var(--texto); overflow-wrap: anywhere; }
+.zona-texto small { font-size: 12.5px; color: var(--texto-3); font-weight: 450; }
+.zona-previa:empty { display: none; }
+.zona-previa { grid-column: 1 / -1; margin-bottom: 8px; }
+.zona-previa img { display: block; width: 100%; max-height: 220px; object-fit: contain; border-radius: var(--radio-sm); background: #fff; border: 1px solid var(--linea); }
+.zona-archivo.con-archivo { border-style: solid; border-color: var(--ok-linea); }
+.zona-archivo.con-archivo .zona-ic { color: var(--ok); }
+
+/* Soltar un archivo directamente sobre una tarjeta de la mesa de diseño. */
+.pieza-diseno.acepta-archivo { position: relative; }
+.pieza-diseno.soltar-aqui { outline: 2px dashed var(--acento); outline-offset: 3px; }
+.pieza-diseno.soltar-aqui::after {
+  content: "Suelta para subir el diseño"; position: absolute; inset: 0; z-index: 3; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--superficie) 82%, transparent); color: var(--acento); font-weight: 700; font-size: 15px; border-radius: inherit;
+}

@@ -425,6 +425,25 @@ with sync_playwright() as p:
         abre = "la app abre igual y avisa" if recarga else "avisa (recarga sin red no disponible en WebKit de Playwright)"
         return f"service worker activo (alcance {alcance}); sin red {abre}; al volver la red el aviso se quita"
 
+    def e2e25():
+        pg = pagina(False)
+        ingresar(pg, "diseno")
+        pg.goto(f"{URL}/#/diseno"); pg.wait_for_selector(".piezas")
+        pg.locator(".encabezado").get_by_role("button", name="Subir diseño").click()
+        opcion = pg.locator("#dz-orden option", has_text="OT-2026-0106")
+        pg.select_option("#dz-orden", value=opcion.get_attribute("value"))
+        pg.set_input_files("#dz-archivo", str(RAIZ / "app" / "demo" / "letrero_cafe.png"))
+        expect(pg.locator("#dialogo .zona-archivo.con-archivo")).to_contain_text("letrero_cafe.png")
+        esperar_imagen(pg, pg.locator("#dialogo .zona-previa img"))
+        pg.fill("#dz-desc", "Pendón roller 85 × 200 cm, versión 1")
+        pg.locator("#dialogo").get_by_role("button", name="Subir").click()
+        expect(pg.locator("#toast")).to_contain_text("Diseño subido")
+        tarjeta = pg.locator("article.pieza-diseno", has_text="OT-2026-0106")
+        expect(tarjeta).to_contain_text("Por revisar")
+        esperar_imagen(pg, tarjeta.locator(".lienzo img"))
+        expect(tarjeta.get_by_role("button", name="Agregar imagen")).to_be_visible()
+        return "desde el encabezado de la mesa: orden elegida, imagen con vista previa; la versión queda por revisar con su imagen"
+
     paso("CP-E2E-01", "Ingreso con contraseña incorrecta", "Mensaje genérico, sin ingresar", e2e01)
     paso("CP-E2E-10", "Operario registra unidades buenas y merma", "Avance actualizado; merma exige explicación", e2e10)
     paso("CP-E2E-13", "Operario ve la imagen del diseño en su tarjeta", "Miniatura cargada y ampliable", e2e13)
@@ -449,6 +468,7 @@ with sync_playwright() as p:
     paso("CP-E2E-22", "Coordinación pone una etapa en paralelo", "Dos etapas disponibles a la vez", e2e22)
     paso("CP-E2E-23", "Coordinación descarga los indicadores para Excel", "CSV con BOM y las cifras de la vista", e2e23)
     paso("CP-E2E-24", "La app abre sin conexión y lo avisa", "Service worker activo; aviso de sin conexión", e2e24)
+    paso("CP-E2E-25", "Diseño sube una versión con su imagen desde la mesa", "Orden elegida; versión por revisar con su imagen", e2e25)
     nav.close()
 
 (RAIZ / "evidencia").mkdir(exist_ok=True)

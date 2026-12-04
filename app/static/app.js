@@ -1161,7 +1161,12 @@ async function vistaDiseno() {
   const lista = await api('GET', '/api/disenos/pendientes');
   const porRevisar = lista.filter(o => o.estado_diseno === 'pendiente');
   const otros = lista.filter(o => o.estado_diseno !== 'pendiente');
-  const tarjeta = (o) => h('article', { class: 'card pieza-diseno' },
+  const porRevisarIds = new Set(porRevisar.map(o => o.orden_id));
+  // Acción de subida según el estado: agregar imagen a la versión por revisar o subir una versión nueva.
+  const subir = (o) => porRevisarIds.has(o.orden_id)
+    ? ((o.archivos?.length || 0) < 4 ? (f) => adjuntarArchivo(o.diseno_id, f) : null)
+    : (f) => dialogoDiseno(o.orden_id, f);
+  const tarjeta = (o) => { const alSubir = puede.registrarDiseno() ? subir(o) : null; const t = h('article', { class: 'card pieza-diseno' + (alSubir ? ' acepta-archivo' : '') },
     h('div', { class: 'lienzo' + (o.archivos?.length ? '' : ' vacio-lienzo') },
       o.archivos?.length ? miniatura(o.archivos[0], `${o.codigo} · versión ${o.version}`)
         : h('div', {}, ic('diseno'), h('span', { text: o.diseno_id ? 'Versión sin imagen' : 'Sin diseño todavía' })),
@@ -1174,61 +1179,120 @@ async function vistaDiseno() {
       h('div', {}, h('h3', { class: 'pieza-titulo', text: o.descripcion }),
         h('p', { class: 'meta' }, h('span', { class: 'meta-item' }, ic('usuario'), o.cliente || 'Sin cliente'), h('span', { class: 'meta-item' }, ic('calendario'), fmtFecha(o.fecha_compromiso)))),
       o.diseno_id ? h('p', { class: 'version-linea' }, h('b', { text: `Versión ${o.version}` }), ' · ', o.diseno) : null,
-      o.estado_diseno === 'pendiente' && !o.archivos?.length ? h('div', { class: 'aviso info' }, ic('alerta'), h('span', { text: 'Pide la imagen antes de aprobar.' })) : null,
+      o.estado_diseno === 'pendiente' && !o.archivos?.length ? h('div', { class: 'aviso info' }, ic('alerta'), h('span', { text: 'Falta la imagen: agrégala antes de aprobar.' })) : null,
     o.estado_diseno === 'rechazado' && o.observaciones ? h('div', { class: 'aviso' }, ic('alerta'), h('span', {}, h('b', { text: 'Corrección pedida: ' }), o.observaciones)) : null,
     h('div', { class: 'acciones' },
       o.estado_diseno === 'pendiente' && puede.revisarDiseno() ? [
         h('button', { class: 'primario', text: 'Aprobar', onclick: (ev) => accion(() => api('POST', `/api/disenos/${o.diseno_id}/revision`, { decision: 'aprobado' }), `Diseño de ${o.codigo} aprobado: producción puede iniciar`, ev.currentTarget) }),
         h('button', { text: 'Pedir corrección', onclick: async (ev) => { const b = ev.currentTarget; const obs = await pedirTexto('Pedir corrección', '¿Qué debe corregirse?', { max: 500, textoBoton: 'Enviar' }); if (obs) accion(() => api('POST', `/api/disenos/${o.diseno_id}/revision`, { decision: 'rechazado', observaciones: obs }), 'Corrección solicitada', b); } }),
       ] : null,
-      o.estado_diseno !== 'pendiente' && puede.registrarDiseno() ? h('button', { onclick: () => dialogoDiseno(o.orden_id) }, ic('mas'), o.diseno_id ? 'Registrar nueva versión' : 'Registrar diseño') : null)));
+      o.estado_diseno === 'pendiente' && alSubir ? h('button', { onclick: () => alSubir() }, ic('subir'), 'Agregar imagen') : null,
+      o.estado_diseno !== 'pendiente' && alSubir ? h('button', { class: o.diseno_id ? '' : 'primario', onclick: () => alSubir() }, ic('subir'), o.diseno_id ? 'Subir nueva versión' : 'Subir diseño') : null)));
+    return alSubir ? recibeArchivo(t, alSubir) : t; };
+  const sinVersion = otros.filter(o => o.estado_diseno !== 'pendiente');
   return h('section', {},
     h('div', { class: 'encabezado' }, h('div', {},
       h('h1', { text: porRevisar.length ? `${porRevisar.length} ${porRevisar.length === 1 ? 'diseño espera' : 'diseños esperan'} revisión` : 'No hay diseños por revisar' }),
-      h('p', { class: 'sub', text: 'Producción no puede iniciar una orden hasta que su última versión de diseño esté aprobada.' }))),
+      h('p', { class: 'sub', text: 'Producción no puede iniciar una orden hasta que su última versión de diseño esté aprobada. Puedes arrastrar un archivo sobre una tarjeta.' })),
+      puede.registrarDiseno() && sinVersion.length ? h('button', { class: 'primario', onclick: () => dialogoDiseno(null, null, sinVersion) }, ic('subir'), 'Subir diseño') : null),
     porRevisar.length ? h('div', { class: 'piezas' }, porRevisar.map(tarjeta)) : null,
     otros.length ? [h('h2', { class: 'titulo-seccion' }, 'Sin diseño o con corrección pendiente', h('span', { class: 'contador-sec', text: otros.length })), h('div', { class: 'piezas' }, otros.map(tarjeta))] : null,
     !lista.length ? h('div', { class: 'card vacio', text: 'Todas las órdenes tienen su diseño aprobado.' }) : null);
 }
 
 const TIPOS_ARCHIVO = 'image/png,image/jpeg,image/webp,application/pdf';
+const MAX_DISENO = 5 * 1024 * 1024;
 
-function dialogoDiseno(ordenId) {
-  const desc = h('textarea', { id: 'dz-desc', maxlength: 500 });
-  const archivo = h('input', { id: 'dz-archivo', type: 'file', accept: TIPOS_ARCHIVO });
-  const ref = h('input', { id: 'dz-ref', maxlength: 300, placeholder: 'Ej.: Drive / Diseños / Colegio San José / escudo-v3.ai' });
-  const err = h('p', { class: 'error-campo' });
-  const d = dialogo('Registrar versión de diseño', h('div', { class: 'stack' },
-    h('div', {}, h('label', { for: 'dz-desc', text: 'Descripción de la versión' }), desc),
-    h('div', {}, h('label', { for: 'dz-archivo', text: 'Imagen o PDF del diseño (hasta 5 MB)' }), archivo,
-      h('p', { class: 'muted', text: 'Es lo que verán diseño al revisar y el operario al producir.' })),
-    h('div', {}, h('label', { for: 'dz-ref', text: 'Archivo fuente en la carpeta compartida (opcional)' }), ref, err)), [
-    h('button', { type: 'button', text: 'Cancelar', onclick: () => d.close() }),
-    h('button', { type: 'button', class: 'primario', text: 'Registrar', onclick: async (ev) => {
-      const b = ev.currentTarget;
-      if (!desc.value.trim()) { err.textContent = 'Describe la versión.'; return; }
-      const f = archivo.files[0];
-      if (f && f.size > 5 * 1024 * 1024) { err.textContent = 'El archivo supera 5 MB.'; return; }
-      b.disabled = true;
-      try {
-        const v = await api('POST', `/api/ordenes/${ordenId}/disenos`, { descripcion: desc.value.trim(), referencia: ref.value.trim() || null });
-        if (f) {
-          try { await subirArchivo(v.id, f); }
-          catch (e) { d.close(); aviso(`Versión registrada, pero el archivo no se subió: ${e.message}. Usa "Adjuntar archivo".`, true); render(); return; }
-        }
-        d.close(); aviso('Versión registrada; queda por revisar'); render();
-      } catch (e) { err.textContent = e.message; } finally { b.disabled = false; }
-    } })]);
-  desc.focus();
+/* Zona para elegir o soltar el archivo del diseño, con vista previa. Devuelve { el, archivo() }. */
+function zonaArchivo(id, inicial = null) {
+  let elegido = null;
+  const input = h('input', { id, type: 'file', accept: TIPOS_ARCHIVO, class: 'oculto' });
+  const previa = h('div', { class: 'zona-previa' });
+  const texto = h('span', { class: 'zona-texto' });
+  const zona = h('label', { for: id, class: 'zona-archivo' }, input, previa,
+    h('span', { class: 'zona-ic', 'aria-hidden': 'true' }, ic('subir')), texto);
+  const pintar = () => {
+    zona.classList.toggle('con-archivo', !!elegido);
+    previa.replaceChildren();
+    if (!elegido) {
+      texto.replaceChildren(h('b', { text: 'Arrastra aquí la imagen o el PDF' }), h('small', { text: 'o toca para elegirlo · PNG, JPEG, WebP o PDF · hasta 5 MB' }));
+      return;
+    }
+    if (elegido.type.startsWith('image/')) {
+      // Como data: (permitido por la CSP de la app), no blob:.
+      const img = h('img', { alt: 'Vista previa del diseño' }), lector = new FileReader(), este = elegido;
+      lector.onload = () => { if (este === elegido) img.src = lector.result; };
+      lector.readAsDataURL(elegido);
+      previa.append(img);
+    }
+    const kb = Math.max(1, Math.round(elegido.size / 1024));
+    texto.replaceChildren(h('b', { text: elegido.name }), h('small', { text: `${kb >= 1024 ? (kb / 1024).toFixed(1).replace('.', ',') + ' MB' : kb + ' KB'} · toca para cambiarlo` }));
+  };
+  const tomar = (f) => { if (f) { elegido = f; pintar(); } };
+  input.addEventListener('change', () => tomar(input.files[0]));
+  zona.addEventListener('dragover', (ev) => { ev.preventDefault(); zona.classList.add('encima'); });
+  zona.addEventListener('dragleave', () => zona.classList.remove('encima'));
+  zona.addEventListener('drop', (ev) => { ev.preventDefault(); zona.classList.remove('encima'); tomar(ev.dataTransfer.files[0]); });
+  elegido = inicial; pintar();
+  return { el: zona, archivo: () => elegido };
 }
 
-function adjuntarArchivo(disenoId) {
-  const archivo = h('input', { type: 'file', accept: TIPOS_ARCHIVO });
-  dialogoFormulario('Adjuntar archivo de diseño', [{ id: 'adj-archivo', etiqueta: 'Imagen o PDF (hasta 5 MB)', el: archivo }], 'Subir', async () => {
-    if (!archivo.files[0]) throw new Error('Elige un archivo.');
-    await subirArchivo(disenoId, archivo.files[0]);
-    aviso('Archivo adjuntado');
-  });
+/* Subir una versión nueva. Sin ordenId (desde el encabezado de la mesa) primero se elige la orden. */
+function dialogoDiseno(ordenId, inicial = null, ordenes = null) {
+  const orden = ordenId ? null : h('select', { id: 'dz-orden' }, h('option', { value: '', text: 'Elige la orden…' }),
+    (ordenes || []).map(o => h('option', { value: o.orden_id, text: `${o.codigo} · ${o.cliente || 'Sin cliente'} · ${o.descripcion}` })));
+  const desc = h('textarea', { id: 'dz-desc', maxlength: 500, placeholder: 'Ej.: Escudo institucional v2, 8 cm, hilos azul y amarillo' });
+  const zona = zonaArchivo('dz-archivo', inicial);
+  const ref = h('input', { id: 'dz-ref', maxlength: 300, placeholder: 'Ej.: Drive / Diseños / Colegio San José / escudo-v3.ai' });
+  const err = h('p', { class: 'error-campo' });
+  const d = dialogo('Subir diseño', h('div', { class: 'stack' },
+    orden ? h('div', {}, h('label', { for: 'dz-orden', text: 'Orden' }), orden) : null,
+    h('div', {}, h('span', { class: 'etiqueta', text: 'Imagen o PDF del diseño' }), zona.el,
+      h('p', { class: 'muted', text: 'Es lo que verá diseño al revisar y el operario al producir.' })),
+    h('div', {}, h('label', { for: 'dz-desc', text: 'Descripción de la versión' }), desc),
+    h('div', {}, h('label', { for: 'dz-ref', text: 'Archivo fuente en la carpeta compartida (opcional)' }), ref, err)), [
+    h('button', { type: 'button', text: 'Cancelar', onclick: () => d.close() }),
+    h('button', { type: 'button', class: 'primario', text: 'Subir', onclick: async (ev) => {
+      const b = ev.currentTarget;
+      const destino = ordenId || Number(orden.value);
+      if (!destino) { err.textContent = 'Elige la orden.'; orden.focus(); return; }
+      if (!desc.value.trim()) { err.textContent = 'Describe la versión.'; desc.focus(); return; }
+      const f = zona.archivo();
+      if (f && f.size > MAX_DISENO) { err.textContent = 'El archivo supera 5 MB.'; return; }
+      b.disabled = true;
+      try {
+        const v = await api('POST', `/api/ordenes/${destino}/disenos`, { descripcion: desc.value.trim(), referencia: ref.value.trim() || null });
+        if (f) {
+          try { await subirArchivo(v.id, f); }
+          catch (e) { d.close(); aviso(`Versión registrada, pero el archivo no se subió: ${e.message}. Usa "Agregar imagen".`, true); render(); return; }
+        }
+        d.close(); aviso(f ? 'Diseño subido; queda por revisar' : 'Versión registrada sin imagen; agrégala antes de revisar'); render();
+      } catch (e) { err.textContent = e.message; } finally { b.disabled = false; }
+    } })]);
+  (orden || desc).focus();
+}
+
+/* Agregar otra imagen a la versión por revisar (hasta 4). */
+function adjuntarArchivo(disenoId, inicial = null) {
+  const zona = zonaArchivo('adj-archivo', inicial);
+  const err = h('p', { class: 'error-campo' });
+  const d = dialogo('Agregar imagen al diseño', h('div', { class: 'stack' }, zona.el, err), [
+    h('button', { type: 'button', text: 'Cancelar', onclick: () => d.close() }),
+    h('button', { type: 'button', class: 'primario', text: 'Subir', onclick: async (ev) => {
+      const b = ev.currentTarget, f = zona.archivo();
+      if (!f) { err.textContent = 'Elige o arrastra un archivo.'; return; }
+      b.disabled = true;
+      try { await subirArchivo(disenoId, f); d.close(); aviso('Imagen agregada'); render(); }
+      catch (e) { err.textContent = e.message; } finally { b.disabled = false; }
+    } })]);
+}
+
+/* Soltar un archivo sobre una tarjeta de la mesa abre el diálogo que corresponde, con el archivo ya elegido. */
+function recibeArchivo(el, alSoltar) {
+  el.addEventListener('dragover', (ev) => { if ([...ev.dataTransfer.types].includes('Files')) { ev.preventDefault(); el.classList.add('soltar-aqui'); } });
+  el.addEventListener('dragleave', (ev) => { if (!el.contains(ev.relatedTarget)) el.classList.remove('soltar-aqui'); });
+  el.addEventListener('drop', (ev) => { ev.preventDefault(); el.classList.remove('soltar-aqui'); const f = ev.dataTransfer.files[0]; if (f) alSoltar(f); });
+  return el;
 }
 
 // ------------------------------------------------------------------ nueva orden
@@ -1583,9 +1647,9 @@ async function vistaOrden(id) {
         puede.revisarDiseno() ? [
           h('button', { class: 'primario', text: 'Aprobar', onclick: (ev) => accion(() => api('POST', `/api/disenos/${d.id}/revision`, { decision: 'aprobado' }), 'Diseño aprobado', ev.currentTarget) }),
           h('button', { text: 'Pedir corrección', onclick: async (ev) => { const b = ev.currentTarget; const obs = await pedirTexto('Pedir corrección', '¿Qué debe corregirse?', { max: 500, textoBoton: 'Enviar' }); if (obs) accion(() => api('POST', `/api/disenos/${d.id}/revision`, { decision: 'rechazado', observaciones: obs }), 'Corrección solicitada', b); } })] : null,
-        puede.registrarDiseno() && d.archivos.length < 4 ? h('button', { text: 'Adjuntar archivo', onclick: () => adjuntarArchivo(d.id) }) : null) : null)),
+        puede.registrarDiseno() && d.archivos.length < 4 ? h('button', { onclick: () => adjuntarArchivo(d.id) }, ic('subir'), 'Agregar imagen') : null) : null)),
     !cerrada && o.requiere_diseno && puede.registrarDiseno() && sinIniciar && (!vigente || vigente.estado !== 'pendiente')
-      ? h('button', { text: vigente ? 'Registrar nueva versión' : 'Registrar diseño', onclick: () => dialogoDiseno(o.id) }) : null);
+      ? h('button', { class: vigente ? '' : 'primario', onclick: () => dialogoDiseno(o.id) }, ic('subir'), vigente ? 'Subir nueva versión' : 'Subir diseño') : null);
 
   // --- materiales
   const pendientes = o.etapas.filter(e => e.estado === 'pendiente');

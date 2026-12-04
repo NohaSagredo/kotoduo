@@ -90,7 +90,7 @@ Así recorre una orden el sistema, de principio a fin:
 ```
  VENTAS            DISEÑO              COORDINACIÓN            OPERACIÓN               VENTAS/COORD.
  ─────────         ─────────           ──────────────          ──────────────          ─────────────
- Nueva orden  ──▶  Registrar versión ─▶ Revisar ruta y     ──▶  Iniciar etapa      ──▶  Registrar
+ Nueva orden  ──▶  Subir diseño     ─▶ Revisar ruta y     ──▶  Iniciar etapa      ──▶  Registrar
  (productos,       con imagen          responsables;           Registrar producción     entrega
   tallas,          Aprobar ✔ /         materiales              Completar etapa ──┐      (o Anular
   prioridad)       Pedir corrección ✖  disponibles             Reportar problema  │       con motivo)

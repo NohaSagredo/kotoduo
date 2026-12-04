@@ -268,7 +268,7 @@ Para pasar a Kotoduo los trabajos que hoy están en la planilla Excel:
 Mientras la producción no comience, ventas puede **Editar datos** y corregir productos (**Editar producto**, **Quitar producto**). Cuando empieza la producción, los productos quedan fijos ("La producción ya comenzó: los productos quedan fijos.").
 
 ### 6.4 Diseño y entrega
-- Ventas puede **registrar una versión de diseño** con su imagen (sección 7.2), por ejemplo la que envió el cliente.
+- Ventas puede **subir el diseño** con su imagen (sección 7.2), por ejemplo el que envió el cliente.
 - Cuando la orden está lista te llega un aviso, y puedes **Registrar entrega** (sección 4.6).
 
 ---
@@ -281,12 +281,21 @@ Mientras la producción no comience, ventas puede **Editar datos** y corregir pr
 
 Menú **Diseño**. Muestra las versiones **por revisar** y las órdenes **sin diseño o con corrección pendiente**. Cada tarjeta presenta la imagen en grande.
 
-### 7.2 Registrar una versión con su imagen
-1. En la orden o en la mesa de diseño, toca **Registrar diseño** (o **Registrar nueva versión** si ya hay una). Se abre **Registrar versión de diseño**.
+### 7.2 Subir un diseño
+Hay tres formas de llegar al mismo diálogo, **Subir diseño**:
+
+- En la mesa de diseño, el botón **Subir diseño** de arriba: primero eliges la **Orden** (aparecen las que no tienen diseño o tienen una corrección pendiente).
+- En la tarjeta de una orden: **Subir diseño**, o **Subir nueva versión** si la anterior tiene una corrección pedida.
+- **Arrastrando el archivo** desde el computador y soltándolo sobre la tarjeta de la orden.
+
+En el diálogo:
+
+1. **Imagen o PDF del diseño:** arrástralo a la zona punteada o tócala para elegirlo (PNG, JPEG, WebP o PDF, hasta 5 MB). Verás una vista previa antes de subirlo. Es lo que verá diseño al revisar y el operario al producir.
 2. Escribe la **Descripción de la versión**, por ejemplo "Escudo institucional v2 (8 cm)".
 3. Opcional: **Archivo fuente en la carpeta compartida**, por ejemplo `Drive / Diseños / Colegio San José / escudo-v3.ai`.
-4. **Imagen o PDF del diseño (hasta 5 MB):** PNG, JPEG, WebP o PDF. Es lo que verán diseño al revisar y el operario al producir.
-5. Toca **Registrar**.
+4. Toca **Subir**. La versión queda **por revisar**.
+
+Si una versión por revisar necesita otra vista (la espalda de la polera, un detalle), toca **Agregar imagen** en su tarjeta o suelta el archivo sobre ella: una versión admite hasta 4 imágenes.
 
 Se aceptan solo archivos reales de esos formatos: un archivo renombrado o un SVG se rechaza. Al subir una foto, Kotoduo **borra sus metadatos** (ubicación GPS, modelo del teléfono) y la endereza si se tomó en vertical. El taller ve una **copia de 1200 px**, suficiente para producir; el original en alta resolución queda para diseño, ventas, coordinación y administración.
 

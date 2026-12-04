@@ -3,6 +3,12 @@
 El proyecto usa versiones semánticas `MAYOR.MENOR.PARCHE`:
 **MAYOR** cuando un cambio obliga a modificar datos o procedimientos existentes, **MENOR** cuando se agregan funciones compatibles y **PARCHE** para correcciones. La versión instalada se ve en `/api/salud` y en *Mi cuenta*.
 
+## 1.2.1 · 2026-12-04
+
+### Mejorado
+- **Subir el diseño es evidente**: botón **Subir diseño** en el encabezado de la mesa de diseño (se elige la orden), **Subir diseño** o **Subir nueva versión** en cada tarjeta, y **Agregar imagen** en las versiones por revisar (antes solo se podía desde la orden). La acción se llama «Subir» en toda la app.
+- **Arrastrar y soltar**: el archivo se puede soltar en la zona del diálogo o directamente sobre la tarjeta de la orden, con vista previa antes de subirlo.
+
 ## 1.2.0 · 2026-12-04
 
 ### Nuevo
