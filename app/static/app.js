@@ -553,6 +553,27 @@ async function subirArchivo(disenoId, archivo) {
   return datos;
 }
 
+/* Arte con fondo transparente (p. ej. un grabado blanco para acrílico): sobre un fondo claro sería invisible.
+ * Al cargar se mide en miniatura (24 × 24): si al menos un 20 % es transparente, se muestra sobre un damero
+ * oscuro cuando el arte es claro, o claro cuando es oscuro. Las imágenes son del mismo origen: el lienzo no queda bloqueado. */
+function fondoSegunArte(img) {
+  img.addEventListener('load', () => {
+    try {
+      const c = document.createElement('canvas'); c.width = c.height = 24;
+      const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, 24, 24);
+      const d = x.getImageData(0, 0, 24, 24).data;
+      let transparentes = 0, luz = 0, opacos = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 200) transparentes++;
+        if (d[i + 3] > 40) { opacos++; luz += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255; }
+      }
+      if (transparentes < 24 * 24 * 0.2) return;
+      img.classList.add('transparente', opacos && luz / opacos > 0.6 ? 'arte-claro' : 'arte-oscuro');
+    } catch { /* sin lienzo: queda el fondo neutro */ }
+  }, { once: true });
+  return img;
+}
+
 /* Miniatura del diseño: al tocarla se ve en grande. Los PDF se abren aparte. */
 function miniatura(archivo, titulo) {
   if (!archivo) return null;
@@ -560,11 +581,11 @@ function miniatura(archivo, titulo) {
   if (archivo.tipo_mime === 'application/pdf')
     return h('a', { class: 'pdf', href: url, download: archivo.nombre || 'diseno.pdf' }, 'PDF · ', archivo.nombre || 'Descargar diseño');
   return h('button', { type: 'button', class: 'miniatura', 'aria-label': 'Ver en grande: ' + titulo, onclick: () => verImagen(url, titulo) },
-    h('img', { src: url, alt: titulo, loading: 'lazy' }));
+    fondoSegunArte(h('img', { src: url, alt: titulo, loading: 'lazy' })));
 }
 
 function verImagen(url, titulo) {
-  const d = dialogo(titulo, h('img', { class: 'imagen-grande', src: url, alt: titulo }), [
+  const d = dialogo(titulo, fondoSegunArte(h('img', { class: 'imagen-grande', src: url, alt: titulo })), [
     h('button', { type: 'button', class: 'primario', text: 'Cerrar', onclick: () => d.close() })]);
   d.classList.add('ancho');
   d.addEventListener('close', () => d.classList.remove('ancho'), { once: true });
@@ -1697,7 +1718,10 @@ async function enviarPlanilla(contenido, probar) {
 }
 
 function dialogoImportar() {
-  const archivo = h('input', { type: 'file', id: 'imp-archivo', accept: '.csv,text/csv' });
+  // El campo nativo queda oculto a la vista pero sigue siendo el que recibe el foco y el teclado: su texto
+  // («Sin archivos seleccionados») lo dibuja el navegador y se cortaba en pantallas angostas.
+  const archivo = h('input', { type: 'file', id: 'imp-archivo', accept: '.csv,text/csv', class: 'oculto' });
+  const nombreArchivo = h('span', { class: 'archivo-nombre', text: 'Ningún archivo elegido' });
   const resultado = h('div', { class: 'stack resultado-importacion', 'aria-live': 'polite' });
   const err = h('p', { class: 'error-campo', role: 'alert' });
   const importar = h('button', { type: 'button', class: 'primario', disabled: true, text: 'Importar' });
@@ -1719,6 +1743,7 @@ function dialogoImportar() {
   archivo.addEventListener('change', async () => {
     err.textContent = ''; resultado.replaceChildren(); importar.disabled = true;
     const f = archivo.files[0];
+    nombreArchivo.textContent = f ? f.name : 'Ningún archivo elegido';
     if (!f) return;
     if (f.size > 1024 * 1024) { err.textContent = 'El archivo supera 1 MB.'; return; }
     contenido = await f.arrayBuffer();
@@ -1735,7 +1760,10 @@ function dialogoImportar() {
   const d = dialogo('Importar órdenes desde una planilla', h('div', { class: 'stack' },
     h('p', { class: 'sub', text: 'Guarda la planilla de Excel como CSV con las columnas de la plantilla: una fila por producto; las filas con el mismo código forman una orden. Primero se revisa y nada se guarda hasta que confirmes.' }),
     h('a', { class: 'boton secundario', href: '/api/ordenes/plantilla.csv', download: 'plantilla-ordenes-kotoduo.csv' }, ic('descargar'), 'Descargar plantilla'),
-    h('div', {}, h('label', { for: 'imp-archivo', text: 'Archivo CSV (hasta 1 MB)' }), archivo), err, resultado),
+    h('div', {}, h('label', { for: 'imp-archivo', text: 'Archivo CSV (hasta 1 MB)' }),
+      h('div', { class: 'selector-archivo' }, archivo,
+        h('span', { class: 'boton secundario falso-boton', 'aria-hidden': 'true', onclick: () => archivo.click() }, ic('subir'), 'Elegir archivo'),
+        nombreArchivo)), err, resultado),
     [h('button', { type: 'button', text: 'Cancelar', onclick: () => d.close() }), importar]);
   d.classList.add('ancho');
   d.addEventListener('close', () => d.classList.remove('ancho'), { once: true });
@@ -2059,6 +2087,7 @@ async function vistaHoja(id) {
       tabla(['Cant.', 'Producto', 'Especificaciones'], o.lineas.map(l => h('tr', {}, h('td', { text: l.cantidad }), h('td', { text: l.producto }),
         h('td', { text: Object.entries(l.especificaciones).map(([k, v]) => `${k}: ${v}`).join(' · ') })))),
       h('h2', { text: 'Ruta de etapas' }),
+      !o.etapas.length ? h('p', { class: 'hoja-vacia', text: 'Aún sin etapas: la ruta se define en el sistema antes de empezar.' }) :
       tabla(['#', 'Etapa', 'Área', 'Responsable', 'Estado hoy', 'Buenas', 'Merma', 'Visto bueno'], o.etapas.map((e, i) => h('tr', {},
         h('td', { text: i + 1 }), h('td', {}, h('b', { text: e.actividad }),
           // En pantallas angostas el área y el responsable van bajo la etapa (sus columnas se ocultan).
@@ -2374,6 +2403,10 @@ function vistaPrivacidad() {
         h('span', {}, h('b', { text: 'Rectificación: ' }), 'corregir tu nombre, perfil o área.'),
         h('span', {}, h('b', { text: 'Supresión, oposición y bloqueo: ' }), 'desactivar tu cuenta. Los registros de producción en que participaste se conservan, porque son necesarios para la trazabilidad de los trabajos.')),
       h('p', { text: 'Cada exportación de datos queda en la bitácora de auditoría. Si tu solicitud no es atendida, puedes reclamar ante la Agencia de Protección de Datos Personales.' })),
+    bloque('Dónde se guardan',
+      lista('Los datos se alojan en Amazon Web Services (AWS), en la región us-east-1 (Virginia del Norte, Estados Unidos): es una transferencia internacional de datos.',
+        'AWS actúa como encargado del tratamiento: guarda y procesa los datos por cuenta del taller, según su acuerdo de tratamiento de datos.',
+        'La base de datos, el disco del servidor y los respaldos están cifrados (AES-256).')),
     bloque('Cómo se protegen',
       lista('Cada persona tiene su propia cuenta y solo ve y hace lo que su perfil permite.',
         'Los permisos se verifican en el servidor y otra vez en la base de datos.',

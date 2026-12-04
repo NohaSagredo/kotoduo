@@ -3,6 +3,17 @@
 El proyecto usa versiones semánticas `MAYOR.MENOR.PARCHE`:
 **MAYOR** cuando un cambio obliga a modificar datos o procedimientos existentes, **MENOR** cuando se agregan funciones compatibles y **PARCHE** para correcciones. La versión instalada se ve en `/api/salud` y en *Mi cuenta*.
 
+## 1.4.1 · 2026-12-04
+
+### Corregido (auditoría visual ampliada: 51 casos × 4 anchos, con estados vacíos, sin conexión, errores y todos los diálogos)
+- **Arte con fondo transparente** (p. ej. el grabado blanco de una placa de acrílico): era invisible sobre el fondo claro. Ahora se detecta al cargar y se muestra sobre un damero oscuro o claro según el arte, en la miniatura y en la vista en grande.
+- **Miniaturas de diseño**: el arte se ve completo; un letrero ancho ya no se recorta.
+- **Importar planilla**: selector de archivo propio; el texto del navegador («Sin archivos seleccionados») se cortaba en el teléfono. El nombre del archivo elegido se ve completo.
+- **Hoja de trabajo de una orden sin etapas**: un aviso en vez de una tabla vacía con solo encabezados.
+- **Editar ruta**: el texto de ayuda se montaba 3 px sobre el botón «Listo».
+- **Aviso de privacidad (Ley 21.719)**: nueva sección «Dónde se guardan» que informa el alojamiento en AWS us-east-1 (Estados Unidos, transferencia internacional), AWS como encargado del tratamiento y el cifrado de base, disco y respaldos. `docs/DESPLIEGUE_AWS.md` ya lo daba por informado.
+- **Títulos de sección con contador** («Sin diseño o con corrección pendiente 2»): el contador sigue a la última palabra en vez de quedar solo en otra línea.
+
 ## 1.4.0 · 2026-12-04
 
 ### Cambiado

@@ -609,7 +609,7 @@ button.activar { color: var(--ok); }
 .panel-pestanas { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }   /* la columna no crece con las pestañas: se desplazan (1.4.10) */
 .panel > .cols, .panel > .stack, .panel > .card { margin: 0; }
 .mini-boton { min-height: 36px; padding: 6px 12px; font-size: 13px; }
-.ayuda-edicion { margin: -4px 0 8px; }
+.ayuda-edicion { margin: 4px 0 8px; }   /* sin margen negativo: se montaba 3 px sobre «Listo» */
 .agregar-etapa { margin-top: 8px; padding: 16px; border-radius: var(--radio-md); background: var(--superficie-2); border: 1px dashed var(--linea-fuerte); }
 .publicar { justify-self: end; }
 
@@ -2227,3 +2227,22 @@ select { text-overflow: ellipsis; }
   .nav .corto { display: block; }
   .nav a { font-size: 10px; letter-spacing: -.01em; }
 }
+/* Miniaturas de diseño: el arte se ve completo (un letrero ancho no se recorta); el espacio sobrante queda en gris neutro. */
+.miniatura img { object-fit: contain; background: var(--superficie-3); }
+/* Arte transparente sobre damero (ver fondoSegunArte en app.js). */
+img.transparente.arte-claro { background: repeating-conic-gradient(#4a505a 0 25%, #5a616c 0 50%) 0 0 / 16px 16px; }
+img.transparente.arte-oscuro { background: repeating-conic-gradient(#e6e9ee 0 25%, #f6f7f9 0 50%) 0 0 / 16px 16px; }
+.hoja-vacia { margin: 4px 0 0; padding: 10px 12px; border: 1px dashed #cfd3da; border-radius: 4px; color: #4a4f5c; }
+/* Selector de archivo: ocupa el ancho y usa letra algo menor para que «Sin archivos seleccionados» no se corte. */
+input[type=file] { width: 100%; font-size: 13.5px; }
+input[type=file]::file-selector-button { margin-right: 8px; padding: 7px 10px; }
+/* Selector de archivo propio (importar planilla): botón visible + nombre que puede ocupar varias líneas. */
+.selector-archivo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px; border: 1px solid var(--linea); border-radius: var(--radio-sm); background: var(--superficie-2); }
+.selector-archivo .falso-boton { cursor: pointer; }
+.selector-archivo:focus-within .falso-boton { box-shadow: var(--anillo); }
+.archivo-nombre { min-width: 0; overflow-wrap: anywhere; font-size: 14px; color: var(--texto-2); }
+/* Título de sección con contador: el texto fluye y el contador sigue a la última palabra (con flex, un título
+   largo ocupaba toda la fila y dejaba el contador solo en la línea siguiente). */
+.titulo-seccion { display: block; }
+.titulo-seccion > .contador-sec { display: inline-grid; vertical-align: .15em; margin-left: 10px; }
+.titulo-seccion > small { display: inline-block; margin-left: 10px; vertical-align: .1em; }
