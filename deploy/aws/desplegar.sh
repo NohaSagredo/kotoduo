@@ -32,8 +32,9 @@ remoto() {
     instancia=$(salida Instancia)
     if [ "$1" = instalar ]; then
         # Solo instalar descarga código; los demás comandos usan la versión ya instalada.
+        # Una rama se toma de origin (la copia local queda atrás); una etiqueta o un commit, tal cual.
         comando="set -e; if [ ! -d /opt/kotoduo/.git ]; then git clone -q $REPO /opt/kotoduo; fi; cd /opt/kotoduo; \
-git fetch -q --tags --force origin; git checkout -q --detach ${REF:-main} 2>/dev/null || git checkout -q --detach origin/${REF:-main}; \
+git fetch -q --tags --force origin; git checkout -q --detach origin/${REF:-main} 2>/dev/null || git checkout -q --detach ${REF:-main}; \
 chmod +x deploy/aws/remoto.sh; deploy/aws/remoto.sh $*"
     else
         comando="set -e; cd /opt/kotoduo; deploy/aws/remoto.sh $*"
@@ -84,8 +85,9 @@ case "${1:-}" in
     auto) remoto auto-activar "${2:?usar 1 o 0}" ;;
     actualizar-ahora) remoto auto ;;
     estado)
-        aws cloudformation describe-stacks --stack-name "$PILA" --query 'Stacks[0].[StackStatus,Outputs]' --output table
-        aws rds describe-db-instances --db-instance-identifier kotoduo-bd --query 'DBInstances[0].DBInstanceStatus' --output text
+        echo "Pila: $(aws cloudformation describe-stacks --stack-name "$PILA" --query 'Stacks[0].StackStatus' --output text)"
+        aws cloudformation describe-stacks --stack-name "$PILA" --query 'Stacks[0].Outputs[].[OutputKey,OutputValue]' --output text
+        echo "Base de datos: $(aws rds describe-db-instances --db-instance-identifier kotoduo-bd --query 'DBInstances[0].DBInstanceStatus' --output text)"
         remoto estado
         ;;
     detener)
