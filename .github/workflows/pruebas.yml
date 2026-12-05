@@ -42,7 +42,9 @@ jobs:
 
   e2e:
     runs-on: ubuntu-24.04  # Playwright 1.52 aún no soporta 26.04
-    timeout-minutes: 20
+    # WebKit en los equipos de GitHub tarda 15 a 20 minutos (Chromium y Firefox, 3 a 5): con 20 de límite
+    # se cancelaba sin que fallara ninguna prueba, y sin CI en verde el servidor no instala la versión.
+    timeout-minutes: ${{ matrix.navegador == 'webkit' && 35 || 20 }}
     strategy:
       fail-fast: false
       matrix:
