@@ -3,6 +3,43 @@
 El proyecto usa versiones semánticas `MAYOR.MENOR.PARCHE`:
 **MAYOR** cuando un cambio obliga a modificar datos o procedimientos existentes, **MENOR** cuando se agregan funciones compatibles y **PARCHE** para correcciones. La versión instalada se ve en `/api/salud` y en *Mi cuenta*.
 
+## 1.5.0 · 2026-12-05
+
+### Nuevo
+- **Ingreso «Taller de noche»**: rediseño de la pantalla de ingreso, elegido entre cuatro maquetas.
+  - **Fondo:** la K del símbolo de Kotoduo se traza y una chispa la recorre con el color de la etapa en curso. En computador, la K y una luz tenue siguen al cursor.
+  - **Ruta de proceso animada:** una orden de ejemplo recorre Ventas → Diseño → Bordado → Terminaciones → Despacho, con su contador de prendas.
+  - **Piezas del pliego que se conservan:** cinta de servicios, marcas de corte, tarjeta troquelada con registro y franja de tres tintas, y barra de control de color.
+  - **Texto:** el titular tiene su subrayado a mano alzada y se agrega «¿Olvidaste tu contraseña? Pídela a administración».
+  - **Modos:** de noche es vidrio oscuro; de día, «papel de imprenta».
+  - **Sin canvas:** reemplaza la trama de semitono dibujada en canvas.
+- **Modo oscuro a elección**:
+  - La app sigue el modo claro u oscuro del sistema hasta que la persona elige con el botón **«Modo oscuro»**.
+  - El botón está en el pie del ingreso, en la barra junto a la hora y en la píldora de las páginas públicas. En el teléfono, el tema también se elige en *Mi cuenta*.
+  - La elección se guarda en el equipo y manda sobre la del sistema. En *Mi cuenta*, «Como el sistema» la deshace.
+  - El tema se aplica antes de la primera pintura con `static/tema.js`, sin abrir la CSP.
+- **Reloj del taller en todas las pantallas**:
+  - Muestra la hora de Temuco en formato de 24 h.
+  - Ubicación según la pantalla:
+    - **Computador:** en el menú lateral, con la fecha.
+    - **Teléfono:** en la barra superior, junto a la campana.
+    - **Ingreso:** en la píldora «Taller en línea».
+    - **Privacidad y accesibilidad sin sesión:** en una píldora.
+  - Un único temporizador, alineado al cambio de minuto, lo actualiza.
+  - No se anuncia cada minuto a los lectores de pantalla.
+  - No se imprime.
+
+### Corregido
+- **Subrayado a mano alzada**: en Chromium recientes se dibujaba cortado en dos tramos (`vector-effect` junto con `pathLength`). Ahora el grosor va en unidades del dibujo.
+- La hora del ingreso salía en formato de 12 h («04:57 p. m.»).
+
+### Pruebas
+- **CP-MEJ-22 y CP-MEJ-23:** casos de pytest para el tema previo a la pintura y para el reloj en la estructura fija.
+- **E2E CP-E2E-27:** la elección del tema manda y se recuerda.
+- **E2E CP-E2E-28:** el reloj se ve en todas las pantallas y no se imprime.
+- **E2E CP-ACC-05:** axe en modo oscuro.
+- **CP-ACC-03:** ahora comprueba que la K y la ruta se detienen con «Pausar animación».
+
 ## 1.4.2 · 2026-12-04
 ### Operación (sin cambios en la aplicación)
 - **`desplegar.sh demo-restablecer BORRAR-TODO`**: antes de una presentación deja la base de demostración como recién instalada (respaldo a S3, esquema recreado con las migraciones y demostración recargada). Exige la palabra de confirmación porque borra todos los datos.

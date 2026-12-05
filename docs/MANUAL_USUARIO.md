@@ -47,8 +47,12 @@ Guía para las personas que usan Kotoduo en el taller, ordenada por perfil. Cada
 - **Tu sesión dura un turno** (10 horas). Si ves "Tu sesión terminó. Ingresa nuevamente.", vuelve a ingresar.
 - **Cambiar tu contraseña:** toca tu nombre (abajo a la izquierda en el computador, o el círculo con tus iniciales arriba a la derecha en el teléfono) → **Mi cuenta** → **Cambiar contraseña**. La nueva debe tener al menos 10 caracteres. Al cambiarla se cierran tus otras sesiones abiertas.
 - **Salir:** en **Mi cuenta** → **Cerrar sesión**. Hazlo siempre en equipos compartidos.
+- **Hora del taller:** la hora de Temuco está siempre a la vista: en el ingreso («Taller en línea · 16:42»), en el menú lateral del computador (con la fecha) y en la barra superior del teléfono, junto a la campana.
+- **Modo claro u oscuro:** la app usa el modo de tu teléfono o computador. Para cambiarlo, toca **Modo oscuro** (en el pie del ingreso o junto a la hora en el menú) o elige **Claro**, **Oscuro** o **Como el sistema** en **Mi cuenta**. Tu elección queda guardada en ese equipo.
 - **Accesibilidad:** la app se puede usar solo con el teclado (el primer Tab muestra **Saltar al contenido**), con lector de pantalla, con la pantalla ampliada y en modo oscuro. El botón **Pausar animación** del ingreso detiene el movimiento en toda la app. El enlace **Accesibilidad** (bajo el botón Ingresar, o en **Mi cuenta**) explica qué se puede hacer y cómo avisar si algo no se puede usar.
 - **Tus datos personales:** el enlace **Aviso de privacidad** (bajo el botón Ingresar, o en **Mi cuenta**) explica qué datos guarda el sistema, para qué, por cuánto tiempo y cómo pedir una copia o su corrección. En **Mi cuenta** también se ve la versión instalada.
+
+<img src="capturas/21_acceso_escritorio_oscuro.png" alt="Ingreso en modo oscuro" width="420"> <img src="capturas/22_tablero_oscuro.png" alt="Tablero en modo oscuro, con la hora y el botón Modo oscuro en el menú" width="420">
 
 ### 2.1 Avisos
 
