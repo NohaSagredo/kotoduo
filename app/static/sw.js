@@ -8,7 +8,7 @@
  */
 const VERSION = '__VERSION__';
 const CACHE = 'kotoduo-' + VERSION;
-const BASE = ['/', '/static/styles.css', '/static/app.js', '/static/vendor/motion.js', '/static/icono.svg',
+const BASE = ['/', '/static/tema.js', '/static/styles.css', '/static/app.js', '/static/vendor/motion.js', '/static/icono.svg',
   '/static/manifest.webmanifest', '/static/marca/kotoduo-claro.svg', '/static/marca/kotoduo-oscuro.svg',
   '/static/fuentes/inter-latin.woff2', '/static/fuentes/montserrat-latin.woff2', '/static/iconos/icono-192.png'];
 
