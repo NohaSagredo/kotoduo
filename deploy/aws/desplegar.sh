@@ -5,6 +5,7 @@
 #   deploy/aws/desplegar.sh sitio NOMBRE       # nombre público que apunta a la IP fija (p. ej., kotoduo.duckdns.org)
 #   deploy/aws/desplegar.sh instalar [REF]     # instala o actualiza la versión REF de GitHub (por defecto, main)
 #   deploy/aws/desplegar.sh demo               # carga la base de demostración (solo con la base vacía)
+#   deploy/aws/desplegar.sh demo-restablecer BORRAR-TODO  # antes de presentar: respaldo y base de demostración desde cero
 #   deploy/aws/desplegar.sh acceso-rapido 1|0  # tarjetas de demostración en el ingreso (apagar después de presentar)
 #   deploy/aws/desplegar.sh respaldo|verificar # respaldo a S3 / prueba de restauración
 #   deploy/aws/desplegar.sh estado             # recursos, contenedores, salud y versión instalada
@@ -80,6 +81,7 @@ case "${1:-}" in
         ;;
     instalar) REF="${2:-main}" remoto instalar ;;
     demo) remoto demo ;;
+    demo-restablecer) remoto demo-restablecer "${2:-}" ;;
     acceso-rapido) remoto acceso-rapido "${2:?usar 1 o 0}" ;;
     respaldo|verificar) remoto "$1" ;;
     auto) remoto auto-activar "${2:?usar 1 o 0}" ;;

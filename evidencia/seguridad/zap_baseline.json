@@ -1,54 +1,56 @@
 {
-  "herramienta": "OWASP ZAP 2.17.0",
-  "modo": "zap-baseline (pasivo)",
-  "fecha": "Fri, 4 Dec 2026 01:26:06",
-  "objetivo": "Imagen Docker de Kotoduo 1.1.0 (http://127.0.0.1:8001)",
-  "fallos": 0,
-  "aprobados": 65,
-  "alertas": [
-    {
-      "id": "10027",
-      "alerta": "Information Disclosure - Suspicious Comments",
-      "riesgo": "Informational (Medium)",
-      "instancias": 1,
-      "urls": [
-        "http://127.0.0.1:8001/static/app.js"
-      ],
-      "evidencia": [
-        "idad en el cliente: todo dato se inserta con"
-      ]
-    },
-    {
-      "id": "10109",
-      "alerta": "Modern Web Application",
-      "riesgo": "Informational (Medium)",
-      "instancias": 2,
-      "urls": [
-        "http://127.0.0.1:8001",
-        "http://127.0.0.1:8001/"
-      ],
-      "evidencia": [
-        "<noscript>Kotoduo necesita JavaScript habilitado.</noscript>",
-        "<noscript>Kotoduo necesita JavaScript habilitado.</noscript>"
-      ]
-    },
-    {
-      "id": "10049",
-      "alerta": "Storable but Non-Cacheable Content",
-      "riesgo": "Informational (Medium)",
-      "instancias": 5,
-      "urls": [
-        "http://127.0.0.1:8001/robots.txt",
-        "http://127.0.0.1:8001/sitemap.xml",
-        "http://127.0.0.1:8001/static/fuentes/inter-latin.woff2",
-        "http://127.0.0.1:8001/static/fuentes/montserrat-latin.woff2",
-        "http://127.0.0.1:8001/static/icono.svg"
-      ],
-      "evidencia": [
-        "no-cache",
-        "no-cache",
-        "no-cache"
-      ]
-    }
-  ]
+ "herramienta": "OWASP ZAP 2.17.0",
+ "modo": "zap-baseline (pasivo)",
+ "fecha": "Sat, 5 Dec 2026 00:07:46",
+ "objetivo": "Kotoduo 1.4.2 (http://127.0.0.1:8000)",
+ "fallos": 0,
+ "aprobados": 65,
+ "alertas": [
+  {
+   "id": "10027",
+   "alerta": "Information Disclosure - Suspicious Comments",
+   "riesgo": "Informational (Medium)",
+   "instancias": 1,
+   "urls": [
+    "http://127.0.0.1:8000/static/app.js"
+   ],
+   "evidencia": [
+    "idad en el cliente: todo dato se inserta con"
+   ]
+  },
+  {
+   "id": "10109",
+   "alerta": "Modern Web Application",
+   "riesgo": "Informational (Medium)",
+   "instancias": 2,
+   "urls": [
+    "http://127.0.0.1:8000",
+    "http://127.0.0.1:8000/"
+   ],
+   "evidencia": [
+    "<noscript>Kotoduo necesita JavaScript habilitado.</noscript>",
+    "<noscript>Kotoduo necesita JavaScript habilitado.</noscript>"
+   ]
+  },
+  {
+   "id": "10049",
+   "alerta": "Storable but Non-Cacheable Content",
+   "riesgo": "Informational (Medium)",
+   "instancias": 5,
+   "urls": [
+    "http://127.0.0.1:8000/sitemap.xml",
+    "http://127.0.0.1:8000/static/fuentes/inter-latin.woff2",
+    "http://127.0.0.1:8000/static/fuentes/montserrat-latin.woff2",
+    "http://127.0.0.1:8000/static/styles.css",
+    "http://127.0.0.1:8000/static/vendor/motion.js"
+   ],
+   "evidencia": [
+    "no-cache",
+    "no-cache",
+    "no-cache",
+    "no-cache",
+    "no-cache"
+   ]
+  }
+ ]
 }

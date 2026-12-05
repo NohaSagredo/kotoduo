@@ -3,6 +3,12 @@
 El proyecto usa versiones semánticas `MAYOR.MENOR.PARCHE`:
 **MAYOR** cuando un cambio obliga a modificar datos o procedimientos existentes, **MENOR** cuando se agregan funciones compatibles y **PARCHE** para correcciones. La versión instalada se ve en `/api/salud` y en *Mi cuenta*.
 
+## 1.4.2 · 2026-12-04
+### Operación (sin cambios en la aplicación)
+- **`desplegar.sh demo-restablecer BORRAR-TODO`**: antes de una presentación deja la base de demostración como recién instalada (respaldo a S3, esquema recreado con las migraciones y demostración recargada). Exige la palabra de confirmación porque borra todos los datos.
+- **Plan de mantención y piloto al día con AWS**: instalación automática de versiones, respaldos en S3 y RDS, alarmas de CloudWatch, gasto mensual y la comparación del piloto ejecutada en la EC2.
+- Evidencia de seguridad renovada sobre esta versión: OWASP ZAP (0 fallos, 65 controles aprobados) y pip-audit (0 vulnerabilidades en 29 paquetes).
+
 ## 1.4.1 · 2026-12-04
 
 ### Corregido (auditoría visual ampliada: 51 casos × 4 anchos, con estados vacíos, sin conexión, errores y todos los diálogos)

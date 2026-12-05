@@ -14,7 +14,7 @@
 | HTTPS local (Caddy) | HSTS, redirección, cookie `Secure`, IP real | HTTP/2 con HSTS; 80 → 308; cookie `Secure`; `X-Forwarded-For` falsificado ignorado (tras corregir MEJ-01) | ✅ |
 | Indicadores tras etapas en paralelo (migración 008) | Mismas cifras con rutas secuenciales | 81,4 % a tiempo, 4,6 días, 2,5 % merma, 27 detenciones y Confección 15,5 h de espera: idénticas a 1.1.0 | ✅ |
 | Indicadores consistentes | Series de cada gráfico = cifras del resumen | entregas, merma y detenciones cuadran (CP-IND-02) | ✅ |
-| Dependencias | 0 vulnerabilidades conocidas | 0 en 27 paquetes (`pip-audit`), tras corregir AUD-07 | ✅ |
+| Dependencias | 0 vulnerabilidades conocidas | 0 en 29 paquetes (`pip-audit`), tras corregir AUD-07 | ✅ |
 | Escaneo OWASP ZAP | 0 fallos | 0 fallos, 65 controles aprobados, 3 avisos informativos | ✅ |
 
 Las cifras de rendimiento varían levemente entre ejecuciones; el valor vigente está en [REGISTRO_PRUEBAS.md](REGISTRO_PRUEBAS.md). Se midieron en un equipo de desarrollo con servidor y cliente en la misma máquina, sin latencia de red: sirven para detectar consultas lentas, **no** como capacidad garantizada del servidor de producción.

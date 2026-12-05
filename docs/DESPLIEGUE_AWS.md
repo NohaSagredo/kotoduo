@@ -61,9 +61,9 @@ deploy/aws/desplegar.sh demo                               # opcional: base de d
 | Respaldo inmediato / probar restauración | `deploy/aws/desplegar.sh respaldo` · `verificar` |
 | Ahorrar costos fuera de uso | `deploy/aws/desplegar.sh detener` · `iniciar` |
 | Acceso rápido para una presentación | `deploy/aws/desplegar.sh acceso-rapido 1` y **después** `acceso-rapido 0` |
-| Eliminar todo | `deploy/aws/desplegar.sh borrar` (la base deja una copia final; el bucket de respaldos se conserva) |
-
+| Dejar la demostración como recién instalada (antes de presentar) | `deploy/aws/desplegar.sh demo-restablecer BORRAR-TODO`: respalda en S3, **borra todos los datos** y recarga la demostración. Nunca con datos reales |
 | Actualización automática | `deploy/aws/desplegar.sh auto 1` / `auto 0` · forzarla ya: `actualizar-ahora` |
+| Eliminar todo | `deploy/aws/desplegar.sh borrar` (la base deja una copia final; el bucket de respaldos se conserva) |
 
 `instalar` aplica solo las migraciones que faltan (quedan registradas en `public.migraciones_aplicadas`).
 Antes de instalar en horario de trabajo, seguir `docs/PLAN_MANTENCION.md` (respaldo, validación de

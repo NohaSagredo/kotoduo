@@ -11,7 +11,7 @@ sin preguntarle a la encargada, sin que empeoren los plazos ni la merma.
 
 | Semana | Qué pasa | Quién |
 |---|---|---|
-| 0 | Instalación (`docs/IMPLEMENTACION.md`), HTTPS local (`scripts/https_local.sh`), cuentas y tipos de trabajo cargados; importación de las órdenes vigentes desde la planilla | Administración |
+| 0 | Sistema en AWS (`docs/DESPLIEGUE_AWS.md`) con acceso rápido apagado, cuentas y tipos de trabajo cargados; importación de las órdenes vigentes desde la planilla | Responsable técnico y administración |
 | 1–2 | **Línea base**: se trabaja como siempre (sin Kotoduo) y se anota a mano lo que dice la tabla de abajo | Encargada de producción |
 | 3–4 | **Piloto**: 2 o 3 operarios (idealmente de áreas distintas) y la coordinación trabajan con Kotoduo; las demás áreas siguen igual | Operarios del piloto y coordinación |
 | 5 | Comparación (`scripts/comparar_piloto.py`), encuesta y decisión | Dueños, coordinación |
@@ -51,15 +51,20 @@ fecha;cantidad
 
 ## Comparación
 
-Al cerrar el piloto, en el equipo donde está instalado:
+Al cerrar el piloto, en la EC2 (la base no es accesible desde fuera; se entra con
+`aws ssm start-session`), con los CSV de la línea base copiados en `/opt/kotoduo/piloto/`:
 
 ```bash
-DATABASE_URL="postgresql://kotoduo_app:<clave>@localhost:5432/kotoduo" \
-uv run python scripts/comparar_piloto.py \
+cd /opt/kotoduo
+docker compose --project-directory . -f deploy/aws/compose.yaml run --rm -T \
+  -v "$PWD/scripts:/srv/scripts:ro" -v "$PWD/piloto:/srv/piloto" \
+  api python scripts/comparar_piloto.py \
   --periodo "Semana 1:2027-01-04:2027-01-10" \
   --periodo "Semana 2:2027-01-11:2027-01-17" \
   --linea-base piloto/linea_base.csv --consultas piloto/consultas.csv > piloto/resultado.md
 ```
+
+En una instalación local basta con `DATABASE_URL="postgresql://kotoduo_app:<clave>@localhost:5432/kotoduo" uv run python scripts/comparar_piloto.py …`.
 
 El resultado es una tabla con la línea base, cada semana y el cambio de la última semana contra la
 línea base (✅ mejora / ⚠️ empeora). Las cifras del sistema se calculan igual que en la vista

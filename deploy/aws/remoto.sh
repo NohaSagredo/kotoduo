@@ -3,6 +3,7 @@
 #
 #   remoto.sh instalar        # .env desde SSM, migraciones pendientes en RDS, contenedores y respaldos
 #   remoto.sh demo            # carga la demostración y el historial sintético (solo base vacía)
+#   remoto.sh demo-restablecer BORRAR-TODO  # presentaciones: respaldo a S3, borra TODOS los datos y recarga la demostración
 #   remoto.sh acceso-rapido 1 # 1 = tarjetas de demostración en el ingreso; 0 = apagado
 #   remoto.sh respaldo        # pg_dump comprobado y copia a S3
 #   remoto.sh verificar       # restaura el último respaldo de S3 en una base temporal y cuenta órdenes
@@ -163,6 +164,19 @@ case "${1:-}" in
         "${COMPOSE[@]}" exec -T api python -m app.cli demo
         pg psql -v ON_ERROR_STOP=1 -q -f /bd/demo/historico.sql
         echo "$(ahora) demostración e historial sintético cargados"
+        ;;
+    demo-restablecer)
+        # Solo para presentaciones con datos de demostración: deja la base como recién instalada.
+        # Borra todos los datos, así que exige la palabra de confirmación y antes sube un respaldo a S3.
+        [ "${2:-}" = BORRAR-TODO ] || { echo "Borra TODOS los datos. Uso: remoto.sh demo-restablecer BORRAR-TODO"; exit 2; }
+        "$RAIZ/deploy/aws/remoto.sh" respaldo
+        "${COMPOSE[@]}" stop api
+        pg psql -v ON_ERROR_STOP=1 -q -c "DROP SCHEMA IF EXISTS kotoduo CASCADE" -c "TRUNCATE public.migraciones_aplicadas"
+        migrar
+        "${COMPOSE[@]}" up -d api
+        salud > /dev/null
+        "$RAIZ/deploy/aws/remoto.sh" demo
+        echo "$(ahora) base de demostración restablecida"
         ;;
     acceso-rapido)
         valor=${2:?usar 1 o 0}
