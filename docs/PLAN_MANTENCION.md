@@ -19,7 +19,7 @@ Este plan asegura que el sistema siga funcionando, seguro y útil para el taller
 | Rol | Quién | Responsabilidades |
 |---|---|---|
 | **Responsable técnico** | Desarrollador a cargo del sistema (inicialmente, el equipo que lo construyó) | Corregir fallas, revisar y aprobar actualizaciones de Dependabot, publicar versiones, revisar alertas de seguridad y de CloudWatch, administrar la cuenta de AWS, restauración trimestral. |
-| **Administración de Kotoduo** | Dueña del sistema | Crear y desactivar cuentas, atender solicitudes de datos personales, aprobar cambios que afecten la operación y el gasto mensual en AWS. |
+| **Administración de Kotoduo** | Dueña del sistema | Crear y desactivar cuentas, atender solicitudes de datos personales, custodiar la copia mensual de respaldos fuera de AWS, aprobar cambios que afecten la operación y el gasto mensual en AWS. |
 | **Usuaria clave** | Coordinación de producción | Reportar problemas y mejoras, validar cada versión nueva antes de usarla en el taller, revisar los indicadores. |
 | **Usuarios** | Ventas, diseño y operación | Reportar errores con la pantalla, la acción y la hora. |
 
@@ -41,12 +41,14 @@ Este plan asegura que el sistema siga funcionando, seguro y útil para el taller
 | **Cada cambio** | Pruebas automatizadas (143), E2E en Chromium, Firefox y WebKit, y construcción de la imagen Docker; no se instala nada en rojo | Automático | GitHub Actions | 0 (≈ 3 min de máquina) |
 | **Cada versión publicada** | Instalación nocturna (22:00) con respaldo previo, solo con CI en verde y con vuelta atrás si no responde | Automático | `remoto.sh auto` + cron en la EC2 | 0 |
 | **Diaria (21:00)** | Respaldo de la base de datos, comprobado y subido a S3 (retención de 30 días); RDS guarda además 7 días de recuperación a cualquier punto | Automático | `remoto.sh respaldo` + cron; RDS | 0 |
+| **Diaria** | Parches de seguridad del sistema operativo de la EC2 | Automático | `dnf-automatic` | 0 |
 | **Continua** | Alarmas: EC2 que falla sus controles (AWS la recupera sola), CPU sobre 80 %, menos de 2 GB libres en la base | Automático | CloudWatch | 0 |
 | **Diaria** | El sistema responde al abrir la jornada (`/api/salud`) | Coordinación | Navegador | 1 min |
 | **Semanal (lunes)** | Restauración automática del último respaldo de S3 en una base temporal | Automático | `remoto.sh verificar` | 0 |
 | **Semanal** | Revisar `desplegar.sh estado` (versión, respaldos, actualizaciones) y las solicitudes de Dependabot | Responsable técnico | GitHub, `desplegar.sh estado` | 20 min |
 | **Mensual** | Publicar las actualizaciones aprobadas (versión PARCHE) siguiendo la sección 6 | Responsable técnico | GitHub (etiqueta de versión) | 1 h |
 | **Mensual** | Revisar el gasto de AWS y que no haya recursos encendidos sin uso | Responsable técnico + administración | AWS Billing | 15 min |
+| **Mensual** | Guardar una copia del último respaldo fuera de AWS | Administración | Disco externo bajo llave | 10 min |
 | **Mensual** | Auditoría de dependencias | Responsable técnico | `uvx pip-audit -r requirements.txt` | 10 min |
 | **Mensual** | Revisar la bitácora (accesos fallidos, anulaciones, exportaciones de datos) | Administración | Administración → Bitácora | 20 min |
 | **Mensual** | Revisar los indicadores del taller con coordinación y recoger mejoras | Responsable técnico + coordinación | Vista Indicadores | 30 min |
@@ -101,7 +103,7 @@ Para una corrección urgente (S1) no se espera a la noche: `deploy/aws/desplegar
 |---|---|---|
 | Pérdida máxima de datos (RPO) | 24 horas | Respaldo automático diario a las 21:00 |
 | Tiempo máximo para volver a operar (RTO) | 2 horas | Restauración documentada y practicada cada trimestre |
-| Retención | 30 días en S3 + 7 días de recuperación a cualquier punto en RDS | Regla de ciclo de vida del bucket; `BackupRetentionPeriod: 7` |
+| Retención | 30 días en S3 + 7 días de recuperación a cualquier punto en RDS + copia mensual fuera de AWS | Regla de ciclo de vida del bucket; `BackupRetentionPeriod: 7`; disco externo bajo llave |
 | Verificación | Semanal automática; completa y cronometrada cada trimestre | `remoto.sh verificar` (restaura en una base temporal y cuenta órdenes) |
 
 Las tareas programadas las deja `desplegar.sh instalar` en `/etc/cron.d/kotoduo`, con la hora de Chile; no hay que configurarlas a mano. Los respaldos contienen datos personales: el bucket está cifrado (AES-256), con acceso público bloqueado, y la base y los discos de la EC2 también están cifrados.
@@ -147,6 +149,7 @@ Hechas en 1.2.0: importación desde la planilla, avisos, rutas modelo desde Admi
 | Administración y coordinación | ≈ 2 h al mes (bitácora, cuentas, indicadores, gasto de AWS) | Tiempo interno |
 | Infraestructura | EC2 `t3.small`, RDS `db.t3.micro`, 40 GB, IP fija y S3 en AWS | Del orden de USD 0,05 por hora encendido; cotizar instancias reservadas para el horario real del taller |
 | Respaldos | S3 (30 días) y copias automáticas de RDS (7 días) | Incluido en el costo anterior |
+| Copia fuera de AWS | Disco externo de 1 TB para la copia mensual | Compra única |
 | Herramientas | GitHub (repositorio, Actions, Dependabot), Docker, pip-audit, OWASP ZAP, pytest, Playwright | Gratuitas (código abierto o plan gratuito) |
 
 ## 11. Indicadores del mantenimiento
