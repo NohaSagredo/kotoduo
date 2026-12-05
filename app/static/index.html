@@ -3,8 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f1f4f5" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0b0d10" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f1f4f5">
   <meta name="color-scheme" content="light dark">
   <title>Kotoduo · Control de producción</title>
   <link rel="icon" href="/static/icono.svg" type="image/svg+xml">
@@ -12,6 +11,7 @@
   <link rel="apple-touch-icon" href="/static/iconos/apple-touch-icon.png">
   <link rel="preload" href="/static/fuentes/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/fuentes/montserrat-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/static/tema.js"></script>
   <link rel="stylesheet" href="/static/styles.css">
   <script src="/static/vendor/motion.js" defer></script>
   <script src="/static/app.js" defer></script>
@@ -22,12 +22,14 @@
   <header class="barra" id="barra" hidden>
     <a class="marca" href="#/inicio"><img class="marca-logo para-oscuro" src="/static/marca/kotoduo-oscuro.svg" alt="Kotoduo"><img class="marca-logo para-claro" src="/static/marca/kotoduo-claro.svg" alt=""><span class="marca-sub">Control de producción</span><span class="oculto">, ir al inicio</span></a>
     <nav class="nav" id="nav" aria-label="Secciones"></nav>
+    <div class="reloj-barra" id="reloj-barra"><p class="reloj-texto"><span class="oculto">Hora en Temuco: </span><time class="reloj" data-reloj="largo"></time></p></div>
     <div class="cuenta">
       <button type="button" class="quiet" id="btn-avisos" aria-haspopup="dialog" aria-label="Avisos"></button>
       <button type="button" class="quiet" id="btn-cuenta" aria-haspopup="dialog"></button>
     </div>
   </header>
   <div class="sin-red" id="sin-red" role="status" hidden>Sin conexión con el servidor del taller: lo que ves puede no estar al día.</div>
+  <div class="reloj-publico" id="reloj-publico" hidden><p class="reloj-texto"><span class="oculto">Hora en Temuco: </span><time class="reloj" data-reloj="corto"></time></p></div>
   <main id="vista" tabindex="-1"></main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <div class="oculto" id="anuncio-error" role="alert"></div>

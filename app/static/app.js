@@ -69,6 +69,14 @@ const ICONOS = {
   campana: ['M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9', 'M10.3 21a1.94 1.94 0 0 0 3.4 0'],
   subir: ['M12 15V3', 'm7 8 5-5 5 5', 'M5 21h14'],
   paralelo: ['M7 4v16', 'M17 4v16', 'M4 8h6', 'M14 16h6'],
+  luna: ['M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z'],
+  sol: ['M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0', 'M12 2v2', 'M12 20v2', 'm4.9 4.9 1.4 1.4', 'm17.7 17.7 1.4 1.4', 'M2 12h2', 'M20 12h2', 'm4.9 19.1 1.4-1.4', 'm17.7 6.3 1.4-1.4'],
+  pantalla: ['M3 4h18v12H3z', 'M8 20h8', 'M12 16v4'],
+  pedido: ['M9 3h6v3H9z', 'M8 4.5H5V21h14V4.5h-3', 'M8.5 11h7', 'M8.5 15h5'],
+  pluma: ['m12 19 7-7 3 3-7 7z', 'm18 13-1.5-7.5L2 2l3.5 14.5L13 18z', 'M13 11a2 2 0 1 1-4 0 2 2 0 0 1 4 0'],
+  polera: ['M8 3 3 6l2 4 2-1v12h10V9l2 1 2-4-5-3c-.6 1.6-2.1 2.6-4 2.6S8.6 4.6 8 3z'],
+  camion: ['M3 7h11v9H3z', 'M14 10h4l3 3v3h-7', 'M8.6 18a1.6 1.6 0 1 1-3.2 0 1.6 1.6 0 0 1 3.2 0', 'M18.6 18a1.6 1.6 0 1 1-3.2 0 1.6 1.6 0 0 1 3.2 0'],
+  ruta: ['M7.5 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0', 'M21.5 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0', 'M7.5 12h9'],
   sinred: ['m2 2 20 20', 'M8.5 16.5a5 5 0 0 1 7 0', 'M5 12.9a10 10 0 0 1 5.2-2.8', 'M19 12.9a10 10 0 0 0-2.3-1.6', 'M12 20h.01'],
 };
 function ic(nombre, clase = '') {
@@ -86,8 +94,6 @@ function svg(tag, attrs = {}, ...hijos) {
   hijos.flat().forEach(c => c && el.append(c));
   return el;
 }
-/* Logo oficial de Kotoduo (app/static/marca): versión para fondo oscuro o claro. */
-const logo = (fondo = 'oscuro') => h('img', { class: 'logo-marca', src: `/static/marca/kotoduo-${fondo}.svg`, alt: 'Kotoduo' });
 // ------------------------------------------------------------------ movimiento (Motion)
 /* Motion (motion.dev, MIT, incluida en /static/vendor) da física de resorte a las transiciones.
    Si no cargó o la persona pidió reducir el movimiento, la app funciona igual, sin animar. */
@@ -108,7 +114,7 @@ if (!sinMovimiento()) document.documentElement.classList.add('con-motion');
 /* Entrada de pantalla: bloques y tarjetas llegan en cascada; las barras de avance se llenan. */
 function animarEntrada(vista) {
   const seccion = vista.firstElementChild;
-  // El ingreso tiene su propia coreografía (CSS y trama en canvas).
+  // El ingreso tiene su propia coreografía (CSS: la K se traza y la ruta avanza).
   if (!seccion || sinMovimiento() || seccion.classList.contains('ingreso')) return;
   const { stagger } = window.Motion;
   mover([...seccion.children], { opacity: [0, 1], y: [14, 0] }, { ...RESORTE_SUAVE, delay: stagger(0.045) });
@@ -132,155 +138,117 @@ function animarEntrada(vista) {
 /* Una tarjeta de trabajo que se completa o se toma sale de la lista antes de redibujar. */
 const despedirTarjeta = (boton) => mover(boton?.closest('.trabajo'), { opacity: 0, y: -14, scale: 0.96 }, { duration: 0.26, ease: [0.4, 0, 1, 1] });
 
-/* Ingreso «pliego en calma»: una "k" gigante en trama de semitono, en azul tenue y de bajo contraste,
-   dibujada en canvas. Se imprime una sola vez (≈ 1 s, de izquierda a derecha) y queda quieta; el
-   puntero solo agranda con suavidad los puntos cercanos. Sin destellos, sin colores saturados y sin
-   movimiento continuo (seguro para epilepsia fotosensible, WCAG 2.3.1): el bucle de dibujo se detiene
-   cuando no hay nada que animar. Con «reducir movimiento» o «Pausar animación» es una imagen fija. */
-function tramaIngreso(escena) {
-  const lienzo = escena.querySelector('.trama');
-  const ctx = lienzo && lienzo.getContext('2d');
-  const nada = { terminar: () => Promise.resolve() };
-  if (!ctx) return nada;
-  const raiz = document.documentElement;
-  const reducir = matchMedia('(prefers-reduced-motion: reduce)');
-  const quieto = () => reducir.matches || raiz.classList.contains('quieto');
-  const fin = new AbortController();
-  const glifo = document.createElement('canvas');
-  const cursor = { x: -1e4, y: -1e4, f: 0 };      // f: presencia del puntero (sube al mover, se apaga en reposo)
-  const IMPRESION = 1.1;                           // segundos que tarda en imprimirse la "k"
-  let W = 0, H = 0, paso = 11, puntos = new Float32Array(0), listo = false;
-  let t0 = 0, ultimoMov = -1e9, ultimoCuadro = 0, carga = 0, raf = 0;
+/* Ingreso «Taller de noche»: la K del símbolo de Kotoduo (marca/simbolo.svg) se traza de fondo y una
+   chispa la recorre con el color de la etapa que muestra la ruta de proceso. Todo es decorativo
+   (aria-hidden), sin destellos (WCAG 2.3.1) y se detiene con «Pausar animación» o con «reducir movimiento». */
+const K_LETRA = 'M52.67,37.6c.35.18.73.26,1.14.23.4-.03.67-.11.8-.23l6.91-6.89.89.88-10.27,10.24c-.69.69-1.67,1.08-2.95,1.18-.69.04-1.34-.02-1.95-.18-.62-.16-1.39-.45-2.32-.86-.45-.19-1.42-.86-2.91-2-2.11-1.64-3.74-1.89-4.88-.75l3.85,6.67c.8,1.4,1.15,2.82,1.04,4.26-.05.64-.16,1.19-.34,1.66-.17.47-.46.9-.84,1.28l-9.81,9.78-.89-.88,6.46-6.43c.17-.17.26-.5.25-.97,0-.48-.09-.79-.25-.95L18.57,20.72c-.8-1.4-1.15-2.82-1.04-4.26.05-.64.16-1.19.34-1.66.18-.47.46-.9.84-1.28L31.88.29l.88.88-9.82,9.88c-.17.17-.26.5-.25.97,0,.48.09.8.25.96l12.89,23.66c.56-.56.9-.97,1.03-1.23.13-.26.14-.74.04-1.44-.06-.36-.25-.85-.55-1.45-.09-.18-.24-.46-.45-.83-.48-1.12-.73-2.25-.73-3.37,0-1.33.38-2.39,1.16-3.16l9.81-9.78.89.88-6.46,6.43c-.17.17-.25.46-.23.87.02.41.1.76.22,1.06l2.36,5.83c.27.7.33,1.3.2,1.81-.09.3-.45.99-1.1,2.06.85-.53,1.54-.83,2.07-.9.53-.07,1.07.04,1.63.34l6.94,3.83Z';
+const K_FACETA = 'M19.9,11L30.41.49c.65-.65,1.7-.65,2.35,0l29.92,29.92c.65.65.65,1.7,0,2.35l-21.24,21.24c-.65.65-1.7.65-2.35,0L19.9,13.34c-.65-.65-.65-1.7,0-2.35Z';
+function marcaK() {
+  const trazo = (clase, d, largo) => svg('path', largo ? { class: clase, d, pathLength: 100 } : { class: clase, d });
+  return svg('svg', { class: 'marca-k', viewBox: '-6 -6 75.16 75.16', 'data-etapa': '2', 'aria-hidden': 'true', focusable: 'false' },
+    svg('defs', {}, svg('linearGradient', { id: 'k-degradado', x1: 0, y1: 1, x2: 1, y2: 0 },
+      svg('stop', { offset: 0, 'stop-color': '#5ba8d4' }), svg('stop', { offset: 0.55, 'stop-color': '#36dbe1' }),
+      svg('stop', { offset: 1, 'stop-color': '#9af2f5' }))),
+    trazo('guia', 'M31.58 -5 68.16 31.58 31.58 68.16 -5 31.58Z'),
+    trazo('faceta', K_FACETA),
+    trazo('rombo', 'M31.58 0.6 62.56 31.58 31.58 62.56 0.6 31.58Z', true),
+    trazo('silueta', K_LETRA), trazo('letra', K_LETRA, true), trazo('estela', K_LETRA, true), trazo('chispa', K_LETRA, true));
+}
 
-  function construir() {
-    const r = lienzo.getBoundingClientRect();
-    W = Math.max(1, Math.round(r.width)); H = Math.max(1, Math.round(r.height));
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    lienzo.width = Math.round(W * dpr); lienzo.height = Math.round(H * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const angosto = W <= 860;
-    paso = angosto ? 9 : 11;
-    // La "k" en un lienzo auxiliar a escala 1: su opacidad da el tono de cada punto.
-    glifo.width = W; glifo.height = H;
-    const g = glifo.getContext('2d', { willReadFrequently: true });
-    const tam = angosto ? Math.min(W * 1.1, 470) : Math.min(H * 1.15, W * 0.64);
-    g.clearRect(0, 0, W, H);
-    g.font = `800 ${Math.round(tam)}px Montserrat, sans-serif`;
-    g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = '#000';
-    g.fillText('k', angosto ? W * 0.8 : W * 0.44, angosto ? Math.min(H, tam * 0.84) : H * 0.93);
-    const px = g.getImageData(0, 0, W, H).data;
-    // Detrás del texto la trama se atenúa aún más.
-    const despejes = [...escena.querySelectorAll('[data-despejar]')].map(el => {
-      const q = el.getBoundingClientRect();
-      return [q.left - r.left - 10, q.top - r.top - 8, q.right - r.left + 10, q.bottom - r.top + 8];
+/* En computador (puntero fino), la K y una luz tenue siguen al cursor con suavidad. Las posiciones se
+   escriben con style.setProperty (CSSOM), que la CSP permite. Se suelta sola al salir del ingreso. */
+function seguirCursor(marca, luz) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !matchMedia('(pointer: fine)').matches) return;
+  const quieto = () => document.documentElement.classList.contains('quieto');
+  let objX = 0, objY = 0, x = 0, y = 0, lx = innerWidth / 2, ly = innerHeight / 2, mx = lx, my = ly, andando = false;
+  const cuadro = () => {
+    if (quieto() || !marca.isConnected) { andando = false; return; }
+    x += (objX - x) * 0.07; y += (objY - y) * 0.07;
+    lx += (mx - lx) * 0.12; ly += (my - ly) * 0.12;
+    marca.style.setProperty('--px', (x * 44).toFixed(2) + 'px');
+    marca.style.setProperty('--py', (y * 32).toFixed(2) + 'px');
+    marca.style.setProperty('--pr', (x * 3).toFixed(3) + 'deg');
+    luz.style.setProperty('--lx', lx.toFixed(1) + 'px'); luz.style.setProperty('--ly', ly.toFixed(1) + 'px');
+    const quieta = Math.abs(objX - x) < 0.0005 && Math.abs(objY - y) < 0.0005 && Math.abs(mx - lx) < 0.3 && Math.abs(my - ly) < 0.3;
+    if (quieta) andando = false; else requestAnimationFrame(cuadro);
+  };
+  const despertar = () => { if (!andando && !quieto()) { andando = true; requestAnimationFrame(cuadro); } };
+  const soltar = () => { removeEventListener('pointermove', alMover); document.documentElement.removeEventListener('pointerleave', alSalir); };
+  function alMover(e) {
+    if (!marca.isConnected) { soltar(); return; }
+    mx = e.clientX; my = e.clientY; objX = e.clientX / innerWidth - 0.5; objY = e.clientY / innerHeight - 0.5;
+    luz.classList.add('activa'); despertar();
+  }
+  function alSalir() {
+    if (!marca.isConnected) { soltar(); return; }
+    objX = 0; objY = 0; luz.classList.remove('activa'); despertar();
+  }
+  addEventListener('pointermove', alMover, { passive: true });
+  document.documentElement.addEventListener('pointerleave', alSalir);
+}
+
+/* Ruta de proceso del ingreso: una ficha recorre las cinco etapas de un trabajo de ejemplo y vuelve a
+   empezar. Las etapas se leen como lista; el texto que cambia es decorativo (no se anuncia). Un solo
+   temporizador que no avanza en pausa, con la pestaña oculta ni tras salir del ingreso. */
+function rutaProceso(marca) {
+  const TOTAL = 60, MS_POR_PRENDA = 75;
+  const pasos = [
+    ['Ventas', 'Toma el pedido', 'pedido', 'toma el pedido de 60 poleras con logo bordado.', 2600],
+    ['Diseño', 'Arte aprobado', 'pluma', 'prepara el arte y el cliente lo aprueba.', 2800],
+    ['Bordado', 'Producción', 'polera', '', TOTAL * MS_POR_PRENDA + 900],
+    ['Terminaciones', 'Revisión y empaque', 'cubo', 'revisa cada polera, la dobla y la empaca.', 2800],
+    ['Despacho', 'Entrega', 'camion', 'listo para entregar al cliente.', 3600],
+  ];
+  const ficha = h('span', { class: 'rp-ficha', 'aria-hidden': 'true' }, ic('polera'), h('span', { class: 'rp-ficha-txt', text: 'OT-0101' }));
+  const etapas = pasos.map(([titulo, detalle, icono]) =>
+    h('li', {}, h('span', { class: 'rp-nodo', 'aria-hidden': 'true' }, ic(icono)), h('b', { text: titulo }), h('small', { text: detalle })));
+  const pista = h('div', { class: 'rp-pista' }, h('div', { class: 'rp-via', 'aria-hidden': 'true' }, h('i')), ficha, h('ol', { class: 'rp-etapas' }, etapas));
+  const texto = h('p');
+  const barra = h('i');
+  const medidor = h('div', { class: 'rp-medidor' }, barra);
+  const el = h('section', { class: 'ruta-proceso', 'aria-labelledby': 'ruta-titulo' },
+    h('div', { class: 'rp-barra' }, h('h2', { id: 'ruta-titulo' }, ic('ruta'), 'Así avanza cada trabajo'),
+      h('span', { class: 'rp-ot', 'aria-hidden': 'true', text: 'OT-2026-0101 · 60 poleras' })),
+    pista, h('div', { class: 'rp-estado', 'aria-hidden': 'true' }, texto, medidor));
+
+  let paso = 2, transcurrido = 35 * MS_POR_PRENDA;
+  const resaltar = () => { texto.classList.remove('cambia'); void texto.offsetWidth; texto.classList.add('cambia'); };
+  const contar = () => {
+    const buenas = Math.min(TOTAL, Math.floor(transcurrido / MS_POR_PRENDA));
+    texto.replaceChildren(h('b', { text: 'Bordado:' }), ` ${buenas} de ${TOTAL} poleras buenas.`);
+    barra.style.width = (buenas / TOTAL * 100).toFixed(1) + '%';
+  };
+  const pintar = (k) => {
+    pista.style.setProperty('--k', String(k));
+    marca.dataset.etapa = String(k);
+    etapas.forEach((li, j) => {
+      li.classList.toggle('hecha', j < k);
+      li.classList.toggle('actual', j === k && k < 4);
+      li.classList.toggle('entregada', j === 4 && k === 4);
     });
-    const lista = [];
-    const fila = paso * 0.866;                        // trama escalonada, como un semitono real
-    for (let j = 0, y = paso / 2; y < H + paso; j++, y += fila) {
-      for (let x = (j % 2) * paso / 2; x < W + paso; x += paso) {
-        const xi = Math.min(W - 1, Math.round(x)), yi = Math.min(H - 1, Math.round(y));
-        const a = px[(yi * W + xi) * 4 + 3] / 255;
-        // Degradado de semitono: puntos más llenos abajo a la izquierda.
-        const sombra = 0.3 + 0.62 * Math.min(1, Math.max(0, (y / H) * 0.75 + (1 - x / W) * 0.45));
-        let d = 1;
-        for (const [l, t, rr, b] of despejes) {
-          const dx = Math.max(l - x, 0, x - rr), dy = Math.max(t - y, 0, y - b);
-          d = Math.min(d, Math.min(1, Math.hypot(dx, dy) / 40));
-        }
-        lista.push(x, y, a * sombra, d);
-      }
-    }
-    puntos = Float32Array.from(lista);
-    listo = true;
-  }
-
-  // ¿Queda algo que animar? (impresión inicial, puntero activo o carga al ingresar)
-  const animando = (ahora) => !quieto() && ((ahora - t0) / 1000 < IMPRESION + 0.2 || cursor.f > 0.01 || ahora - ultimoMov < 1400 || (carga > 0 && carga < 1));
-
-  function dibujar(ahora) {
-    const fijo = quieto();
-    const dt = Math.min(0.05, Math.max(0.001, (ahora - (ultimoCuadro || ahora)) / 1000)) || 1 / 60;
-    ultimoCuadro = ahora;
-    const intro = fijo ? 1 : Math.min(1, (ahora - t0) / 1000 / IMPRESION);
-    const barrido = (1 - Math.pow(1 - intro, 3)) * (W + 260) - 130;
-    if (fijo) cursor.f = 0;
-    else cursor.f += ((ahora - ultimoMov < 1400 ? 1 : 0) - cursor.f) * Math.min(1, dt * 4);
-    const maxR = paso * 0.5;
-    const R = W <= 860 ? 110 : 150, R2 = R * R;
-    const pK = new Path2D(), pD = new Path2D(), pH = new Path2D();
-    const circulo = (p, x, y, r) => { p.moveTo(x + r, y); p.arc(x, y, r, 0, 6.2832); };
-    for (let i = 0; i < puntos.length; i += 4) {
-      const x = puntos[i];
-      if (x > barrido) continue;
-      const y = puntos[i + 1], d = puntos[i + 3];
-      let tono = puntos[i + 2], halo = 0;
-      if (cursor.f > 0.01) {
-        const dx = x - cursor.x, dy = y - cursor.y, q = dx * dx + dy * dy;
-        if (q < R2) { const f = 1 - Math.sqrt(q) / R; halo = f * f * cursor.f; }
-      }
-      const entrada = Math.min(1, (barrido - x) / 140);
-      if (tono > 0.01) {
-        tono = Math.min(1, tono * (1 + halo * 0.45) + carga * 0.3 * tono);
-        const r = maxR * Math.sqrt(tono) * entrada;                 // área del punto proporcional al tono
-        if (r < 0.35) continue;
-        if (d < 0.55) circulo(pD, x, y, r * (0.72 + 0.28 * d));
-        else circulo(pK, x, y, r);
-      } else if (halo > 0.06) {
-        const r = maxR * 0.3 * Math.sqrt(halo) * d;                 // el puntero deja ver la trama del pliego
-        if (r > 0.35) circulo(pH, x, y, r);
-      }
-    }
-    // Azules de bajo contraste sobre el pliego (≈ 1,6:1): se lee como textura, no como patrón intenso.
-    ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = 'rgba(86, 156, 222, .16)'; ctx.fill(pH);
-    ctx.fillStyle = 'rgba(86, 156, 222, .12)'; ctx.fill(pD);
-    ctx.fillStyle = 'rgba(96, 166, 230, .34)'; ctx.fill(pK);
-  }
-
-  const vivo = () => {
-    if (lienzo.isConnected) return true;
-    fin.abort(); ro.disconnect(); mo.disconnect(); cancelAnimationFrame(raf);
-    return false;
+    ficha.classList.toggle('lista', k === 4);
+    medidor.hidden = k !== 2;
+    resaltar();
+    if (k === 2) contar(); else texto.replaceChildren(h('b', { text: pasos[k][0] + ':' }), ' ' + pasos[k][3]);
   };
-  const bucle = (ahora) => {
-    raf = 0;
-    if (!vivo() || !listo) return;
-    dibujar(ahora);
-    if (animando(ahora) && !document.hidden) raf = requestAnimationFrame(bucle);
-  };
-  const arrancar = () => { if (!raf && vivo()) raf = requestAnimationFrame(bucle); };
-
-  const ro = new ResizeObserver(() => { if (vivo()) { construir(); arrancar(); } });
-  const mo = new MutationObserver(() => { ultimoCuadro = 0; arrancar(); });
-  mo.observe(raiz, { attributes: true, attributeFilter: ['class'] });
-  reducir.addEventListener('change', arrancar, { signal: fin.signal });
-  document.addEventListener('visibilitychange', () => { ultimoCuadro = 0; arrancar(); }, { signal: fin.signal });
-  escena.addEventListener('pointermove', (ev) => {
-    if (quieto()) return;
-    const r = lienzo.getBoundingClientRect();
-    cursor.x = ev.clientX - r.left; cursor.y = ev.clientY - r.top; ultimoMov = performance.now();
-    arrancar();
-  }, { signal: fin.signal });
-  escena.addEventListener('pointerleave', () => { ultimoMov = -1e9; }, { signal: fin.signal });
-
-  // La "k" usa Montserrat: se dibuja cuando la fuente está lista (o con la de respaldo si no carga).
-  const fuente = document.fonts ? document.fonts.load('800 100px Montserrat').catch(() => {}) : Promise.resolve();
-  Promise.race([fuente, new Promise(r => setTimeout(r, 900))]).then(() => {
-    if (!vivo()) return;
-    construir(); ro.observe(lienzo); t0 = performance.now(); arrancar();
-  });
-
-  return {
-    // Al ingresar, los puntos se llenan un poco (sin cambio de color ni destello).
-    terminar() {
-      if (quieto() || !listo) return Promise.resolve();
-      return new Promise(res => {
-        const ini = performance.now();
-        const cargar = (a) => { carga = Math.min(1, (a - ini) / 420); arrancar(); if (carga < 1 && lienzo.isConnected) requestAnimationFrame(cargar); else res(); };
-        requestAnimationFrame(cargar);
-      });
-    },
-  };
+  pintar(paso);
+  const quieto = () => document.documentElement.classList.contains('quieto') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let visto = false, esperas = 0;
+  const id = setInterval(() => {
+    if (el.isConnected) visto = true;
+    else { if (visto || ++esperas > 100) clearInterval(id); return; }   // salió del ingreso (o nunca llegó)
+    if (quieto() || document.hidden) return;
+    transcurrido += 100;
+    if (paso === 2) contar();
+    if (transcurrido < pasos[paso][4]) return;
+    transcurrido = 0;
+    paso = (paso + 1) % pasos.length;
+    if (paso === 0) {               // vuelve al inicio sin recorrer la pista hacia atrás
+      pista.classList.add('salto'); pintar(0); void pista.offsetWidth;
+      setTimeout(() => pista.classList.remove('salto'), 600);
+    } else pintar(paso);
+  }, 100);
+  return el;
 }
 
 /* Ceja del pliego sobre el título de cada pantalla: marca de registro y rótulo con la fecha.
@@ -292,13 +260,33 @@ function cejaVista(vista) {
   h1.before(h('p', { class: 'ceja-vista', 'aria-hidden': 'true' }, h('i'), `Control de producción · ${fecha}`));
 }
 
-/* Hora del taller (Temuco), para la ceja del ingreso. Se detiene sola al salir de la vista. */
-function relojTaller() {
-  const el = h('span', { class: 'reloj' });
-  const pintar = () => { el.textContent = new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Santiago' }); };
-  pintar();
-  const id = setInterval(() => { if (!el.isConnected) clearInterval(id); else pintar(); }, 15000);
-  return el;
+/* Reloj del taller (hora de Temuco), visible en todas las pantallas: en la barra, en el ingreso y en la
+   píldora de las páginas públicas. Un único temporizador, alineado al cambio de minuto, pinta cada
+   <time data-reloj>. No es una región viva: se lee al llegar a él, sin anunciarse cada minuto. */
+const ZONA_TALLER = 'America/Santiago';
+function pintarReloj(t, ahora = new Date()) {
+  const hora = ahora.toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: ZONA_TALLER });
+  t.dateTime = ahora.toLocaleString('sv-SE', { timeZone: ZONA_TALLER, hour12: false }).replace(' ', 'T').slice(0, 16);
+  if (t.dataset.reloj !== 'largo') { t.textContent = hora; return; }
+  const fecha = ahora.toLocaleDateString('es-CL', { weekday: 'short', day: 'numeric', month: 'short', timeZone: ZONA_TALLER }).replace(/[.,]/g, '');
+  t.replaceChildren(h('span', { class: 'reloj-fecha', text: fecha }), h('span', { class: 'reloj-hora', text: hora }));
+}
+const pintarRelojes = () => { const ahora = new Date(); document.querySelectorAll('time[data-reloj]').forEach(t => pintarReloj(t, ahora)); };
+/* formato: 'corto' (16:42) o 'largo' (sáb 5 dic · 16:42). */
+function reloj(formato = 'corto') {
+  const t = h('time', { class: 'reloj', 'data-reloj': formato });
+  pintarReloj(t);
+  return t;
+}
+function iniciarReloj() {
+  let id = null;
+  const programar = () => {
+    clearTimeout(id);
+    id = setTimeout(() => { pintarRelojes(); programar(); }, 60000 - (Date.now() % 60000) + 40);
+  };
+  pintarRelojes(); programar();
+  // Al volver a la pestaña (o despertar el equipo) se corrige de inmediato.
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { pintarRelojes(); programar(); } });
 }
 
 /* Marcador a mano alzada bajo una palabra clave (como el titular de kotoduo.cl). Es CSS puro:
@@ -333,7 +321,7 @@ function marcarError(err, mensaje, campo) {
   campo.focus();
 }
 
-/* Pausar animaciones (WCAG 2.2.2): la cinta y la trama del ingreso se mueven más de 5 s.
+/* Pausar animaciones (WCAG 2.2.2): la cinta, la K trazada y la ruta del ingreso se mueven más de 5 s.
  * El botón las detiene en toda la app y la elección queda guardada en este equipo. Con «reducir
  * movimiento» del sistema no se mueven desde el principio. */
 const QUIETO = 'kotoduo-sin-movimiento';
@@ -352,6 +340,41 @@ function botonPausarMovimiento() {
   };
   pintar();
   return b;
+}
+
+/* Modo oscuro: la app sigue al sistema hasta que la persona elige; su elección (tema.js) manda sobre la
+ * del sistema y queda guardada en este equipo. El botón es un interruptor (aria-pressed) con nombre fijo. */
+const temaActual = () => window.kotoduoTema?.actual() || 'claro';
+function pintarBotonTema(b) {
+  const oscuro = temaActual() === 'oscuro';
+  b.setAttribute('aria-pressed', String(oscuro));
+  b.replaceChildren(ic(oscuro ? 'luna' : 'sol'), h('span', { class: b.classList.contains('compacto') ? 'oculto' : null, text: 'Modo oscuro' }));
+}
+function botonTema({ compacto = false, clase = '' } = {}) {
+  const b = h('button', { type: 'button', class: `boton-tema ${compacto ? 'compacto' : ''} ${clase}`.trim(), 'data-boton-tema': '',
+    title: compacto ? 'Modo oscuro' : null });
+  b.onclick = () => window.kotoduoTema?.elegir(temaActual() === 'oscuro' ? 'claro' : 'oscuro');
+  pintarBotonTema(b);
+  return b;
+}
+/* «Mi cuenta»: además del interruptor, se puede volver a seguir el tema del sistema. */
+function selectorTema() {
+  const opciones = [[null, 'Como el sistema', 'pantalla'], ['claro', 'Claro', 'sol'], ['oscuro', 'Oscuro', 'luna']];
+  const grupo = h('div', { class: 'segmentado selector-tema', role: 'group', 'aria-labelledby': 'tema-titulo' });
+  const pintar = () => {
+    const elegido = window.kotoduoTema?.elegido() || null;
+    [...grupo.children].forEach((b, i) => b.setAttribute('aria-pressed', String(opciones[i][0] === elegido)));
+  };
+  grupo.append(...opciones.map(([valor, texto, icono]) =>
+    h('button', { type: 'button', class: 'segmento', onclick: () => { window.kotoduoTema?.elegir(valor); pintar(); } }, ic(icono), texto)));
+  pintar();
+  return h('div', {}, h('p', { class: 'etiqueta', id: 'tema-titulo', text: 'Tema de la pantalla' }), grupo);
+}
+/* Botones de tema fijos de la página (barra y píldora pública) y sincronía de todos al cambiar. */
+function prepararTema() {
+  $('#reloj-barra').append(botonTema({ compacto: true }));
+  $('#reloj-publico').append(botonTema({ compacto: true }));
+  window.kotoduoTema?.alCambiar(() => document.querySelectorAll('[data-boton-tema]').forEach(pintarBotonTema));
 }
 
 const cintaServicios = () => h('div', { class: 'cinta', 'aria-hidden': 'true' },
@@ -702,6 +725,7 @@ function dialogoCuenta() {
     h('p', { class: 'sub' }, yo.nombre, ' · ', ROLES[yo.rol], ' · usuario ', h('b', { text: yo.identificador })),
     h('p', { class: 'muted' }, h('a', { href: '#/privacidad', onclick: () => d.close(), text: 'Aviso de privacidad y tus derechos' }), ' · ',
       h('a', { href: '#/accesibilidad', onclick: () => d.close(), text: 'Accesibilidad' }), ' · ', version),
+    selectorTema(),
     h('div', {}, h('label', { for: 'pw-actual', text: 'Contraseña actual' }), actual),
     h('div', {}, h('label', { for: 'pw-nueva', text: 'Nueva contraseña (mínimo 10 caracteres)' }), nueva, err),
   ), [
@@ -801,6 +825,8 @@ async function render() {
   }
   pintarBarra();
   document.body.classList.toggle('con-barra', !!yo && location.hash !== '#/acceso');
+  // Sin sesión, la privacidad y la accesibilidad no tienen barra: el reloj y el tema van en una píldora.
+  $('#reloj-publico').hidden = !!yo || location.hash === '#/acceso';
   const ruta = RUTAS.find(([re]) => re.test(location.hash));
   if (!ruta) { location.hash = yo ? INICIO[yo.rol] : '#/acceso'; return; }
   const params = location.hash.match(ruta[0]).slice(1);
@@ -861,7 +887,7 @@ document.addEventListener('click', (ev) => {
   if (destino.tagName === 'H1') destino.tabIndex = -1;
   destino.focus();
 });
-window.addEventListener('DOMContentLoaded', render);
+window.addEventListener('DOMContentLoaded', () => { iniciarReloj(); prepararTema(); render(); });
 
 // ------------------------------------------------------------------ avisos
 /* Lo que cada perfil necesita saber sin preguntar (una etapa quedó disponible, otra se detuvo,
@@ -956,12 +982,15 @@ window.addEventListener('offline', estadoRed);
 window.addEventListener('DOMContentLoaded', estadoRed);
 
 // ------------------------------------------------------------------ acceso
+/* Ingreso «Taller de noche» (versión 1.5): de noche, vidrio oscuro sobre la K trazada; de día, «papel de
+   imprenta». Sigue el tema de la app (botón «Modo oscuro» en el pie). Conserva las piezas del pliego:
+   cinta de servicios, marcas de corte, tarjeta troquelada con registro y franja, y barra de color. */
 async function vistaAcceso() {
   const usuario = h('input', { id: 'usuario', autocomplete: 'username', required: true, maxlength: 80, autocapitalize: 'none', spellcheck: 'false' });
   const clave = h('input', { id: 'clave', type: 'password', autocomplete: 'current-password', required: true, maxlength: 128 });
   const err = h('p', { class: 'error-campo', role: 'alert' });
   const mayus = h('p', { class: 'aviso-mayus', 'aria-live': 'polite' });
-  const boton = h('button', { type: 'submit', class: 'primario grande ingresar' }, h('span', { text: 'Ingresar' }), ic('flecha'));
+  const boton = h('button', { type: 'submit', class: 'ingresar' }, h('span', { text: 'Ingresar' }), ic('flecha'));
   // Mostrar la contraseña (WCAG 3.3.8): permite revisar lo escrito sin depender de la memoria.
   const verClave = h('button', { type: 'button', class: 'ver-clave', 'aria-controls': 'clave' });
   const pintarVer = () => {
@@ -978,72 +1007,69 @@ async function vistaAcceso() {
     if (activo !== (mayus.textContent !== '')) mayus.textContent = activo ? 'Bloq Mayús está activado.' : '';
   };
   clave.addEventListener('keydown', revisarMayus); clave.addEventListener('keyup', revisarMayus);
-  let trama = { terminar: () => Promise.resolve() };
-  const form = h('form', { class: 'stack', onsubmit: async (ev) => {
+  const form = h('form', { class: 'ingreso-campos', onsubmit: async (ev) => {
     ev.preventDefault(); err.textContent = ''; boton.disabled = true; boton.classList.add('cargando');
     try {
       const sesion = await api('POST', '/api/sesion', { identificador: usuario.value.trim(), password: clave.value });
-      await Promise.race([trama.terminar(), new Promise(r => setTimeout(r, 650))]);
       yo = sesion;
       const destino = sessionStorage.getItem('kotoduo-destino');
       sessionStorage.removeItem('kotoduo-destino');
       location.hash = destino && RUTAS.some(([re]) => re.test(destino)) ? destino : INICIO[yo.rol];
     } catch (e) {
       clave.value = ''; marcarError(err, e.message, clave);
-      mover(form.closest('.card'), { x: [0, -10, 9, -6, 4, 0] }, { duration: 0.42, ease: 'easeOut' });
+      mover(form.closest('.acceso-tarjeta'), { x: [0, -10, 9, -6, 4, 0] }, { duration: 0.42, ease: 'easeOut' });
     }
     finally { boton.disabled = false; boton.classList.remove('cargando'); }
   } },
-    h('div', {}, h('label', { for: 'usuario', text: 'Usuario' }), usuario),
-    h('div', {}, h('label', { for: 'clave', text: 'Contraseña' }), h('div', { class: 'campo-clave' }, clave, verClave), mayus),
-    err, boton);
+    err,
+    h('div', { class: 'campo-ingreso' }, h('label', { for: 'usuario', text: 'Usuario' }), usuario),
+    h('div', { class: 'campo-ingreso' }, h('label', { for: 'clave', text: 'Contraseña' }), h('div', { class: 'campo-clave' }, clave, verClave), mayus),
+    boton);
   const rapido = await tarjetasAccesoRapido((identificador, password) => {
     usuario.value = identificador; clave.value = password; form.requestSubmit();
   });
-  const punto = (icono, titulo, texto) => h('li', {}, h('span', { class: 'punto-ic' }, ic(icono)), h('div', {}, h('b', { text: titulo }), h('span', { text: texto })));
   // Barra de control de color del pliego: cuatricromía y tintas de la marca (decorativa).
-  const barraColor = h('div', { class: 'barra-color' },
+  const barraColor = h('span', { class: 'barra-color', 'aria-hidden': 'true' },
     ['c', 'm', 'y', 'k', 'naranja', 'azul', 'cian'].map(t => h('i', { class: 'tinta-' + t })),
     [100, 75, 50, 25].map(n => h('i', { class: 'tinta-naranja t' + n })));
+  const version = h('span', { class: 'ingreso-version' });
+  apiSinCarga('GET', '/api/salud').then(r => { version.textContent = `Versión ${r.version}`; }).catch(() => {});
+  const luz = h('div', { class: 'luz' });
+  const marca = marcaK();
   const seccion = h('section', { class: 'ingreso' },
-    h('div', { class: 'ingreso-fondo', 'aria-hidden': 'true' },
-      h('canvas', { class: 'trama' }),
-      cintaServicios(),
-      ['sup-izq', 'sup-der', 'inf-izq', 'inf-der'].map(e => h('span', { class: 'corte ' + e })),
-      h('div', { class: 'pliego-pie' }, barraColor, h('span', { class: 'pliego-ref', text: 'Pliego 01 · trama 45° · Kotoduo Productora Publicitaria' }))),
-    h('div', { class: 'ingreso-marca' },
-      h('div', { class: 'logo', 'data-despejar': '' }, logo('oscuro')),
-      h('div', { class: 'ingreso-titular', 'data-despejar': '' },
-        h('p', { class: 'ceja' }, h('span', { class: 'pulso', 'aria-hidden': 'true' }), 'Taller de Temuco · ', relojTaller()),
-        h('h2', {}, 'Cada trabajo, a la vista de ', marcado('todo el taller', { repetir: true }), '.')),
-      h('ul', { class: 'puntos-ingreso', 'data-despejar': '' },
-        punto('trabajo', 'Tu trabajo de hoy', 'Lo que te toca, en qué etapa está y qué sigue.'),
-        punto('diseno', 'El diseño aprobado', 'La imagen exacta que hay que producir.'),
-        punto('tablero', 'Todo el taller en un tablero', 'Detenidas, urgentes y listas para entregar.')),
-      (() => { const b = botonPausarMovimiento(); b.dataset.despejar = ''; return b; })()),
-    h('div', { class: 'ingreso-form' },
-      h('div', { class: 'troquel' },
-        h('span', { class: 'registro', 'aria-hidden': 'true' }),
-        h('div', { class: 'card' },
+    h('div', { class: 'ingreso-fondo', 'aria-hidden': 'true' }, luz, marca, cintaServicios()),
+    ['sup-izq', 'sup-der', 'inf-izq', 'inf-der'].map(e => h('span', { class: 'corte ' + e, 'aria-hidden': 'true' })),
+    h('header', { class: 'ingreso-cabeza' },
+      h('img', { class: 'logo-marca para-oscuro', src: '/static/marca/kotoduo-oscuro.svg', alt: 'Kotoduo' }),
+      h('img', { class: 'logo-marca para-claro', src: '/static/marca/kotoduo-claro.svg', alt: 'Kotoduo' }),
+      h('p', { class: 'en-linea' }, h('i', { 'aria-hidden': 'true' }), h('span', { class: 'en-linea-txt', text: 'Taller en línea' }),
+        h('span', { class: 'en-linea-sep', 'aria-hidden': 'true', text: ' · ' }), h('span', { class: 'oculto', text: ', hora en Temuco: ' }), reloj('corto'))),
+    h('div', { class: 'ingreso-cuerpo' },
+      h('div', { class: 'ingreso-texto' },
+        h('p', { class: 'ingreso-kicker', text: 'Control de producción · Temuco' }),
+        h('h2', { class: 'ingreso-titular' }, 'Cada trabajo, ', h('em', { text: 'a la vista' }), ' de ',
+          h('span', { class: 'sin-corte' }, marcado('todo el taller', { repetir: true }), '.')),
+        h('p', { class: 'ingreso-bajada', text: 'Qué hacer, con qué diseño y hacia dónde sigue: desde el teléfono de cada operario hasta el tablero de coordinación.' })),
+      rutaProceso(marca),
+      h('div', { class: 'ingreso-acceso' },
+        h('div', { class: 'acceso-tarjeta' },
+          h('span', { class: 'registro', 'aria-hidden': 'true' }), h('span', { class: 'franja-tarjeta', 'aria-hidden': 'true' }),
           h('p', { class: 'sello' }, ic('candado'), 'Acceso del personal'),
           h('h1', { text: 'Ingreso al taller' }),
-          h('p', { class: 'sub', text: 'Usa la cuenta que te entregó administración.' }),
+          h('p', { class: 'ingreso-ayuda', text: 'Usa la cuenta que te entregó administración.' }),
           form,
+          h('p', { class: 'olvido', text: '¿Olvidaste tu contraseña? Pídela a administración.' }),
           h('p', { class: 'pie-acceso' }, ic('escudo'), h('span', {}, h('a', { href: '#/privacidad', text: 'Aviso de privacidad' }), ': qué datos guardamos y para qué. ',
-            h('a', { href: '#/accesibilidad', text: 'Accesibilidad' }), '.')))),
-      rapido,
-      rapido ? null : h('ul', { class: 'puntos-ingreso solo-telefono' },
-        punto('trabajo', 'Tu trabajo de hoy', 'Lo que te toca y qué sigue.'),
-        punto('diseno', 'El diseño aprobado', 'La imagen exacta que hay que producir.'),
-        punto('campana', 'Avisos al instante', 'Cuando algo cambia, te enteras.'))));
-  // La trama necesita medir la pantalla: arranca cuando la vista ya está en el documento.
-  const iniciar = (intentos = 0) => {
-    if (seccion.isConnected) trama = tramaIngreso(seccion);
-    else if (intentos < 120) requestAnimationFrame(() => iniciar(intentos + 1));
-  };
-  requestAnimationFrame(() => iniciar());
+            h('a', { href: '#/accesibilidad', text: 'Accesibilidad' }), '.'))),
+        rapido)),
+    h('footer', { class: 'ingreso-pie' },
+      h('div', { class: 'pliego-pie' }, barraColor, h('span', { class: 'pliego-ref', text: 'Pliego 01 · trama 45° · Kotoduo Productora Publicitaria' })),
+      h('div', { class: 'ingreso-controles' }, botonPausarMovimiento(), botonTema()),
+      version));
+  seguirCursor(marca, luz);
   return seccion;
 }
+
 
 // Presentaciones con la base de demostración: una tarjeta por cuenta que entra con un toque.
 // El servidor solo las entrega si se inició con --acceso-rapido (KOTODUO_ACCESO_RAPIDO).
@@ -2432,8 +2458,9 @@ function vistaAccesibilidad() {
       lista(h('span', {}, b('Usar solo el teclado: '), 'Tab avanza, Mayús+Tab retrocede, Enter y Espacio activan, Esc cierra los diálogos. El primer Tab muestra «Saltar al contenido».'),
         h('span', {}, b('Usar un lector de pantalla: '), 'cada pantalla tiene su título, los campos están etiquetados, los avisos y errores se anuncian solos y los gráficos tienen su tabla de datos.'),
         h('span', {}, b('Ampliar la pantalla: '), 'hasta 400 % o en un teléfono de 320 px de ancho, sin perder información.'),
-        h('span', {}, b('Detener el movimiento: '), 'el botón «Pausar animación» del ingreso detiene las animaciones en toda la app; con «reducir movimiento» activado en el teléfono o computador, no se mueven desde el principio.'),
-        h('span', {}, b('Elegir modo claro u oscuro: '), 'la app sigue la preferencia del sistema; ambos cumplen el contraste mínimo.'))),
+        h('span', {}, b('Detener el movimiento: '), 'el botón «Pausar animación» del ingreso detiene en toda la app las animaciones (la K de fondo, la ruta de proceso y la cinta); con «reducir movimiento» activado en el teléfono o computador, no se mueven desde el principio.'),
+        h('span', {}, b('Elegir modo claro u oscuro: '), 'la app sigue la preferencia del sistema hasta que eliges con el botón «Modo oscuro» (en la barra, junto a la hora, o en «Mi cuenta»); tu elección se recuerda en este equipo y «Como el sistema» la deshace. Ambos modos cumplen el contraste mínimo.'),
+        h('span', {}, b('Hora del taller: '), 'la hora de Temuco está siempre a la vista (en la barra, en el ingreso y en estas páginas); no se anuncia cada minuto para no interrumpir al lector de pantalla.'))),
     bloque('Cómo se evaluó',
       lista('Revisión automática con axe-core en cada pantalla y perfil, en escritorio y teléfono, en Chromium, Firefox y WebKit (el motor de Safari), en cada cambio del sistema.',
         'Recorrido completo solo con teclado: ingreso, tablero, orden, diálogos y pestañas.',

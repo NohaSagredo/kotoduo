@@ -87,7 +87,7 @@ Este plan asegura que el sistema siga funcionando, seguro y útil para el taller
 
 **Publicar una versión** (la instalación en AWS es automática, `docs/DESPLIEGUE_AWS.md`):
 1. Coordinación valida la versión candidata con los datos de demostración.
-2. El responsable técnico anota el cambio en `CHANGELOG.md` y la publica con una etiqueta: `git tag -a v1.4.2` y `git push origin v1.4.2`.
+2. El responsable técnico anota el cambio en `CHANGELOG.md` y la publica con una etiqueta: `git tag -a v1.5.0` y `git push origin v1.5.0`.
 3. Esa noche, a las 22:00 (fuera del horario del taller), el servidor la instala **solo si la integración continua está en verde**: antes sube un respaldo a S3 y aplica únicamente las migraciones pendientes.
 4. Si la versión nueva no responde, vuelve sola a la anterior y lo deja en `/var/log/kotoduo-actualizacion.log`.
 5. Al día siguiente, `/api/salud` muestra la versión nueva y coordinación abre el tablero y una orden.

@@ -23,9 +23,10 @@ def ingresar(page, usuario):
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path=CHROMIUM, headless=True, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
-    def nueva(movil=False):
+    def nueva(movil=False, tema="light"):
         ctx = b.new_context(viewport={"width": 390, "height": 844} if movil else {"width": 1366, "height": 900},
                             device_scale_factor=2, is_mobile=movil, has_touch=movil, locale="es-CL",
+                            color_scheme=tema, timezone_id="America/Santiago",
                             # Sin transiciones: la captura de página completa cambia el alto de la ventana y
                             # dejaría a medio camino la barra de filtros «fija» u otras animaciones.
                             reduced_motion="reduce")
@@ -90,6 +91,11 @@ with sync_playwright() as p:
     tarjeta = pg.locator(".card:has(> .lista-tipos), .card:has(.lista-tipos)").last
     tarjeta.scroll_into_view_if_needed(); pg.mouse.move(0, 0); pg.wait_for_timeout(800)
     tarjeta.screenshot(path=OUT / "20_tipos_trabajo.png"); ctx.close()
+    # Modo oscuro (1.5): el ingreso en computador y el tablero, con el reloj del taller en la barra.
+    ctx, pg = nueva(tema="dark"); pg.goto(URL); pg.wait_for_selector("#usuario"); pg.wait_for_timeout(1500)
+    pg.screenshot(path=OUT / "21_acceso_escritorio_oscuro.png"); ctx.close()
+    ctx, pg = nueva(tema="dark"); ingresar(pg, "coordinacion"); pg.mouse.move(0, 0); pg.wait_for_timeout(600)
+    pg.screenshot(path=OUT / "22_tablero_oscuro.png"); ctx.close()
 
     b.close()
 

@@ -48,7 +48,7 @@ def paso(id_, descripcion, esperado, fn):
         obtenido = fn()
         resultado = "APROBADA"
     except Exception as e:  # noqa: BLE001
-        obtenido, resultado = str(e).splitlines()[0], "FALLIDA"
+        obtenido, resultado = (str(e) or repr(e)).splitlines()[0], "FALLIDA"
         # Captura de la última pantalla abierta, para diagnosticar sin repetir la prueba.
         if paginas:
             FALLAS.mkdir(parents=True, exist_ok=True)
@@ -474,12 +474,16 @@ with sync_playwright() as p:
         n = bloque.locator("ul.materiales li").count()
         return f"orden en producción: ventas ve {n} materiales sin casillas, sin agregar ni quitar, y el aviso de que los ajusta coordinación"
 
-    def contexto_acc(movil, ancho=None):
+    def contexto_acc(movil, ancho=None, tema="light"):
         # bypass_csp solo en la prueba: axe se inyecta como script; la CSP de la app no cambia.
         tam = {"width": ancho or (390 if movil else 1366), "height": 844 if movil else 900}
-        ctx = nav.new_context(bypass_csp=True, reduced_motion="reduce", locale="es-CL", viewport=tam,
+        ctx = nav.new_context(bypass_csp=True, reduced_motion="reduce", locale="es-CL", viewport=tam, color_scheme=tema,
                               is_mobile=movil and NAVEGADOR != "firefox", has_touch=movil)
         pg = ctx.new_page()
+        # Firefox (Playwright 1.52) no aplica el color_scheme del contexto, y emulate_media solo surte efecto
+        # después de cargar un documento: se abre /api/salud y se emula ahí, antes de ir a la app.
+        if tema != "light":
+            pg.goto(URL + "/api/salud"); pg.emulate_media(color_scheme=tema)
         paginas.append(pg)
         pg.on("pageerror", lambda e: errores_js.append(str(e)))
         return pg
@@ -558,17 +562,100 @@ with sync_playwright() as p:
         boton.click()
         expect(pg.get_by_role("button", name="Reanudar animación")).to_have_attribute("aria-pressed", "true")
         estado = pg.evaluate("getComputedStyle(document.querySelector('.cinta-pista')).animationPlayState")
-        # La trama del ingreso se dibujó (el canvas tomó el tamaño de la pantalla) y tiene puntos pintados.
-        pg.wait_for_function("document.querySelector('.trama').width > 300")
-        pintados = pg.evaluate("""() => { const c = document.querySelector('.trama'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
-            let n = 0; for (let i = 3; i < d.length; i += 64) if (d[i] > 0) n++; return n; }""")
-        assert pintados > 200, f"la trama del ingreso no se dibujó ({pintados} muestras con tinta)"
+        # La K de fondo está trazada y su chispa también queda en pausa; la ruta de proceso no avanza.
+        k = pg.evaluate("""() => { const p = document.querySelector('.marca-k .letra'), c = document.querySelector('.marca-k .chispa');
+            return { largo: p ? p.getTotalLength() : 0, ancho: document.querySelector('.marca-k').getBoundingClientRect().width,
+                     chispa: getComputedStyle(c).animationPlayState }; }""")
+        assert k["largo"] > 100 and k["ancho"] > 300 and k["chispa"] == "paused", f"K del ingreso: {k}"
+        antes = pg.locator(".rp-estado p").inner_text()
+        pg.wait_for_timeout(1500)
+        assert pg.locator(".rp-estado p").inner_text() == antes, "la ruta de proceso siguió avanzando en pausa"
         pg.reload(); pg.wait_for_selector("#usuario")
         recordado = pg.evaluate("document.documentElement.classList.contains('quieto')")
         assert estado == "paused" and recordado, (estado, recordado)
         pg.context.close()
         return (f"a 320 px sin desplazamiento horizontal ni controles bajo 24 px en {len(datos)} pantallas; "
                 "animación del ingreso pausada y la elección recordada al volver")
+
+    def e2e27():
+        # El sistema está en modo claro; la persona elige el oscuro y su elección manda.
+        ctx = nav.new_context(locale="es-CL", color_scheme="light", viewport={"width": 1366, "height": 900})
+        pg = ctx.new_page(); paginas.append(pg)
+        pg.on("pageerror", lambda e: errores_js.append(str(e)))
+        pg.goto(URL + "/#/acceso"); pg.wait_for_selector("#usuario")
+        tema = lambda: pg.evaluate("document.documentElement.dataset.tema")
+        assert tema() == "claro", f"sin elección debería seguir al sistema (claro), está en {tema()}"
+        boton = pg.locator(".ingreso").get_by_role("button", name="Modo oscuro")
+        expect(boton).to_have_attribute("aria-pressed", "false")
+        boton.click()
+        expect(boton).to_have_attribute("aria-pressed", "true")
+        assert tema() == "oscuro"
+        pg.reload(); pg.wait_for_selector("#usuario")
+        pg.emulate_media(color_scheme="dark"); pg.emulate_media(color_scheme="light")
+        assert tema() == "oscuro", "la elección guardada debe mandar sobre el sistema"
+        fondo = pg.evaluate("getComputedStyle(document.querySelector('.ingreso-fondo')).backgroundColor")
+        ingresar(pg, "coordinacion")
+        expect(pg.locator("#reloj-barra").get_by_role("button", name="Modo oscuro")).to_have_attribute("aria-pressed", "true")
+        superficie = pg.evaluate("getComputedStyle(document.body).backgroundColor")
+        pg.locator("#btn-cuenta").click()
+        pg.locator("#dialogo").get_by_role("button", name="Como el sistema").click()
+        assert tema() == "claro" and pg.evaluate("localStorage.getItem('kotoduo-tema')") is None
+        expect(pg.locator("#reloj-barra").get_by_role("button", name="Modo oscuro")).to_have_attribute("aria-pressed", "false")
+        pg.keyboard.press("Escape")
+        ctx.close()
+        return (f"sistema claro → botón «Modo oscuro» → oscuro también tras recargar y aunque el sistema cambie (fondo {fondo}); "
+                f"la app con sesión lo respeta (fondo {superficie}); «Como el sistema» en Mi cuenta vuelve a claro")
+
+    def e2e28():
+        from zoneinfo import ZoneInfo
+        def horas():
+            ahora = datetime.datetime.now(ZoneInfo("America/Santiago"))
+            return {(ahora - datetime.timedelta(minutes=m)).strftime("%H:%M") for m in (0, 1)}
+        vistos = []
+        for movil in (False, True):
+            ctx = nav.new_context(locale="es-CL", timezone_id="America/Santiago", is_mobile=movil and NAVEGADOR != "firefox", has_touch=movil,
+                                  viewport={"width": 390, "height": 844} if movil else {"width": 1366, "height": 900})
+            pg = ctx.new_page(); paginas.append(pg)
+            pg.on("pageerror", lambda e: errores_js.append(str(e)))
+            pg.goto(URL + "/#/acceso"); pg.wait_for_selector("#usuario")
+            hora = pg.locator(".en-linea time").inner_text()
+            assert hora in horas(), f"ingreso: {hora} no es la hora de Temuco {horas()}"
+            assert pg.locator("#reloj-publico").is_hidden()
+            pg.goto(URL + "/#/privacidad"); pg.wait_for_selector(".privacidad")
+            expect(pg.locator("#reloj-publico time")).to_be_visible()
+            expect(pg.locator("#reloj-publico").get_by_role("button", name="Modo oscuro")).to_be_visible()
+            ingresar(pg, "coordinacion")
+            expect(pg.locator("#reloj-barra time")).to_be_visible()
+            assert pg.locator("#reloj-publico").is_hidden()
+            hora = pg.locator("#reloj-barra .reloj-hora").inner_text()
+            assert hora in horas(), f"barra: {hora} no es la hora de Temuco {horas()}"
+            pg.goto(URL + "/#/orden/1"); pg.wait_for_selector(".ruta")
+            expect(pg.locator("#reloj-barra time")).to_be_visible()
+            pg.emulate_media(media="print")
+            expect(pg.locator("#reloj-barra")).to_be_hidden()
+            vistos.append(f"{'teléfono' if movil else 'escritorio'} {hora}")
+            ctx.close()
+        return "hora de Temuco en el ingreso, la privacidad sin sesión, la barra del tablero y la orden; oculta al imprimir (" + ", ".join(vistos) + ")"
+
+    def acc05():
+        revisadas, problemas = 0, []
+        rutas = {None: ["#/acceso", "#/privacidad"], "coordinacion": ["#/tablero", "#/indicadores", "#/orden/1"], "lmunoz": ["#/mi-trabajo"]}
+        for movil in (False, True):
+            for usuario, lista in rutas.items():
+                pg = contexto_acc(movil, tema="dark")
+                if usuario:
+                    ingresar(pg, usuario)
+                for ruta in lista:
+                    abrir(pg, ruta)
+                    assert pg.evaluate("document.documentElement.dataset.tema") == "oscuro", f"{ruta}: la página no tomó el modo oscuro"
+                    pg.add_script_tag(content=AXE)
+                    r = pg.evaluate("t => axe.run(document, {runOnly: {type: 'tag', values: t}})", WCAG)
+                    revisadas += 1
+                    problemas += [f"{'teléfono' if movil else 'escritorio'} {ruta}: {v['id']} ({v['impact']}, {len(v['nodes'])})"
+                                  for v in r["violations"]]
+                pg.context.close()
+        assert not problemas, "; ".join(problemas[:6])
+        return f"{revisadas} pantallas en modo oscuro (escritorio y teléfono) sin incumplimientos WCAG 2.2 A/AA según axe-core 4.14.1"
 
     paso("CP-E2E-01", "Ingreso con contraseña incorrecta", "Mensaje genérico, sin ingresar", e2e01)
     paso("CP-E2E-10", "Operario registra unidades buenas y merma", "Avance actualizado; merma exige explicación", e2e10)
@@ -595,8 +682,11 @@ with sync_playwright() as p:
     paso("CP-E2E-23", "Coordinación descarga los indicadores para Excel", "CSV con BOM y las cifras de la vista", e2e23)
     paso("CP-E2E-24", "La app abre sin conexión y lo avisa", "Service worker activo; aviso de sin conexión", e2e24)
     paso("CP-E2E-25", "Diseño sube una versión con su imagen desde la mesa", "Orden elegida; versión por revisar con su imagen", e2e25)
+    paso("CP-E2E-27", "La persona elige el modo oscuro y su elección manda sobre el sistema", "Se recuerda al recargar; «Como el sistema» lo devuelve", e2e27)
+    paso("CP-E2E-28", "Reloj del taller visible en todas las pantallas", "Hora de Temuco en ingreso, páginas públicas y barra; oculto al imprimir", e2e28)
     paso("CP-E2E-26", "Ventas consulta los materiales de una orden en producción", "Solo lectura; aviso de que los ajusta coordinación", e2e26)
     paso("CP-ACC-01", "Revisión automática WCAG 2.2 AA de cada pantalla y perfil", "axe-core sin incumplimientos A/AA en escritorio y teléfono", acc01)
+    paso("CP-ACC-05", "Revisión WCAG 2.2 AA en modo oscuro", "axe-core sin incumplimientos A/AA en las pantallas clave", acc05)
     paso("CP-ACC-02", "Recorrido completo solo con teclado", "Saltar al contenido, foco al título, Enter abre, Esc devuelve el foco", acc02)
     paso("CP-ACC-03", "Pantalla de 320 px, tamaño de los controles y pausa de la animación", "Sin desborde; controles ≥ 24 px; animación detenible", acc03)
     nav.close()

@@ -1,5 +1,5 @@
 {
-  "ejecutado_en": "2026-12-04T19:47:01-03:00",
+  "ejecutado_en": "2026-12-05T17:06:49-03:00",
   "navegador": "Chromium (Playwright 1.52.0); viewport móvil 390x844 y escritorio 1366x900",
   "errores_javascript": [],
   "pasos": [
@@ -9,7 +9,7 @@
       "esperado": "Mensaje genérico, sin ingresar",
       "obtenido": "mensaje genérico visible; permanece en la pantalla de acceso",
       "resultado": "APROBADA",
-      "duracion_s": 0.59
+      "duracion_s": 0.64
     },
     {
       "id": "CP-E2E-10",
@@ -17,7 +17,7 @@
       "esperado": "Avance actualizado; merma exige explicación",
       "obtenido": "35→45 de 60 buenas; merma sin explicación bloqueada; con explicación registrada (3 merma)",
       "resultado": "APROBADA",
-      "duracion_s": 5.21
+      "duracion_s": 6.89
     },
     {
       "id": "CP-E2E-13",
@@ -25,7 +25,7 @@
       "esperado": "Miniatura cargada y ampliable",
       "obtenido": "miniatura del diseño aprobado cargada (960 px de ancho); al tocarla se abre en grande",
       "resultado": "APROBADA",
-      "duracion_s": 3.17
+      "duracion_s": 1.79
     },
     {
       "id": "CP-E2E-14",
@@ -33,7 +33,7 @@
       "esperado": "Modelo cargado, arte aplicado y color de tela cambiable",
       "obtenido": "polera 3D cargada con el arte 'arte_escudo_v2.png' aplicado; tela cambiada a blanco (RGB lineal 0.89 0.88 0.84)",
       "resultado": "APROBADA",
-      "duracion_s": 7.69
+      "duracion_s": 12.6
     },
     {
       "id": "CP-E2E-02",
@@ -41,7 +41,7 @@
       "esperado": "Aviso con la siguiente actividad",
       "obtenido": "aviso: Listo. Sigue: Revisar calidad y cortar hilos",
       "resultado": "APROBADA",
-      "duracion_s": 3.57
+      "duracion_s": 4.94
     },
     {
       "id": "CP-E2E-03",
@@ -49,7 +49,7 @@
       "esperado": "Motivo obligatorio y visible",
       "obtenido": "reanudó; detener sin motivo bloqueado; con tipo y motivo queda visible en la tarjeta",
       "resultado": "APROBADA",
-      "duracion_s": 4.34
+      "duracion_s": 6.72
     },
     {
       "id": "CP-E2E-11",
@@ -57,7 +57,7 @@
       "esperado": "La etapa pasa a su nombre",
       "obtenido": "la operaria tomó la etapa sin responsable de su área; pasó a su lista de trabajo actual",
       "resultado": "APROBADA",
-      "duracion_s": 5.26
+      "duracion_s": 5.35
     },
     {
       "id": "CP-E2E-04",
@@ -65,7 +65,7 @@
       "esperado": "Botón Iniciar deshabilitado",
       "obtenido": "botón Iniciar deshabilitado con aviso de diseño no aprobado",
       "resultado": "APROBADA",
-      "duracion_s": 1.34
+      "duracion_s": 1.49
     },
     {
       "id": "CP-E2E-05",
@@ -73,7 +73,7 @@
       "esperado": "El operario puede iniciar",
       "obtenido": "diseño aprobado; material marcado disponible; el operario de sublimación inició la etapa",
       "resultado": "APROBADA",
-      "duracion_s": 9.51
+      "duracion_s": 15.25
     },
     {
       "id": "CP-E2E-06",
@@ -81,7 +81,7 @@
       "esperado": "Orden con ruta de 4 etapas",
       "obtenido": "OT-2026-0200 creada (código normalizado) con 4 etapas; se abrió su detalle",
       "resultado": "APROBADA",
-      "duracion_s": 2.89
+      "duracion_s": 7.66
     },
     {
       "id": "CP-E2E-07",
@@ -89,7 +89,7 @@
       "esperado": "1 orden; motivo en historial",
       "obtenido": "filtro 'Detenida' → 1 orden; su historial muestra el motivo y el actor",
       "resultado": "APROBADA",
-      "duracion_s": 3.15
+      "duracion_s": 6.68
     },
     {
       "id": "CP-E2E-08",
@@ -97,7 +97,7 @@
       "esperado": "Mensaje de permiso",
       "obtenido": "operación no accede a Administración",
       "resultado": "APROBADA",
-      "duracion_s": 1.51
+      "duracion_s": 0.99
     },
     {
       "id": "CP-E2E-09",
@@ -105,7 +105,7 @@
       "esperado": "N.º del indicador = filas mostradas",
       "obtenido": "En proceso 1=1; Detenidas 1=1; Por iniciar 4=4; Diseño por resolver 3=3; Atrasadas 0=0; Urgentes 2=2; Listas para entregar 1=1",
       "resultado": "APROBADA",
-      "duracion_s": 9.89
+      "duracion_s": 12.72
     },
     {
       "id": "CP-E2E-12",
@@ -113,7 +113,7 @@
       "esperado": "Orden entregada con fecha y autor",
       "obtenido": "orden lista → entregada; queda el registro de fecha y autor; sale del tablero",
       "resultado": "APROBADA",
-      "duracion_s": 4.62
+      "duracion_s": 7.42
     },
     {
       "id": "CP-E2E-15",
@@ -121,7 +121,7 @@
       "esperado": "Cifras, 4 gráficos con detalle y tabla equivalente",
       "obtenido": "4 cifras y 4 gráficos; cumplimiento 79,5%; 8 áreas = 8 filas de la tabla; detalle al pasar el mouse; hallazgo: Confección es donde más se demora un trabajo: ",
       "resultado": "APROBADA",
-      "duracion_s": 5.24
+      "duracion_s": 6.06
     },
     {
       "id": "CP-E2E-16",
@@ -129,7 +129,7 @@
       "esperado": "Aviso público; archivo JSON sin contraseña",
       "obtenido": "aviso visible sin sesión (7 secciones); admin descarga datos-lmunoz.json con 68 cambios de etapa y sin hash de contraseña",
       "resultado": "APROBADA",
-      "duracion_s": 4.03
+      "duracion_s": 4.08
     },
     {
       "id": "CP-E2E-17",
@@ -137,7 +137,7 @@
       "esperado": "Tras ingresar se abre la orden escaneada",
       "obtenido": "sin sesión → pantalla de acceso → tras ingresar abre directamente la orden #1",
       "resultado": "APROBADA",
-      "duracion_s": 4.46
+      "duracion_s": 4.5
     },
     {
       "id": "CP-E2E-18",
@@ -145,15 +145,15 @@
       "esperado": "QR cargado; al imprimir solo queda la hoja",
       "obtenido": "hoja con QR cargado y 4 etapas con columnas para anotar; al imprimir se ocultan menú y botones",
       "resultado": "APROBADA",
-      "duracion_s": 4.28
+      "duracion_s": 4.69
     },
     {
       "id": "CP-E2E-19",
       "descripcion": "Avisos de coordinación",
       "esperado": "Campana con insignia; detenciones con su causa",
-      "obtenido": "campana con insignia 1; incluye «Detenida: «Imprimir en gran formato» · OT-2026-0103 · Falta de insumos: Lona dañada, se espera reposición · recién»; al abrirlos la insignia desaparece",
+      "obtenido": "campana con insignia 1; incluye «Detenida: «Imprimir en gran formato» · OT-2026-0103 · Falta de insumos: Lona dañada, se espera reposición · hace 1 min»; al abrirlos la insignia desaparece",
       "resultado": "APROBADA",
-      "duracion_s": 4.56
+      "duracion_s": 5.26
     },
     {
       "id": "CP-E2E-20",
@@ -161,7 +161,7 @@
       "esperado": "Revisión previa sin errores; órdenes en el tablero",
       "obtenido": "revisión previa con 2 órdenes y 0 errores; importadas y visibles en el tablero",
       "resultado": "APROBADA",
-      "duracion_s": 4.65
+      "duracion_s": 8.12
     },
     {
       "id": "CP-E2E-21",
@@ -169,7 +169,7 @@
       "esperado": "Tipo creado con su ruta modelo",
       "obtenido": "admin creó «Serigrafía textil» con 2 etapas, la segunda en paralelo; aparece en la lista de tipos",
       "resultado": "APROBADA",
-      "duracion_s": 5.98
+      "duracion_s": 7.37
     },
     {
       "id": "CP-E2E-22",
@@ -177,15 +177,15 @@
       "esperado": "Dos etapas disponibles a la vez",
       "obtenido": "«Laminar y montar en estructura» pasa a ir en paralelo: 2 etapas disponibles para iniciar a la vez",
       "resultado": "APROBADA",
-      "duracion_s": 6.74
+      "duracion_s": 9.5
     },
     {
       "id": "CP-E2E-23",
       "descripcion": "Coordinación descarga los indicadores para Excel",
       "esperado": "CSV con BOM y las cifras de la vista",
-      "obtenido": "indicadores-20260905-20261204.csv: 94 filas; «Resumen;Entregas a tiempo;%;79,5»",
+      "obtenido": "indicadores-20260906-20261205.csv: 94 filas; «Resumen;Entregas a tiempo;%;79,5»",
       "resultado": "APROBADA",
-      "duracion_s": 4.96
+      "duracion_s": 8.07
     },
     {
       "id": "CP-E2E-24",
@@ -193,7 +193,7 @@
       "esperado": "Service worker activo; aviso de sin conexión",
       "obtenido": "service worker activo (alcance http://127.0.0.1:8000/); sin red la app abre igual y avisa; al volver la red el aviso se quita",
       "resultado": "APROBADA",
-      "duracion_s": 1.96
+      "duracion_s": 2.13
     },
     {
       "id": "CP-E2E-25",
@@ -201,7 +201,23 @@
       "esperado": "Orden elegida; versión por revisar con su imagen",
       "obtenido": "desde el encabezado de la mesa: orden elegida, imagen con vista previa; la versión queda por revisar con su imagen",
       "resultado": "APROBADA",
-      "duracion_s": 4.57
+      "duracion_s": 5.64
+    },
+    {
+      "id": "CP-E2E-27",
+      "descripcion": "La persona elige el modo oscuro y su elección manda sobre el sistema",
+      "esperado": "Se recuerda al recargar; «Como el sistema» lo devuelve",
+      "obtenido": "sistema claro → botón «Modo oscuro» → oscuro también tras recargar y aunque el sistema cambie (fondo rgb(17, 15, 23)); la app con sesión lo respeta (fondo rgb(11, 13, 16)); «Como el sistema» en Mi cuenta vuelve a claro",
+      "resultado": "APROBADA",
+      "duracion_s": 12.78
+    },
+    {
+      "id": "CP-E2E-28",
+      "descripcion": "Reloj del taller visible en todas las pantallas",
+      "esperado": "Hora de Temuco en ingreso, páginas públicas y barra; oculto al imprimir",
+      "obtenido": "hora de Temuco en el ingreso, la privacidad sin sesión, la barra del tablero y la orden; oculta al imprimir (escritorio 17:04, teléfono 17:04)",
+      "resultado": "APROBADA",
+      "duracion_s": 5.29
     },
     {
       "id": "CP-E2E-26",
@@ -209,7 +225,7 @@
       "esperado": "Solo lectura; aviso de que los ajusta coordinación",
       "obtenido": "orden en producción: ventas ve 2 materiales sin casillas, sin agregar ni quitar, y el aviso de que los ajusta coordinación",
       "resultado": "APROBADA",
-      "duracion_s": 6.02
+      "duracion_s": 5.08
     },
     {
       "id": "CP-ACC-01",
@@ -217,7 +233,15 @@
       "esperado": "axe-core sin incumplimientos A/AA en escritorio y teléfono",
       "obtenido": "28 pantallas (6 perfiles, escritorio y teléfono) sin incumplimientos WCAG 2.2 A/AA según axe-core 4.14.1",
       "resultado": "APROBADA",
-      "duracion_s": 61.59
+      "duracion_s": 69.44
+    },
+    {
+      "id": "CP-ACC-05",
+      "descripcion": "Revisión WCAG 2.2 AA en modo oscuro",
+      "esperado": "axe-core sin incumplimientos A/AA en las pantallas clave",
+      "obtenido": "12 pantallas en modo oscuro (escritorio y teléfono) sin incumplimientos WCAG 2.2 A/AA según axe-core 4.14.1",
+      "resultado": "APROBADA",
+      "duracion_s": 30.43
     },
     {
       "id": "CP-ACC-02",
@@ -225,7 +249,7 @@
       "esperado": "Saltar al contenido, foco al título, Enter abre, Esc devuelve el foco",
       "obtenido": "saltar al contenido es el primer Tab; ingreso con teclado; foco al título y pestaña «OT-2026-0103 · Kotoduo»; orden abierta con Enter; pestañas con Fin; diálogo cerrado con Esc devuelve el foco",
       "resultado": "APROBADA",
-      "duracion_s": 2.39
+      "duracion_s": 2.8
     },
     {
       "id": "CP-ACC-03",
@@ -233,7 +257,7 @@
       "esperado": "Sin desborde; controles ≥ 24 px; animación detenible",
       "obtenido": "a 320 px sin desplazamiento horizontal ni controles bajo 24 px en 4 pantallas; animación del ingreso pausada y la elección recordada al volver",
       "resultado": "APROBADA",
-      "duracion_s": 8.33
+      "duracion_s": 10.97
     }
   ]
 }
