@@ -512,3 +512,45 @@ def test_commit_antes_de_responder(app, evidencia):
         assert cliente.get("/api/avisos").status_code == 200
     evidencia["obtenido"] = (f"{usos} usos de la conexión, todos con commit antes de responder; "
                              "5 ingresos seguidos de una consulta inmediata: 200")
+
+
+# ---------------------------------------------------------------- 1.5: modo oscuro elegible y reloj del taller
+
+def test_tema_antes_de_pintar(app, evidencia):
+    """CP-MEJ-22 · El tema elegido se aplica antes de la primera pintura, sin abrir la CSP
+    Datos: GET / (index.html y su CSP), /static/tema.js, /sw.js y /static/styles.css.
+    Esperado: tema.js se carga sin defer antes de la hoja de estilos y está en la caché del service worker; la CSP sigue sin 'unsafe-inline';
+    tema.js guarda la elección en kotoduo-tema y manda sobre el sistema; la hoja de estilos ya no depende de prefers-color-scheme."""
+    import re
+    c = TestClient(app)
+    pagina = c.get("/")
+    html, csp = pagina.text, pagina.headers["content-security-policy"]
+    tema = c.get("/static/tema.js")
+    css = c.get("/static/styles.css").text
+    etiqueta = re.search(r'<script src="/static/tema\.js"[^>]*>', html)
+    assert tema.status_code == 200 and etiqueta and "defer" not in etiqueta.group(0) and "async" not in etiqueta.group(0)
+    assert html.index("/static/tema.js") < html.index("/static/styles.css")
+    assert "'/static/tema.js'" in c.get("/sw.js").text
+    assert "unsafe-inline" not in csp and "<script>" not in html
+    assert "kotoduo-tema" in tema.text and "prefers-color-scheme: dark" in tema.text
+    assert "prefers-color-scheme" not in css and css.count('[data-tema="oscuro"]') >= 8
+    evidencia["obtenido"] = ("tema.js bloqueante antes de styles.css y en la caché sin conexión; CSP sin 'unsafe-inline'; "
+                             f"elección en kotoduo-tema; {css.count('[data-tema=')} reglas por data-tema y ninguna por prefers-color-scheme")
+
+
+def test_reloj_en_todas_las_pantallas(app, evidencia):
+    """CP-MEJ-23 · El reloj del taller está en la estructura fija de la página, no en cada vista
+    Datos: GET / (index.html) y /static/app.js.
+    Esperado: un reloj en la barra (#reloj-barra) y otro para las páginas públicas (#reloj-publico) fuera de #vista, sin región viva;
+    «Saltar al contenido» sigue siendo lo primero; la hora es de America/Santiago en 24 h y un único temporizador los actualiza."""
+    c = TestClient(app)
+    html = c.get("/").text
+    js = c.get("/static/app.js").text
+    cuerpo = html[html.index("<body>"):]
+    assert cuerpo.index('class="saltar"') < cuerpo.index('id="reloj-barra"') < cuerpo.index('id="vista"')
+    assert html.index('id="barra"') < html.index('id="reloj-barra"') < html.index("</header>")
+    assert 'id="reloj-publico"' in html and 'data-reloj="largo"' in html and 'data-reloj="corto"' in html
+    assert "aria-live" not in html[html.index('id="reloj-barra"'):html.index("</header>")]
+    assert "ZONA_TALLER = 'America/Santiago'" in js and "hourCycle: 'h23'" in js
+    assert js.count("function iniciarReloj(") == 1 and "relojTaller" not in js
+    evidencia["obtenido"] = "reloj en la barra y en la píldora pública, fuera de #vista y sin región viva; hora de Temuco en 24 h con un solo temporizador"
