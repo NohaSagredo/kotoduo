@@ -46,7 +46,10 @@ with sync_playwright() as p:
 
     ctx, pg = nueva(); ingresar(pg, "diseno"); pg.screenshot(path=OUT / "06_diseno_bandeja.png", full_page=True); ctx.close()
     ctx, pg = nueva(); ingresar(pg, "ventas"); pg.goto(URL + "/#/nueva"); pg.wait_for_selector("#n-codigo")
-    pg.select_option("#n-tipo", label="Bordado industrial"); pg.wait_for_timeout(200); pg.screenshot(path=OUT / "07_ventas_nueva_orden.png", full_page=True); ctx.close()
+    pg.screenshot(path=OUT / "07a_ventas_nueva_orden_paso1.png", full_page=True)
+    taller.llenar_orden(pg, "OT-2026-0107", "Club Deportivo Temuco", "Camisetas de competición con número y escudo bordado",
+                        "Camiseta de competición", "40", tipo="Bordado industrial", dato="Azul rey")
+    pg.wait_for_timeout(200); pg.screenshot(path=OUT / "07_ventas_nueva_orden.png", full_page=True); ctx.close()
     # Sin animaciones: la captura de página completa no espera a que entren las listas largas.
     ctx, pg = nueva(); pg.emulate_media(reduced_motion="reduce"); ingresar(pg, "admin"); pg.goto(URL + "/#/admin"); pg.wait_for_selector(".tabla"); pg.wait_for_timeout(800); pg.mouse.wheel(0, 4000); pg.wait_for_timeout(1500); pg.evaluate("scrollTo(0, 0)"); pg.mouse.move(0, 0); pg.wait_for_timeout(500); pg.screenshot(path=OUT / "08_admin.png", full_page=True); ctx.close()
     ctx, pg = nueva(True); ingresar(pg, "coordinacion"); pg.wait_for_selector(".tabla tbody tr")
