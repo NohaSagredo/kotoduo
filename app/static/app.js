@@ -733,7 +733,9 @@ function dialogoCuenta() {
     h('button', { type: 'button', class: 'peligro a-izquierda', onclick: async () => {
       d.close();
       try { await api('DELETE', '/api/sesion'); } catch { /* la sesión ya no es válida */ }
-      yo = null; avisos = []; avisosCargados = false; location.hash = '#/acceso'; render();
+      yo = null; avisos = []; avisosCargados = false;
+      // Cambiar el hash ya dibuja el ingreso; llamar además a render() lo dibujaba dos veces.
+      if (location.hash === '#/acceso') render(); else location.hash = '#/acceso';
     } }, ic('salir'), 'Cerrar sesión'),
     h('button', { type: 'button', text: 'Cancelar', onclick: () => d.close() }),
     h('button', { type: 'button', class: 'primario', text: 'Cambiar contraseña', onclick: async () => {
@@ -830,6 +832,9 @@ async function render() {
   $('#reloj-publico').hidden = !!yo || location.hash === '#/acceso';
   const ruta = RUTAS.find(([re]) => re.test(location.hash));
   if (!ruta) { location.hash = yo ? INICIO[yo.rol] : '#/acceso'; return; }
+  // El ingreso que ya está en pantalla no se vuelve a dibujar: borraría lo que la persona está escribiendo
+  // (pasaba al cerrar sesión o cuando una sesión vencía con una consulta en curso).
+  if (clave === '#/acceso' && !entrando && vista.querySelector('section.ingreso')) return;
   const params = location.hash.match(ruta[0]).slice(1);
   // Si la pantalla nueva tarda, se muestra su silueta en vez de dejar la anterior congelada.
   const silueta = entrando ? setTimeout(() => { if (turno === renderando) vista.replaceChildren(esqueleto()); }, 180) : null;

@@ -13,17 +13,16 @@ evidencia/e2e.json (Chromium) o evidencia/e2e-<navegador>.json con el resultado 
 import datetime
 from importlib.metadata import version
 import json
-import os
 import sys
 import time
 from pathlib import Path
 
 from playwright.sync_api import TimeoutError as PWTimeout, expect, sync_playwright
 
-URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
-PW = os.environ.get("KOTODUO_DEMO_PASSWORD", "demo")
-NAVEGADOR = os.environ.get("NAVEGADOR", "chromium")
-CHROMIUM = os.environ.get("CHROMIUM", str(Path.home() / ".local/bin/chromium"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import taller  # noqa: E402  (driver compartido: ingreso, avisos y diálogos)
+
+URL, PW, NAVEGADOR = taller.URL, taller.PW, taller.NAVEGADOR
 NOMBRES = {"chromium": "Chromium", "firefox": "Firefox", "webkit": "WebKit (motor de Safari)"}
 RAIZ = Path(__file__).resolve().parent.parent
 pasos, errores_js, paginas = [], [], []
@@ -62,43 +61,19 @@ def paso(id_, descripcion, esperado, fn):
 
 
 with sync_playwright() as p:
-    # SwiftShader: WebGL por software, para que el visor 3D funcione también sin GPU.
-    if NAVEGADOR == "chromium":
-        nav = p.chromium.launch(executable_path=CHROMIUM if Path(CHROMIUM).exists() else None, headless=True,
-                                args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
-    else:
-        nav = getattr(p, NAVEGADOR).launch(headless=True)
+    nav = taller.lanzar(p)
 
     def pagina(movil=True):
-        ctx = nav.new_context(viewport={"width": 390, "height": 844} if movil else {"width": 1366, "height": 900},
-                              is_mobile=movil and NAVEGADOR != "firefox", has_touch=movil, locale="es-CL", accept_downloads=True)
-        pg = ctx.new_page()
+        pg = taller.pagina(nav, movil, errores=errores_js)
         paginas.append(pg)
-        pg.on("pageerror", lambda e: errores_js.append(str(e)))
         # Un bloqueo de la política de seguridad (CSP) también cuenta como error de la interfaz.
         pg.on("console", lambda m: m.type == "error" and "Content Security Policy" in m.text and errores_js.append(m.text))
         return pg
 
-    def abrir_ingreso(pg):
-        # 1.6: la tarjeta de ingreso se despliega con «Iniciar sesión» (tras un QR ya llega abierta).
-        boton = pg.locator("button.abrir-ingreso")
-        boton.wait_for(state="attached")   # con la tarjeta abierta el botón queda oculto
-        if boton.get_attribute("aria-expanded") != "true":
-            boton.click()
-        pg.wait_for_selector(".ingreso.abierto #usuario")   # animación terminada
-
-    def ingresar(pg, usuario):
-        pg.goto(URL + "/#/acceso")
-        abrir_ingreso(pg)
-        pg.fill("#usuario", usuario)
-        pg.fill("#clave", PW)
-        pg.click("button[type=submit]")
-        pg.wait_for_selector("#barra:not([hidden])")
-
     def e2e01():
         pg = pagina()
         pg.goto(URL + "/#/acceso")
-        abrir_ingreso(pg)
+        taller.abrir_ingreso(pg)
         pg.fill("#usuario", "lmunoz")
         pg.fill("#clave", "incorrecta")
         pg.click("button[type=submit]")
@@ -107,31 +82,31 @@ with sync_playwright() as p:
 
     def e2e02():
         pg = pagina()
-        ingresar(pg, "lmunoz")
+        taller.entrar(pg, "lmunoz")
         pg.locator("article.trabajo", has_text="OT-2026-0101").get_by_role("button", name="Completar etapa").click()
-        pg.locator("#dialogo").get_by_role("button", name="Completar").click()
-        expect(pg.locator("#toast")).to_contain_text("Sigue: Revisar calidad y cortar hilos")
+        taller.dialogo(pg).get_by_role("button", name="Completar").click()
+        expect(taller.aviso(pg)).to_contain_text("Sigue: Revisar calidad y cortar hilos")
         expect(pg.locator("h1")).to_have_text("No tienes trabajos para hacer ahora")
-        return "aviso: " + pg.locator("#toast").inner_text()
+        return "aviso: " + taller.aviso(pg).inner_text()
 
     def e2e03():
         pg = pagina()
-        ingresar(pg, "dlagos")
+        taller.entrar(pg, "dlagos")
         pg.locator("article.trabajo", has_text="Imprimir en gran formato").get_by_role("button", name="Reanudar etapa").click()
-        expect(pg.locator("#toast")).to_have_text("Etapa reanudada")
+        expect(taller.aviso(pg)).to_have_text("Etapa reanudada")
         pg.locator("article.trabajo", has_text="Imprimir en gran formato").get_by_role("button", name="Reportar problema").click()
-        pg.locator("#dialogo").get_by_role("button", name="Detener").click()
-        expect(pg.locator("#dialogo .error-campo")).to_have_text("Describe el impedimento.")
+        taller.dialogo(pg).get_by_role("button", name="Detener").click()
+        expect(taller.dialogo(pg).locator(".error-campo")).to_have_text("Describe el impedimento.")
         pg.select_option("#dlg-cat", "insumos")
         pg.fill("#dlg-texto", "Lona dañada, se espera reposición")
-        pg.locator("#dialogo").get_by_role("button", name="Detener").click()
-        expect(pg.locator("#toast")).to_contain_text("Etapa detenida")
+        taller.dialogo(pg).get_by_role("button", name="Detener").click()
+        expect(taller.aviso(pg)).to_contain_text("Etapa detenida")
         expect(pg.locator("article.trabajo .aviso", has_text="Falta de insumos: Lona dañada")).to_be_visible()
         return "reanudó; detener sin motivo bloqueado; con tipo y motivo queda visible en la tarjeta"
 
     def e2e04():
         pg = pagina()
-        ingresar(pg, "aperez")
+        taller.entrar(pg, "aperez")
         tarjeta = pg.locator("article.trabajo.actual", has_text="OT-2026-0102")
         expect(tarjeta.get_by_role("button", name="Iniciar etapa")).to_be_disabled()
         expect(tarjeta).to_contain_text("aún no está aprobado")
@@ -139,26 +114,26 @@ with sync_playwright() as p:
 
     def e2e05():
         pg = pagina(False)
-        ingresar(pg, "diseno")
+        taller.entrar(pg, "diseno")
         pg.locator("article.pieza-diseno", has_text="OT-2026-0102").get_by_role("button", name="Aprobar").click()
-        expect(pg.locator("#toast")).to_contain_text("aprobado")
+        expect(taller.aviso(pg)).to_contain_text("aprobado")
         # Falta el papel de sublimación: coordinación lo marca disponible antes de iniciar.
         pc = pagina(False)
-        ingresar(pc, "coordinacion")
+        taller.entrar(pc, "coordinacion")
         pc.fill("#f-q", "OT-2026-0102"); pc.wait_for_timeout(600)
         pc.locator(".tabla tbody tr").first.click()
         pc.get_by_role("tab", name="Materiales y productos").click()
         pc.get_by_role("checkbox", name="Papel de sublimación disponible").check()
-        expect(pc.locator("#toast")).to_contain_text("Papel de sublimación: disponible")
+        expect(taller.aviso(pc)).to_contain_text("Papel de sublimación: disponible")
         pg2 = pagina()
-        ingresar(pg2, "aperez")
+        taller.entrar(pg2, "aperez")
         pg2.locator("article.trabajo.actual", has_text="OT-2026-0102").get_by_role("button", name="Iniciar etapa").click()
-        expect(pg2.locator("#toast")).to_have_text("Etapa iniciada")
+        expect(taller.aviso(pg2)).to_have_text("Etapa iniciada")
         return "diseño aprobado; material marcado disponible; el operario de sublimación inició la etapa"
 
     def e2e06():
         pg = pagina(False)
-        ingresar(pg, "ventas")
+        taller.entrar(pg, "ventas")
         pg.goto(URL + "/#/nueva")
         pg.wait_for_selector("#n-codigo")
         pg.fill("#n-codigo", "ot-2026-0200")
@@ -175,7 +150,7 @@ with sync_playwright() as p:
 
     def e2e07():
         pg = pagina(False)
-        ingresar(pg, "coordinacion")
+        taller.entrar(pg, "coordinacion")
         pg.select_option("#f-estado", "pausada")
         expect(pg.locator(".tabla tbody tr")).to_have_count(1)
         pg.locator(".tabla tbody tr").first.click()
@@ -186,30 +161,30 @@ with sync_playwright() as p:
 
     def e2e08():
         pg = pagina()
-        ingresar(pg, "lmunoz")
+        taller.entrar(pg, "lmunoz")
         pg.goto(URL + "/#/admin")
         expect(pg.locator("#vista")).to_contain_text("Solo administración")
         return "operación no accede a Administración"
 
     def e2e10():
         pg = pagina()
-        ingresar(pg, "lmunoz")
+        taller.entrar(pg, "lmunoz")
         tarjeta = pg.locator("article.trabajo.actual", has_text="OT-2026-0101")
         expect(tarjeta.locator(".produccion")).to_contain_text("35 de 60")
         tarjeta.get_by_role("button", name="Registrar producción").click()
         pg.get_by_role("button", name="Sumar 10", exact=True).click()
-        pg.locator("#dialogo").get_by_role("button", name="Sumar 1", exact=True).nth(1).click()   # 1 de merma
-        pg.locator("#dialogo").get_by_role("button", name="Registrar").click()
-        expect(pg.locator("#dialogo .error-campo")).to_have_text("Explica la causa de la merma.")
+        taller.dialogo(pg).get_by_role("button", name="Sumar 1", exact=True).nth(1).click()   # 1 de merma
+        taller.dialogo(pg).get_by_role("button", name="Registrar").click()
+        expect(taller.dialogo(pg).locator(".error-campo")).to_have_text("Explica la causa de la merma.")
         pg.fill("#pr-nota", "Hilo cortado")
-        pg.locator("#dialogo").get_by_role("button", name="Registrar").click()
-        expect(pg.locator("#toast")).to_contain_text("45 de 60 buenas · 3 merma")
+        taller.dialogo(pg).get_by_role("button", name="Registrar").click()
+        expect(taller.aviso(pg)).to_contain_text("45 de 60 buenas · 3 merma")
         expect(pg.locator("article.trabajo.actual", has_text="OT-2026-0101").locator(".produccion")).to_contain_text("45 de 60")
         return "35→45 de 60 buenas; merma sin explicación bloqueada; con explicación registrada (3 merma)"
 
     def e2e09():
         pg = pagina(False)
-        ingresar(pg, "coordinacion")
+        taller.entrar(pg, "coordinacion")
         resultado = []
         for nombre in ("En proceso", "Detenidas", "Por iniciar", "Diseño por resolver", "Atrasadas", "Urgentes", "Listas para entregar"):
             tarjeta = pg.locator("button.kpi", has_text=nombre)
@@ -224,10 +199,10 @@ with sync_playwright() as p:
 
     def e2e11():
         pg = pagina()
-        ingresar(pg, "aperez")
+        taller.entrar(pg, "aperez")
         libre = pg.locator("article.trabajo", has_text="Imprimir papel de transferencia")
         libre.get_by_role("button", name="Tomar este trabajo").click()
-        expect(pg.locator("#toast")).to_contain_text("quedó a tu nombre")
+        expect(taller.aviso(pg)).to_contain_text("quedó a tu nombre")
         tarjeta = pg.locator("article.trabajo.actual", has_text="OT-2026-0102")
         expect(tarjeta).to_contain_text("Imprimir papel de transferencia")
         return "la operaria tomó la etapa sin responsable de su área; pasó a su lista de trabajo actual"
@@ -246,26 +221,26 @@ with sync_playwright() as p:
 
     def e2e13():
         pg = pagina()
-        ingresar(pg, "lmunoz")
+        taller.entrar(pg, "lmunoz")
         img = pg.locator("article.trabajo.actual", has_text="OT-2026-0101").locator(".miniatura img")
         expect(img).to_be_visible()
         esperar_imagen(pg, img)
         ancho = img.evaluate("i => i.naturalWidth")
         pg.locator(".miniatura").first.click()
-        expect(pg.locator("#dialogo img.imagen-grande")).to_be_visible()
+        expect(taller.dialogo(pg).locator("img.imagen-grande")).to_be_visible()
         return f"miniatura del diseño aprobado cargada ({ancho} px de ancho); al tocarla se abre en grande"
 
     def e2e14():
         pg = pagina()
-        ingresar(pg, "lmunoz")
+        taller.entrar(pg, "lmunoz")
         pg.locator("article.trabajo.actual", has_text="OT-2026-0101").get_by_role("button", name="Ver en 3D").click()
         pg.wait_for_selector("#dialogo model-viewer.listo, #dialogo img.imagen-grande", timeout=60000)
-        if pg.locator("#dialogo img.imagen-grande").count():
+        if taller.dialogo(pg).locator("img.imagen-grande").count():
             # Equipo sin WebGL (p. ej. un servidor sin GPU): la app debe caer a la imagen y avisarlo.
-            expect(pg.locator("#dialogo .aviso")).to_contain_text("no puede mostrar 3D")
-            esperar_imagen(pg, pg.locator("#dialogo img.imagen-grande"))
+            expect(taller.dialogo(pg).locator(".aviso")).to_contain_text("no puede mostrar 3D")
+            esperar_imagen(pg, taller.dialogo(pg).locator("img.imagen-grande"))
             return "navegador sin WebGL: en vez del 3D se muestra la imagen del diseño con el aviso correspondiente"
-        arte = pg.locator("#dialogo .opcion-arte[aria-pressed=true]").inner_text()
+        arte = taller.dialogo(pg).locator(".opcion-arte[aria-pressed=true]").inner_text()
         textura = pg.evaluate("""() => { const m = document.querySelector('#dialogo model-viewer').model.materials;
             return !!m.find(x => x.name === 'estampado').pbrMetallicRoughness.baseColorTexture.texture; }""")
         assert textura, "el estampado no recibió la textura del arte"
@@ -277,18 +252,18 @@ with sync_playwright() as p:
 
     def e2e12():
         pg = pagina(False)
-        ingresar(pg, "coordinacion")
+        taller.entrar(pg, "coordinacion")
         pg.locator("button.kpi", has_text="Listas para entregar").click()
         pg.locator(".tabla tbody tr", has_text="OT-2026-0105").click()
         pg.get_by_role("button", name="Registrar entrega").click()
-        pg.locator("#dialogo").get_by_role("button", name="Registrar entrega").click()
-        expect(pg.locator("#toast")).to_contain_text("OT-2026-0105 entregada")
+        taller.dialogo(pg).get_by_role("button", name="Registrar entrega").click()
+        expect(taller.aviso(pg)).to_contain_text("OT-2026-0105 entregada")
         expect(pg.locator(".siguiente.entregada")).to_contain_text("Entregada el")
         return "orden lista → entregada; queda el registro de fecha y autor; sale del tablero"
 
     def e2e15():
         pg = pagina(False)
-        ingresar(pg, "coordinacion")
+        taller.entrar(pg, "coordinacion")
         pg.locator("#nav a", has_text="Indicadores").click()
         expect(pg.locator(".cifra")).to_have_count(4)
         expect(pg.locator(".grafico")).to_have_count(4)
@@ -308,13 +283,13 @@ with sync_playwright() as p:
     def e2e16():
         pg = pagina()
         pg.goto(URL + "/#/acceso")
-        abrir_ingreso(pg)   # el enlace está en la tarjeta
+        taller.abrir_ingreso(pg)   # el enlace está en la tarjeta
         pg.get_by_role("link", name="Aviso de privacidad").click()
         expect(pg.locator(".privacidad h1")).to_have_text("Aviso de privacidad")
         secciones = pg.locator(".privacidad h2").count()
         assert pg.locator("#barra").is_hidden(), "la barra no debería mostrarse sin sesión"
         adm = pagina(False)
-        ingresar(adm, "admin")
+        taller.entrar(adm, "admin")
         adm.goto(URL + "/#/admin")
         with adm.expect_download() as descarga:
             adm.locator(".tabla tbody tr", has_text="lmunoz").get_by_role("link", name="Sus datos").click()
@@ -329,7 +304,7 @@ with sync_playwright() as p:
 
     def e2e17():
         pc = pagina(False)
-        ingresar(pc, "coordinacion")
+        taller.entrar(pc, "coordinacion")
         oid = id_orden(pc, "OT-2026-0101")
         pg = pagina()
         pg.goto(f"{URL}/#/orden/{oid}")   # lo que abre el teléfono al escanear el QR
@@ -343,7 +318,7 @@ with sync_playwright() as p:
 
     def e2e18():
         pg = pagina(False)
-        ingresar(pg, "coordinacion")
+        taller.entrar(pg, "coordinacion")
         pg.goto(f"{URL}/#/orden/{id_orden(pg, 'OT-2026-0101')}")
         pg.get_by_role("link", name="Hoja de trabajo").click()
         expect(pg.locator(".hoja h1")).to_contain_text("OT-2026-0101")
@@ -357,29 +332,29 @@ with sync_playwright() as p:
 
     def e2e19():
         pg = pagina(False)
-        ingresar(pg, "coordinacion")
+        taller.entrar(pg, "coordinacion")
         insignia = pg.locator("#btn-avisos .insignia")
         expect(insignia).to_be_visible(timeout=10000)
         n = insignia.inner_text()
         pg.locator("#btn-avisos").click()
-        detenidas = pg.locator("#dialogo .lista-avisos li.aviso-detenida")
+        detenidas = taller.dialogo(pg).locator(".lista-avisos li.aviso-detenida")
         expect(detenidas.first).to_contain_text("Detenida")
         texto = detenidas.first.inner_text().replace("\n", " · ")
-        pg.locator("#dialogo").get_by_role("button", name="Cerrar").click()
+        taller.dialogo(pg).get_by_role("button", name="Cerrar").click()
         expect(insignia).to_have_count(0)
         return f"campana con insignia {n}; incluye «{texto}»; al abrirlos la insignia desaparece"
 
     def e2e20():
         pg = pagina(False)
-        ingresar(pg, "ventas")
+        taller.entrar(pg, "ventas")
         plantilla = pg.request.get(URL + "/api/ordenes/plantilla.csv").body()
         pg.goto(URL + "/#/nueva")
         pg.get_by_role("button", name="Importar planilla").click()
         pg.set_input_files("#imp-archivo", files=[{"name": "ordenes.csv", "mimeType": "text/csv", "buffer": plantilla}])
-        expect(pg.locator("#dialogo .resultado-importacion")).to_contain_text("2 órdenes listas para importar")
-        filas = pg.locator("#dialogo .resultado-importacion tbody tr").count()
-        pg.locator("#dialogo").get_by_role("button", name="Importar 2 órdenes").click()
-        expect(pg.locator("#toast")).to_contain_text("2 órdenes importadas")
+        expect(taller.dialogo(pg).locator(".resultado-importacion")).to_contain_text("2 órdenes listas para importar")
+        filas = taller.dialogo(pg).locator(".resultado-importacion tbody tr").count()
+        taller.dialogo(pg).get_by_role("button", name="Importar 2 órdenes").click()
+        expect(taller.aviso(pg)).to_contain_text("2 órdenes importadas")
         pg.wait_for_url("**/#/tablero")
         pg.wait_for_selector(".tabla tbody tr")
         pg.fill("#f-q", "OT-2026-050"); pg.wait_for_timeout(600)
@@ -388,10 +363,10 @@ with sync_playwright() as p:
 
     def e2e21():
         pg = pagina(False)
-        ingresar(pg, "admin")
+        taller.entrar(pg, "admin")
         pg.goto(URL + "/#/admin")
         pg.get_by_role("button", name="Nuevo tipo").click()
-        d = pg.locator("#dialogo")
+        d = taller.dialogo(pg)
         pg.fill("#tt-codigo", "SERIGRAFIA")
         pg.fill("#tt-nombre", "Serigrafía textil")
         d.locator(".editor-ruta li").nth(0).get_by_role("textbox", name="Actividad").fill("Revelar y estampar")
@@ -401,14 +376,14 @@ with sync_playwright() as p:
         segunda.get_by_role("combobox", name="Área").select_option(label="Terminaciones")
         segunda.get_by_role("combobox", name="Empieza").select_option("paralelo")
         d.get_by_role("button", name="Guardar").click()
-        expect(pg.locator("#toast")).to_contain_text("Tipo de trabajo creado")
+        expect(taller.aviso(pg)).to_contain_text("Tipo de trabajo creado")
         tipo = pg.locator(".lista-tipos > li", has_text="Serigrafía textil")
         expect(tipo).to_contain_text("Terminaciones · en paralelo")
         return "admin creó «Serigrafía textil» con 2 etapas, la segunda en paralelo; aparece en la lista de tipos"
 
     def e2e22():
         pg = pagina(False)
-        ingresar(pg, "coordinacion")
+        taller.entrar(pg, "coordinacion")
         pg.goto(f"{URL}/#/orden/{id_orden(pg, 'OT-2026-0501')}")
         expect(pg.locator(".ruta li.actual")).to_have_count(1)
         pg.get_by_role("button", name="Editar ruta").click()
@@ -416,7 +391,7 @@ with sync_playwright() as p:
         actividad = segunda.locator("b").first.inner_text()
         segunda.get_by_role("button", name=f'Editar "{actividad}"').click()
         pg.select_option("#et-forma", "paralelo")
-        pg.locator("#dialogo").get_by_role("button", name="Guardar").click()
+        taller.dialogo(pg).get_by_role("button", name="Guardar").click()
         pg.get_by_role("button", name="Listo").click()
         expect(pg.locator(".ruta li.actual")).to_have_count(2)
         expect(pg.locator(".ruta li").nth(1)).to_contain_text("En paralelo con la anterior")
@@ -424,7 +399,7 @@ with sync_playwright() as p:
 
     def e2e23():
         pg = pagina(False)
-        ingresar(pg, "coordinacion")
+        taller.entrar(pg, "coordinacion")
         pg.locator("#nav a", has_text="Indicadores").click()
         with pg.expect_download() as descarga:
             pg.get_by_role("link", name="Descargar planilla").click()
@@ -436,7 +411,7 @@ with sync_playwright() as p:
 
     def e2e24():
         pg = pagina()
-        ingresar(pg, "lmunoz")
+        taller.entrar(pg, "lmunoz")
         alcance = pg.evaluate("navigator.serviceWorker.ready.then(r => r.scope)")
         pg.reload(); pg.wait_for_selector("article.trabajo")   # la segunda carga queda en la caché del worker
         pg.context.set_offline(True)
@@ -455,17 +430,17 @@ with sync_playwright() as p:
 
     def e2e25():
         pg = pagina(False)
-        ingresar(pg, "diseno")
+        taller.entrar(pg, "diseno")
         pg.goto(f"{URL}/#/diseno"); pg.wait_for_selector(".piezas")
         pg.locator(".encabezado").get_by_role("button", name="Subir diseño").click()
         opcion = pg.locator("#dz-orden option", has_text="OT-2026-0106")
         pg.select_option("#dz-orden", value=opcion.get_attribute("value"))
         pg.set_input_files("#dz-archivo", str(RAIZ / "app" / "demo" / "letrero_cafe.png"))
-        expect(pg.locator("#dialogo .zona-archivo.con-archivo")).to_contain_text("letrero_cafe.png")
-        esperar_imagen(pg, pg.locator("#dialogo .zona-previa img"))
+        expect(taller.dialogo(pg).locator(".zona-archivo.con-archivo")).to_contain_text("letrero_cafe.png")
+        esperar_imagen(pg, taller.dialogo(pg).locator(".zona-previa img"))
         pg.fill("#dz-desc", "Pendón roller 85 × 200 cm, versión 1")
-        pg.locator("#dialogo").get_by_role("button", name="Subir").click()
-        expect(pg.locator("#toast")).to_contain_text("Diseño subido")
+        taller.dialogo(pg).get_by_role("button", name="Subir").click()
+        expect(taller.aviso(pg)).to_contain_text("Diseño subido", timeout=30000)   # WebKit en GitHub tarda en subir el archivo
         tarjeta = pg.locator("article.pieza-diseno", has_text="OT-2026-0106")
         expect(tarjeta).to_contain_text("Por revisar")
         esperar_imagen(pg, tarjeta.locator(".lienzo img"))
@@ -474,7 +449,7 @@ with sync_playwright() as p:
 
     def e2e26():
         pg = pagina(False)
-        ingresar(pg, "ventas")
+        taller.entrar(pg, "ventas")
         pg.fill("#f-q", "OT-2026-0101"); pg.wait_for_timeout(600)
         pg.locator(".tabla tbody tr").first.click()
         pg.get_by_role("tab", name="Materiales y productos").click()
@@ -511,13 +486,13 @@ with sync_playwright() as p:
             for usuario, rutas in VISTAS_ACC.items():
                 pg = contexto_acc(movil)
                 if usuario:
-                    ingresar(pg, usuario)
+                    taller.entrar(pg, usuario)
                 for ruta in rutas:
                     abrir(pg, ruta)
                     pg.add_script_tag(content=AXE)
                     for estado in (("", "tarjeta abierta") if ruta == "#/acceso" else ("",)):
                         if estado:
-                            abrir_ingreso(pg)
+                            taller.abrir_ingreso(pg)
                         r = pg.evaluate("t => axe.run(document, {runOnly: {type: 'tag', values: t}})", WCAG)
                         revisadas += 1
                         problemas += [f"{'teléfono' if movil else 'escritorio'} {ruta} {estado}: {v['id']} ({v['impact']}, {len(v['nodes'])})"
@@ -539,7 +514,7 @@ with sync_playwright() as p:
         expect(pg.locator("#usuario")).to_be_focused()              # la tarjeta se abre con el foco en Usuario
         pg.keyboard.press("Escape")
         expect(pg.locator("button.abrir-ingreso")).to_be_focused()  # Esc la cierra y devuelve el foco
-        expect(pg.locator(".ingreso-capa")).to_be_hidden()
+        expect(pg.locator(".ingreso-capa")).to_be_hidden(timeout=15000)   # el cierre anima ~1,5 s; WebKit en GitHub va lento
         pg.keyboard.press("Enter")
         expect(pg.locator("#usuario")).to_be_focused()
         pg.keyboard.type("coordinacion"); pg.keyboard.press("Tab"); pg.keyboard.type(PW); pg.keyboard.press("Enter")
@@ -556,7 +531,7 @@ with sync_playwright() as p:
         expect(pg.locator("[role=tab]").last).to_be_focused()
         expect(pg.locator("[role=tab]").last).to_have_attribute("aria-selected", "true")
         pg.locator("#btn-cuenta").focus(); pg.keyboard.press("Enter")
-        expect(pg.locator("#dialogo")).to_have_attribute("open", "")
+        expect(taller.dialogo(pg)).to_have_attribute("open", "")
         pg.keyboard.press("Escape")
         expect(pg.locator("#btn-cuenta")).to_be_focused()           # el foco vuelve a quien abrió el diálogo
         return (f"saltar al contenido es el primer Tab; «Iniciar sesión» con Enter abre la tarjeta y Esc la cierra; ingreso con teclado; foco al título y pestaña «{titulo}»; "
@@ -564,7 +539,7 @@ with sync_playwright() as p:
 
     def acc03():
         pg = contexto_acc(True, ancho=320)
-        ingresar(pg, "coordinacion")
+        taller.entrar(pg, "coordinacion")
         datos = []
         for ruta in ("#/tablero", "#/orden/1", "#/indicadores", "#/nueva"):
             abrir(pg, ruta)
@@ -618,11 +593,11 @@ with sync_playwright() as p:
         pg.emulate_media(color_scheme="dark"); pg.emulate_media(color_scheme="light")
         assert tema() == "oscuro", "la elección guardada debe mandar sobre el sistema"
         fondo = pg.evaluate("getComputedStyle(document.querySelector('.ingreso-fondo')).backgroundColor")
-        ingresar(pg, "coordinacion")
+        taller.entrar(pg, "coordinacion")
         expect(pg.locator("#reloj-barra").get_by_role("button", name="Modo oscuro")).to_have_attribute("aria-pressed", "true")
         superficie = pg.evaluate("getComputedStyle(document.body).backgroundColor")
         pg.locator("#btn-cuenta").click()
-        pg.locator("#dialogo").get_by_role("button", name="Como el sistema").click()
+        taller.dialogo(pg).get_by_role("button", name="Como el sistema").click()
         assert tema() == "claro" and pg.evaluate("localStorage.getItem('kotoduo-tema')") is None
         expect(pg.locator("#reloj-barra").get_by_role("button", name="Modo oscuro")).to_have_attribute("aria-pressed", "false")
         pg.keyboard.press("Escape")
@@ -648,7 +623,7 @@ with sync_playwright() as p:
             pg.goto(URL + "/#/privacidad"); pg.wait_for_selector(".privacidad")
             expect(pg.locator("#reloj-publico time")).to_be_visible()
             expect(pg.locator("#reloj-publico").get_by_role("button", name="Modo oscuro")).to_be_visible()
-            ingresar(pg, "coordinacion")
+            taller.entrar(pg, "coordinacion")
             expect(pg.locator("#reloj-barra time")).to_be_visible()
             assert pg.locator("#reloj-publico").is_hidden()
             hora = pg.locator("#reloj-barra .reloj-hora").inner_text()
@@ -660,6 +635,21 @@ with sync_playwright() as p:
             vistos.append(f"{'teléfono' if movil else 'escritorio'} {hora}")
             ctx.close()
         return "hora de Temuco en el ingreso, la privacidad sin sesión, la barra del tablero y la orden; oculta al imprimir (" + ", ".join(vistos) + ")"
+
+    def e2e30():
+        # Volver a tener red llama a render(): antes redibujaba el ingreso, cerraba la tarjeta y borraba lo escrito.
+        pg = pagina()
+        pg.goto(URL + "/#/acceso")
+        taller.abrir_ingreso(pg)
+        pg.fill("#usuario", "lmunoz")
+        pg.context.set_offline(True)
+        pg.wait_for_timeout(300)
+        pg.context.set_offline(False)
+        expect(taller.aviso(pg)).to_contain_text("Conexión recuperada")
+        pg.wait_for_timeout(1000)
+        expect(pg.locator(".ingreso.abierto")).to_have_count(1)
+        expect(pg.locator("#usuario")).to_have_value("lmunoz")
+        return "sin red y de vuelta: la tarjeta sigue abierta y «Usuario» conserva «lmunoz»"
 
     def e2e29():
         vistos = []
@@ -693,7 +683,7 @@ with sync_playwright() as p:
             assert max(map(abs, t)) <= 2, f"la tarjeta no quedó centrada: desvío {t}"
             expect(boton).to_have_attribute("aria-expanded", "true")
             pg.keyboard.press("Escape")
-            expect(pg.locator(".ingreso-capa")).to_be_hidden()
+            expect(pg.locator(".ingreso-capa")).to_be_hidden(timeout=15000)
             expect(boton).to_be_focused()
             expect(boton).to_have_attribute("aria-expanded", "false")
             vistos.append(f"{'teléfono' if movil else 'escritorio'}: K al centro (desvío {max(map(abs, k)):.0f} px) y tarjeta centrada ({max(map(abs, t)):.0f} px)")
@@ -708,14 +698,14 @@ with sync_playwright() as p:
             for usuario, lista in rutas.items():
                 pg = contexto_acc(movil, tema="dark")
                 if usuario:
-                    ingresar(pg, usuario)
+                    taller.entrar(pg, usuario)
                 for ruta in lista:
                     abrir(pg, ruta)
                     assert pg.evaluate("document.documentElement.dataset.tema") == "oscuro", f"{ruta}: la página no tomó el modo oscuro"
                     pg.add_script_tag(content=AXE)
                     for estado in (("", "tarjeta abierta") if ruta == "#/acceso" else ("",)):
                         if estado:
-                            abrir_ingreso(pg)
+                            taller.abrir_ingreso(pg)
                         r = pg.evaluate("t => axe.run(document, {runOnly: {type: 'tag', values: t}})", WCAG)
                         revisadas += 1
                         problemas += [f"{'teléfono' if movil else 'escritorio'} {ruta} {estado}: {v['id']} ({v['impact']}, {len(v['nodes'])})"
@@ -752,6 +742,7 @@ with sync_playwright() as p:
     paso("CP-E2E-27", "La persona elige el modo oscuro y su elección manda sobre el sistema", "Se recuerda al recargar; «Como el sistema» lo devuelve", e2e27)
     paso("CP-E2E-28", "Reloj del taller visible en todas las pantallas", "Hora de Temuco en ingreso, páginas públicas y barra; oculto al imprimir", e2e28)
     paso("CP-E2E-29", "«Iniciar sesión» despliega la tarjeta de ingreso", "La K va al centro y se abre en la tarjeta centrada; foco en Usuario; Esc la cierra", e2e29)
+    paso("CP-E2E-30", "Lo escrito en el ingreso se mantiene al volver la conexión", "La tarjeta sigue abierta con lo escrito", e2e30)
     paso("CP-E2E-26", "Ventas consulta los materiales de una orden en producción", "Solo lectura; aviso de que los ajusta coordinación", e2e26)
     paso("CP-ACC-01", "Revisión automática WCAG 2.2 AA de cada pantalla y perfil", "axe-core sin incumplimientos A/AA en escritorio y teléfono", acc01)
     paso("CP-ACC-05", "Revisión WCAG 2.2 AA en modo oscuro", "axe-core sin incumplimientos A/AA en las pantallas clave", acc05)
