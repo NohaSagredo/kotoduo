@@ -265,6 +265,16 @@ def exportar_datos(usuario_id: int, admin: Usuario = Depends(solo_admin),
         "notas": filas(
             """SELECT o.codigo, n.texto, n.creada_en FROM notas_orden n JOIN ordenes_trabajo o ON o.id = n.orden_id
                WHERE n.autor_id = %(id)s ORDER BY n.creada_en DESC"""),
+        "whatsapp": filas(
+            """SELECT telefono, whatsapp_desde AS consentimiento_desde FROM usuarios
+               WHERE id = %(id)s AND telefono IS NOT NULL"""),
+        "notificaciones_whatsapp": filas(
+            """SELECT n.evento, n.telefono, n.parametros, n.estado, n.creada_en, n.actualizada_en FROM notificaciones n
+               WHERE n.usuario_id = %(id)s ORDER BY n.creada_en DESC"""),
+        "incidencias_resueltas": filas(
+            """SELECT o.codigo, e.actividad, i.abierta_en, i.resuelta_en, i.via, i.comentario
+               FROM incidencias i JOIN etapas_orden e ON e.id = i.etapa_id JOIN ordenes_trabajo o ON o.id = e.orden_id
+               WHERE i.resuelta_por = %(id)s ORDER BY i.resuelta_en DESC"""),
         "acciones_en_bitacora": filas(
             """SELECT accion, entidad, entidad_id, ocurrido_en FROM auditoria
                WHERE actor_id = %(id)s ORDER BY ocurrido_en DESC"""),

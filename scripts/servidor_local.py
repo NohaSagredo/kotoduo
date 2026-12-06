@@ -70,6 +70,8 @@ def main() -> None:
             c.execute("ALTER ROLE kotoduo_app WITH LOGIN")
 
     os.environ["DATABASE_URL"] = app_uri
+    # Sin Meta configurado, los avisos por WhatsApp se ven en #/whatsapp-simulador (cuenta admin).
+    os.environ.setdefault("WHATSAPP_PROVEEDOR", "simulado")
     os.environ.setdefault("COOKIE_SECURE", "false")  # HTTP local; en producción va detrás de HTTPS
     if args.acceso_rapido:
         os.environ["KOTODUO_ACCESO_RAPIDO"] = "1"

@@ -492,7 +492,8 @@ const DISENO = { sin_diseno: 'Sin diseño', pendiente: 'Por revisar', aprobado: 
 const ACCIONES = { crear: 'Creó', editar: 'Editó', agregar_etapa: 'Agregó etapa', editar_etapa: 'Modificó etapa', eliminar_etapa: 'Eliminó etapa', registrar_diseno: 'Registró diseño', revisar_diseno: 'Revisó diseño', inicio_sesion: 'Inició sesión', cierre_sesion: 'Cerró sesión', cambio_password: 'Cambió contraseña',
   tomar_etapa: 'Tomó etapa', mover_etapa: 'Reordenó etapa', entregar: 'Registró entrega', anular: 'Anuló la orden', adjuntar_archivo: 'Adjuntó archivo de diseño',
   agregar_material: 'Agregó material', marcar_material: 'Actualizó material', quitar_material: 'Quitó material',
-  exportar_datos: 'Exportó datos personales', importar: 'Importó órdenes desde planilla', agregar_producto: 'Agregó producto', editar_producto: 'Editó producto', quitar_producto: 'Quitó producto' };
+  exportar_datos: 'Exportó datos personales', importar: 'Importó órdenes desde planilla', agregar_producto: 'Agregó producto', editar_producto: 'Editó producto', quitar_producto: 'Quitó producto',
+  resolver_incidencia: 'Resolvió incidencia', activar_whatsapp: 'Activó avisos por WhatsApp', desactivar_whatsapp: 'Desactivó avisos por WhatsApp' };
 
 /* Cómo empieza una etapa respecto de la anterior (migración 008). */
 const FORMAS = { secuencial: 'Cuando termina la anterior', paralelo: 'Junto con la anterior (en paralelo)', traspaso: 'Con las primeras unidades de la anterior' };
@@ -659,6 +660,35 @@ async function accion(fn, exito, boton) {
   }
 }
 
+// ------------------------------------------------------------------ incidencias (1.8)
+/* Cada «Reportar problema» abre una incidencia. Coordinación la marca resuelta con un comentario (aquí o
+ * desde el aviso de WhatsApp) y el operario ve el comentario en su trabajo. La etapa sigue detenida hasta
+ * que la reanude quien la opera. */
+const VIA_RESOLUCION = { web: 'desde Kotoduo', whatsapp: 'por WhatsApp', reanudacion: 'al reanudar la etapa' };
+function resolverIncidencia(id, codigo) {
+  const campo = h('textarea', { maxlength: 500, rows: 3, placeholder: 'Ej.: se cambió el hilo y se calibró la tensión' });
+  return dialogoFormulario(`Resolver incidencia${codigo ? ' · ' + codigo : ''}`, [
+    { id: 'dlg-resolucion', etiqueta: '¿Cómo se resolvió?', el: campo },
+    { id: 'dlg-resolucion-ayuda', el: h('p', { class: 'muted', text: 'El operario verá este comentario en su trabajo. La etapa sigue detenida hasta que la reanude.' }) },
+  ], 'Marcar resuelta', async () => {
+    const t = campo.value.trim();
+    if (t.length < 3) { campo.focus(); throw new Error('Escribe cómo se resolvió (al menos 3 caracteres).'); }
+    await api('POST', `/api/incidencias/${id}/resolver`, { comentario: t });
+    aviso('Incidencia resuelta');
+    avisos = avisos.filter(a => a.incidencia_id !== id); pintarCampana();
+  });
+}
+function lineaResolucion(i) {
+  if (!i?.resuelta_en) return null;
+  const cuando = h('time', { datetime: i.resuelta_en, text: fmtHora(i.resuelta_en) });
+  return h('div', { class: 'resolucion' }, ic('check'), h('div', {},
+    i.via === 'reanudacion' ? h('span', {}, 'Cerrada al reanudar la etapa · ', cuando)
+      : h('span', {}, h('b', { text: `Resuelta por ${i.resuelta_por}` }), ` ${VIA_RESOLUCION[i.via]} · `, cuando),
+    i.comentario ? h('div', { class: 'nota', text: i.comentario }) : null));
+}
+const botonResolver = (i, codigo) => tiene('resolver_incidencias') && i && !i.resuelta_en
+  ? h('button', { type: 'button', class: 'secundario mini-boton resolver', onclick: () => resolverIncidencia(i.id, codigo) }, ic('check'), 'Marcar resuelta') : null;
+
 // ------------------------------------------------------------------ diálogos
 function dialogo(titulo, contenido, botones) {
   const d = $('#dialogo');
@@ -803,6 +833,7 @@ const RUTAS = [
   [/^#\/tablero$/, vistaTablero],
   [/^#\/diseno$/, vistaDiseno],
   [/^#\/nueva$/, vistaNuevaOrden],
+  [/^#\/whatsapp-simulador$/, vistaSimuladorWhatsapp],
   [/^#\/orden\/(\d+)$/, vistaOrden],
   [/^#\/orden\/(\d+)\/imprimir$/, vistaHoja],
   [/^#\/admin$/, vistaAdmin],
@@ -926,7 +957,7 @@ const TITULO_AVISO = {
   diseno_pendiente: (a) => `Diseño por revisar (${a.detalle})`,
 };
 const ICONO_AVISO = { disponible: 'play', diseno_aprobado: 'diseno', detenida: 'pausa', lista: 'entrega', diseno_pendiente: 'diseno' };
-const detalleAviso = (a) => a.tipo === 'detenida' ? `${a.codigo} · ${textoDetencion(a.categoria, a.detalle)}`
+const detalleAviso = (a) => a.tipo === 'detenida' ? `${a.codigo} · ${a.reporto ? a.reporto + ': ' : ''}${textoDetencion(a.categoria, a.detalle)}`
   : a.tipo === 'lista' && a.detalle ? `${a.codigo} · ${a.detalle}` : a.codigo;
 const claveVisto = () => `kotoduo-avisos-${yo?.id}`;
 const noVistos = () => { const visto = localStorage.getItem(claveVisto()) || ''; return avisos.filter(a => a.ocurrido_en > visto); };
@@ -982,13 +1013,76 @@ function dialogoAvisos() {
         const r = await Notification.requestPermission(); ev.currentTarget.replaceWith(h('p', { class: 'muted', text: r === 'granted' ? 'Notificaciones activadas.' : 'Notificaciones no permitidas.' }));
       } }, ic('campana'), 'Recibir avisos aunque la app esté cerrada')
     : null;
+  const zonaWhatsapp = h('section', { class: 'stack ajustes-whatsapp', 'aria-label': 'Avisos por WhatsApp' });
   const d = dialogo('Avisos', h('div', { class: 'stack' },
     avisos.length ? h('ul', { class: 'lista-avisos' }, avisos.map(a => h('li', { class: 'aviso-' + a.tipo + (a.ocurrido_en > visto ? ' nuevo' : '') },
       h('span', { class: 'aviso-ic', 'aria-hidden': 'true' }, ic(ICONO_AVISO[a.tipo])),
       h('a', { href: `#/orden/${a.orden_id}`, onclick: () => d.close() }, h('b', { text: TITULO_AVISO[a.tipo](a) }), h('span', { text: detalleAviso(a) })),
-      h('time', { datetime: a.ocurrido_en, text: hace(a.ocurrido_en) }))))
+      h('time', { datetime: a.ocurrido_en, text: hace(a.ocurrido_en) }),
+      a.tipo === 'detenida' && a.incidencia_id && tiene('resolver_incidencias')
+        ? h('button', { type: 'button', class: 'secundario mini-boton resolver', onclick: () => { d.close(); resolverIncidencia(a.incidencia_id, a.codigo); } },
+            ic('check'), 'Marcar resuelta') : null)))
       : h('p', { class: 'muted', text: 'No hay avisos de los últimos tres días.' }),
-    permiso), [h('button', { type: 'button', class: 'primario', text: 'Cerrar', onclick: () => d.close() })]);
+    permiso, zonaWhatsapp), [h('button', { type: 'button', class: 'primario', text: 'Cerrar', onclick: () => d.close() })]);
+  ajustesWhatsapp(zonaWhatsapp, () => d.close());
+}
+
+/* Avisos por WhatsApp: cada persona registra su número y da (o retira) su consentimiento (Ley 21.719). */
+async function ajustesWhatsapp(cont, cerrar) {
+  let w;
+  try { w = await apiSinCarga('GET', '/api/sesion/whatsapp'); } catch { return; }
+  if (!w.activo || !w.eventos.length) return;
+  const titulo = h('h3', { text: 'Avisos por WhatsApp' });
+  const lista = h('p', { class: 'muted', text: 'Te llegan cuando: ' + w.eventos.map(e => e.descripcion.charAt(0).toLowerCase() + e.descripcion.slice(1)).join('; ') + '.' });
+  const simulador = w.proveedor === 'simulado' && tiene('administrar')
+    ? h('a', { href: '#/whatsapp-simulador', onclick: cerrar }, 'Abrir el simulador de WhatsApp') : null;
+  if (w.whatsapp_desde) {
+    cont.replaceChildren(titulo, h('p', {}, 'Activados en el número ', h('b', { text: '+' + w.telefono }), '.'), lista,
+      h('div', { class: 'fila entre' }, simulador || h('span'), h('button', { type: 'button', class: 'quiet peligro', onclick: async () => {
+        try { await api('DELETE', '/api/sesion/whatsapp'); aviso('Ya no recibirás avisos por WhatsApp'); ajustesWhatsapp(cont, cerrar); } catch (e) { aviso(e.message, true); }
+      } }, 'Dejar de recibir')));
+    return;
+  }
+  const tel = h('input', { id: 'wsp-telefono', type: 'tel', inputmode: 'tel', autocomplete: 'tel', placeholder: '+56 9 1234 5678', maxlength: 20 });
+  const acepto = h('input', { id: 'wsp-acepto', type: 'checkbox' });
+  const err = h('p', { class: 'error-campo', role: 'alert' });
+  cont.replaceChildren(titulo, lista,
+    h('div', {}, h('label', { for: 'wsp-telefono', text: 'Tu número de WhatsApp' }), tel),
+    h('label', { class: 'check', for: 'wsp-acepto' }, acepto,
+      'Acepto que Kotoduo use este número solo para avisarme del trabajo del taller. Meta (WhatsApp) procesa el envío fuera de Chile. Puedo dejar de recibirlos cuando quiera.'),
+    err, h('div', { class: 'fila entre' }, simulador || h('span'), h('button', { type: 'button', class: 'secundario', onclick: async () => {
+      if (!/^\+?[0-9 ]{8,20}$/.test(tel.value.trim())) return marcarError(err, 'Escribe el número con código de país, por ejemplo +56 9 1234 5678.', tel);
+      if (!acepto.checked) return marcarError(err, 'Para recibir avisos tienes que aceptar el uso de tu número.', acepto);
+      try { await api('PUT', '/api/sesion/whatsapp', { telefono: tel.value.trim(), acepto: true }); aviso('Avisos por WhatsApp activados'); ajustesWhatsapp(cont, cerrar); }
+      catch (e) { marcarError(err, e.message, tel); }
+    } }, ic('check'), 'Recibir avisos por WhatsApp')));
+}
+
+/* Simulador de WhatsApp (solo administración y con WHATSAPP_PROVEEDOR=simulado): muestra los avisos como
+ * llegarían al teléfono y permite presionar «Marcar resuelta» y responder. Pasa por el mismo webhook firmado. */
+async function vistaSimuladorWhatsapp() {
+  if (!tiene('administrar')) throw new Error('El simulador es solo para administración.');
+  const conversaciones = await api('GET', '/api/whatsapp/simulador');
+  const enviar = (tel, cuerpo, boton) => accion(() => api('POST', `/api/whatsapp/simulador/${tel}`, cuerpo), null, boton);
+  const chat = (c) => {
+    const texto = h('input', { id: 'sim-' + c.telefono, maxlength: 500, placeholder: 'Escribe una respuesta', autocomplete: 'off' });
+    return h('article', { class: 'card chat' },
+      h('header', { class: 'chat-cabecera' }, h('span', { class: 'avatar', text: (c.nombre || '?').slice(0, 1) }),
+        h('div', {}, h('b', { text: c.nombre || 'Número sin cuenta' }), h('span', { class: 'muted', text: ' +' + c.telefono }))),
+      h('ol', { class: 'chat-mensajes', 'aria-label': `Conversación con ${c.nombre || c.telefono}` }, c.mensajes.map(m => h('li', { class: 'globo de-' + m.de },
+        h('p', { text: m.texto }),
+        m.boton ? h('button', { type: 'button', class: 'globo-boton', onclick: (ev) => enviar(c.telefono, { token: m.token }, ev.currentTarget) }, m.boton) : null,
+        h('time', { datetime: m.en, text: fmtHora(m.en) })))),
+      h('form', { class: 'chat-responder', onsubmit: (ev) => { ev.preventDefault(); const t = texto.value.trim(); if (t) enviar(c.telefono, { texto: t }, ev.submitter); } },
+        h('label', { for: texto.id, class: 'oculto', text: `Responder como ${c.nombre || c.telefono}` }), texto,
+        h('button', { type: 'submit', class: 'primario' }, ic('flecha'), 'Enviar')));
+  };
+  return h('section', {},
+    h('div', { class: 'encabezado' }, h('div', {}, h('h1', { text: 'Simulador de WhatsApp' }),
+      h('p', { class: 'sub', text: 'Modo de prueba: los avisos no salen a WhatsApp. Aquí se ven como llegarían al teléfono de cada persona.' })),
+      h('button', { type: 'button', class: 'secundario', onclick: () => render() }, ic('refrescar'), 'Actualizar')),
+    conversaciones.length ? h('div', { class: 'chats' }, conversaciones.map(chat))
+      : h('div', { class: 'card vacio', text: 'Todavía no hay avisos. Activa WhatsApp desde la campana y reporta un problema desde Mi trabajo.' }));
 }
 
 // ------------------------------------------------------------------ instalación y conexión
@@ -1348,14 +1442,17 @@ function tarjetaTrabajo(e) {
           etiquetaForma(e),
           h('p', { class: 'muted' }, e.cliente ? e.cliente + ' · ' : '', e.descripcion)),
         archivo && !destacada ? h('figure', {}, miniatura(archivo, titulo), h('figcaption', { text: `Diseño v${e.diseno_version}` })) : null),
-      e.estado === 'pausada' && e.motivo_pausa ? h('div', { class: 'aviso' }, ic('alerta'), h('span', {}, h('b', { text: 'Detenida: ' }), textoDetencion(e.categoria_pausa, e.motivo_pausa))) : null,
+      e.estado === 'pausada' && e.motivo_pausa ? h('div', { class: 'aviso' + (e.incidencia?.resuelta_en ? ' resuelta' : '') }, ic('alerta'), h('div', { class: 'stack-mini' },
+        h('span', {}, h('b', { text: 'Detenida: ' }), textoDetencion(e.categoria_pausa, e.motivo_pausa)),
+        lineaResolucion(e.incidencia), botonResolver(e.incidencia, e.codigo))) : null,
       avance(e, e.cantidad_total),
       h('div', { class: 'siguiente' }, h('span', { class: 'sig-ic' }, ic('flecha')), h('div', {}, h('b', { text: 'Después de esta etapa' }),
         h('span', { text: e.siguiente_actividad && e.disponible ? `${e.siguiente_actividad} · ${e.siguiente_area}` : (e.disponible ? 'Orden terminada' : 'Ver ruta completa en la orden') }))),
       h('div', { class: 'meta' },
         h('span', { class: 'meta-item' + (e.fecha_compromiso && e.fecha_compromiso < hoyISO() ? ' vence' : '') }, ic('calendario'), fmtFecha(e.fecha_compromiso)),
         destacada ? null : chip(e.estado_diseno, 'Diseño: ' + DISENO[e.estado_diseno]),
-        e.notas ? h('a', { class: 'meta-item enlace-notas', href: `#/orden/${e.orden_id}` }, ic('nota'), `${e.notas} ${e.notas === 1 ? 'nota' : 'notas'}`) : null),
+        e.notas ? h('a', { class: 'meta-item enlace-notas', href: `#/orden/${e.orden_id}`, onclick: () => { pestanaOrden = { id: String(e.orden_id), nombre: 'notas' }; } }, ic('nota'), `${e.notas} ${e.notas === 1 ? 'nota' : 'notas'}`) : null,
+        e.incidencias ? h('a', { class: 'meta-item enlace-notas', href: `#/orden/${e.orden_id}`, onclick: () => { pestanaOrden = { id: String(e.orden_id), nombre: 'incidencias' }; } }, ic('alerta'), `${e.incidencias} ${e.incidencias === 1 ? 'incidencia' : 'incidencias'}`) : null),
       h('div', { class: 'acciones' }, botonesEtapa(e, { siguiente: e.siguiente_actividad, total: e.cantidad_total }))));
 }
 
@@ -2229,7 +2326,9 @@ async function vistaOrden(id) {
       h('span', { class: 'paso' }, e.estado === 'completada' ? ic('check') : e.estado === 'pausada' ? ic('pausa') : String(i + 1)),
       h('div', { class: 'stack' },
         h('div', { class: 'fila entre' }, h('div', {}, h('b', { text: e.actividad }), h('div', { class: 'muted', text: e.area + (selector ? '' : ' · ' + (e.responsable || 'Sin responsable')) }), i ? etiquetaForma(e) : null), chip(e.estado, ESTADOS_ETAPA[e.estado])),
-        e.estado === 'pausada' && e.motivo_pausa ? h('div', { class: 'aviso' }, h('b', { text: 'Detenida: ' }), textoDetencion(e.categoria_pausa, e.motivo_pausa)) : null,
+        e.estado === 'pausada' && e.motivo_pausa ? h('div', { class: 'aviso' + (e.incidencia?.resuelta_en ? ' resuelta' : '') }, h('div', { class: 'stack-mini' },
+          h('span', {}, h('b', { text: 'Detenida: ' }), textoDetencion(e.categoria_pausa, e.motivo_pausa)),
+          lineaResolucion(e.incidencia), botonResolver(e.incidencia, o.codigo))) : null,
         e.estado === 'pendiente' && e.materiales_faltantes.length ? h('div', { class: 'aviso info', text: 'Faltan materiales: ' + e.materiales_faltantes.join(', ') }) : null,
         avance(e, o.cantidad_total),
         selector ? h('div', { class: 'fila mini' }, selector,
@@ -2338,6 +2437,18 @@ async function vistaOrden(id) {
       h('time', { datetime: n.creada_en, text: fmtHora(n.creada_en) }), h('b', { text: n.autor }), ` · ${ROLES[n.rol_autor]}`,
       h('div', { class: 'nota', text: n.texto })))) : h('p', { class: 'muted', text: 'Sin notas. Úsalas para avisos entre áreas en vez de mensajes sueltos.' }));
 
+  // --- incidencias: lo que reportó el operario y cómo se resolvió (como las notas, del más reciente al más antiguo)
+  const productosOrden = o.lineas.map(l => `${l.cantidad} × ${l.producto}`).join(', ');
+  const incidencias = h('div', { class: 'card stack b-incidencias' }, h('h2', { text: `Incidencias (${o.incidencias.length})` }),
+    h('p', { class: 'muted', text: 'Cada problema que reportó un operario y cómo se resolvió. Coordinación las resuelve aquí o desde el aviso de WhatsApp.' }),
+    o.incidencias.length ? h('ol', { class: 'linea-tiempo lista-incidencias' }, o.incidencias.map(i => h('li', { class: i.resuelta_en ? 'resuelta' : 'abierta' },
+      h('time', { datetime: i.abierta_en, text: fmtHora(i.abierta_en) }),
+      h('div', { class: 'fila entre' }, h('b', { text: `${i.actividad} · ${i.area}` }), chip(i.resuelta_en ? 'completada' : 'pausada', i.resuelta_en ? 'Resuelta' : 'Abierta')),
+      h('div', { class: 'muted', text: `Reportó ${i.reporto} · ${productosOrden}` }),
+      h('div', { class: 'nota', text: textoDetencion(i.categoria, i.motivo) }),
+      lineaResolucion(i), botonResolver(i, o.codigo))))
+      : h('p', { class: 'muted', text: 'Sin incidencias: ninguna etapa de esta orden se ha detenido.' }));
+
   // --- historial
   const tiempos = lineaTiempoEtapas(o);
   const historial = h('div', { class: 'card b-historial' }, h('h2', { text: 'Historial de avance' }),
@@ -2414,6 +2525,7 @@ async function vistaOrden(id) {
         bloqueDiseno),
       materiales: h('div', { class: 'cols' }, bloqueMateriales || h('div', { class: 'card vacio', text: 'Sin materiales registrados.' }), bloqueProductos),
       notas,
+      incidencias,
       historial: h('div', { class: 'stack' }, tiempos, historial, produccion, auditoria),
     }));
 }
@@ -2469,6 +2581,8 @@ function pestanas(o, faltantes, paneles) {
     ['trabajo', 'Ruta y diseño', 'ruta', null],
     ['materiales', 'Materiales y productos', 'caja', faltantes ? { n: faltantes, tono: 'pausa' } : null],
     ['notas', 'Notas', 'nota', o.notas.length ? { n: o.notas.length } : null],
+    ['incidencias', 'Incidencias', 'alerta', (() => { const abiertas = o.incidencias.filter(i => !i.resuelta_en).length;
+      return abiertas ? { n: abiertas, tono: 'pausa' } : o.incidencias.length ? { n: o.incidencias.length } : null; })()],
     ['historial', 'Historial', 'reloj', null],
   ];
   const cont = h('div', { class: 'panel-pestanas' });
@@ -2748,15 +2862,18 @@ function vistaPrivacidad() {
     bloque('Qué datos guardamos',
       lista(h('span', {}, h('b', { text: 'De tu cuenta: ' }), 'usuario, nombre, perfil y área. La contraseña se guarda solo como un resumen irreversible (Argon2id): nadie puede leerla.'),
         h('span', {}, h('b', { text: 'Del acceso: ' }), 'fecha, dirección IP y resultado de cada ingreso, para detectar intentos de acceso indebido.'),
-        h('span', {}, h('b', { text: 'De tu trabajo: ' }), 'quién inició, detuvo o terminó cada etapa, la producción y merma registradas, las notas y los diseños revisados.'),
+        h('span', {}, h('b', { text: 'De tu trabajo: ' }), 'quién inició, detuvo o terminó cada etapa, la producción y merma registradas, las notas, los diseños revisados y las incidencias que resolviste, con tu comentario.'),
+        h('span', {}, h('b', { text: 'Si activas los avisos por WhatsApp: ' }), 'tu número de teléfono, la fecha en que aceptaste y los avisos que se te enviaron. Es voluntario: sin tu aceptación no se guarda el número.'),
         h('span', {}, h('b', { text: 'De los clientes: ' }), 'solo el nombre de la entidad que encarga el trabajo. No se guardan RUT, teléfonos, direcciones ni montos.'))),
     bloque('Para qué los usamos',
-      h('p', { text: 'Para organizar la producción, saber en qué etapa está cada trabajo y quién lo tiene, y proteger el acceso. El historial sirve para resolver problemas del flujo de trabajo; no se usa para vigilar a las personas ni para calcular remuneraciones.' })),
+      h('p', { text: 'Para organizar la producción, saber en qué etapa está cada trabajo y quién lo tiene, y proteger el acceso. El historial sirve para resolver problemas del flujo de trabajo; no se usa para vigilar a las personas ni para calcular remuneraciones.' }),
+      h('p', { text: 'Tu número de WhatsApp se usa solo para avisarte de incidencias, diseños por revisar, órdenes atrasadas u órdenes listas, según tu perfil, y para recibir tu respuesta cuando marcas una incidencia como resuelta.' })),
     bloque('Cuánto tiempo',
       lista('Las sesiones vencen a las 10 horas y se eliminan.',
         'Los registros de ingreso se eliminan a los 30 días.',
         'El historial de cada orden se conserva mientras exista la orden, porque es la evidencia de cómo se fabricó.',
-        'Las cuentas de quien deja la empresa se desactivan: no pueden ingresar y su historial se conserva.')),
+        'Las cuentas de quien deja la empresa se desactivan: no pueden ingresar y su historial se conserva.',
+        'Los avisos enviados por WhatsApp se eliminan a los 90 días. Si dejas de recibirlos (campana → «Dejar de recibir»), tu número se borra de inmediato.')),
     bloque('Tus derechos',
       h('p', { text: 'Puedes pedir a administración:' }),
       lista(h('span', {}, h('b', { text: 'Acceso y portabilidad: ' }), 'una copia de todos tus datos en un archivo (Administración → "Sus datos").'),
@@ -2766,7 +2883,8 @@ function vistaPrivacidad() {
     bloque('Dónde se guardan',
       lista('Los datos se alojan en Amazon Web Services (AWS), en la región us-east-1 (Virginia del Norte, Estados Unidos): es una transferencia internacional de datos.',
         'AWS actúa como encargado del tratamiento: guarda y procesa los datos por cuenta del taller, según su acuerdo de tratamiento de datos.',
-        'La base de datos, el disco del servidor y los respaldos están cifrados (AES-256).')),
+        'La base de datos, el disco del servidor y los respaldos están cifrados (AES-256).',
+        'Los avisos por WhatsApp los envía Meta Platforms (WhatsApp Business), que también actúa como encargado y procesa el número y el texto del aviso fuera de Chile. Solo se le envía lo necesario: el número y el texto del aviso.')),
     bloque('Cómo se protegen',
       lista('Cada persona tiene su propia cuenta y solo ve y hace lo que su perfil permite.',
         'Los permisos se verifican en el servidor y otra vez en la base de datos.',

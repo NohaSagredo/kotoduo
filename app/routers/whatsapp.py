@@ -187,7 +187,8 @@ def mi_whatsapp(request: Request, usuario: Usuario = Depends(requiere()),
         """SELECT e.codigo, e.descripcion FROM eventos_notificacion e
            JOIN capacidades_rol c ON c.capacidad = e.capacidad JOIN usuarios u ON u.rol_id = c.rol_id
            WHERE u.id = %s ORDER BY e.codigo""", (usuario.id,)).fetchall()
-    return {**fila, "eventos": eventos, "activo": request.app.state.whatsapp.nombre != "apagado"}
+    proveedor = request.app.state.whatsapp.nombre
+    return {**fila, "eventos": eventos, "activo": proveedor != "apagado", "proveedor": proveedor}
 
 
 @router.put("/sesion/whatsapp")
