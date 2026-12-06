@@ -82,7 +82,7 @@ with sync_playwright() as p:
     def abrir_ingreso(pg):
         # 1.6: la tarjeta de ingreso se despliega con «Iniciar sesión» (tras un QR ya llega abierta).
         boton = pg.locator("button.abrir-ingreso")
-        boton.wait_for()
+        boton.wait_for(state="attached")   # con la tarjeta abierta el botón queda oculto
         if boton.get_attribute("aria-expanded") != "true":
             boton.click()
         pg.wait_for_selector(".ingreso.abierto #usuario")   # animación terminada
