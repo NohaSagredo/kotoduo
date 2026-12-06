@@ -22,6 +22,10 @@ El proyecto usa versiones semánticas `MAYOR.MENOR.PARCHE`:
 - El aviso de privacidad informa el teléfono voluntario, a Meta como encargado y la conservación de 90 días de los avisos. La exportación de datos personales incluye el teléfono, los avisos enviados y las incidencias resueltas.
 - Capacidad nueva `resolver_incidencias` (coordinación y administración).
 
+### Corregido (antes de publicar)
+- El despachador y el webhook consultaban la base dentro del bucle de eventos: si el pool estaba ocupado, la API entera dejaba de responder hasta 30 s. Ahora esas consultas corren en un hilo.
+- En Safari, el primer clic en «Siguiente» después de escribir en un campo no avanzaba: el botón se redibujaba entre que se presionaba y se soltaba. Ahora solo cambia cuando cambia su texto.
+
 ### Pruebas
 - **CP-WSP-01** a **CP-WSP-09**: aviso con quién, producto y hora; consentimiento; firma del webhook; botón → comentario → resuelta; cancelar, pendiente vencido y otro número; vistas; reintentos; demás eventos una sola vez; permisos y reanudación.
 - **CP-E2E-31** (formulario paso a paso con borrador) y **CP-E2E-32** (incidencia por WhatsApp en el simulador). CP-ACC-01 revisa también el simulador.

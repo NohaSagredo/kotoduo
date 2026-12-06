@@ -67,7 +67,8 @@ with sync_playwright() as p:
         pg = taller.pagina(nav, movil, errores=errores_js)
         paginas.append(pg)
         # Un bloqueo de la política de seguridad (CSP) también cuenta como error de la interfaz.
-        pg.on("console", lambda m: m.type == "error" and "Content Security Policy" in m.text and errores_js.append(m.text))
+        pg.on("console", lambda m: m.type == "error" and "Content Security Policy" in m.text
+              and errores_js.append(f"{m.text} [{pg.url.removeprefix(URL)}]"))
         return pg
 
     def e2e01():

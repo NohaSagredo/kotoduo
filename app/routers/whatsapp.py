@@ -7,6 +7,7 @@ pasa a la base, que decide y devuelve el texto de respuesta (migración 012).
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import time
@@ -62,6 +63,32 @@ def _mensajes(datos: dict):
                 yield "estado", s
 
 
+# Las consultas del webhook corren en un hilo (asyncio.to_thread): este manejador es asíncrono y esperar
+# ahí una conexión del pool detendría el bucle de eventos, es decir, toda la API.
+
+def _actualizar_estado(pool, mensaje_id: str, estado, error) -> None:
+    with pool.connection() as conn:
+        conn.execute("SELECT actualizar_estado_mensaje(%s, %s, %s)", (mensaje_id, estado, error))
+
+
+def _atender(pool, mensaje_id: str, telefono: str, payload, visible: str) -> str | None:
+    """Registra el mensaje y devuelve la respuesta para la persona, o None si ya se había atendido."""
+    with pool.connection() as conn:
+        nuevo = conn.execute("INSERT INTO whatsapp_recibidos (mensaje_id) VALUES (%s) ON CONFLICT DO NOTHING RETURNING 1",
+                             (mensaje_id,)).fetchone()
+        if nuevo is None:
+            return None
+        try:
+            if payload is not None:
+                return conn.execute("SELECT pedir_comentario(%s, %s) AS t", (str(payload), telefono)).fetchone()["t"]
+            return conn.execute("SELECT comentar_por_whatsapp(%s, %s) AS t", (telefono, visible)).fetchone()["t"]
+        except psycopg.Error as e:
+            conn.rollback()
+            log.warning("Webhook: %s", e)
+            conn.execute("INSERT INTO whatsapp_recibidos (mensaje_id) VALUES (%s) ON CONFLICT DO NOTHING", (mensaje_id,))
+            return "No se pudo registrar. Intenta de nuevo o hazlo desde Kotoduo."
+
+
 async def procesar(app, cuerpo: bytes) -> list[str]:
     """Atiende un envío ya verificado. Devuelve las respuestas enviadas (las usa el simulador y las pruebas).
     Un envío firmado se responde siempre 200, aunque no se entienda: si no, Meta lo reenviaría sin fin."""
@@ -74,9 +101,8 @@ async def procesar(app, cuerpo: bytes) -> list[str]:
     respuestas: list[str] = []
     for tipo, m in _mensajes(datos):
         if tipo == "estado":
-            with app.state.pool.connection() as conn:
-                error = ((m.get("errors") or [{}])[0]).get("title")
-                conn.execute("SELECT actualizar_estado_mensaje(%s, %s, %s)", (str(m.get("id", ""))[:200], m.get("status"), error))
+            error = ((m.get("errors") or [{}])[0]).get("title")
+            await asyncio.to_thread(_actualizar_estado, app.state.pool, str(m.get("id", ""))[:200], m.get("status"), error)
             continue
         telefono, mensaje_id = str(m.get("from", "")), str(m.get("id", ""))[:200]
         if m.get("type") == "button":
@@ -88,21 +114,9 @@ async def procesar(app, cuerpo: bytes) -> list[str]:
             payload, visible = None, (m.get("text") or {}).get("body", "")
         else:
             continue
-        with app.state.pool.connection() as conn:
-            nuevo = conn.execute("INSERT INTO whatsapp_recibidos (mensaje_id) VALUES (%s) ON CONFLICT DO NOTHING RETURNING 1",
-                                 (mensaje_id,)).fetchone()
-            if nuevo is None:
-                continue  # Meta lo reenvió: ya se atendió
-            try:
-                if payload is not None:
-                    texto = conn.execute("SELECT pedir_comentario(%s, %s) AS t", (str(payload), telefono)).fetchone()["t"]
-                else:
-                    texto = conn.execute("SELECT comentar_por_whatsapp(%s, %s) AS t", (telefono, visible)).fetchone()["t"]
-            except psycopg.Error as e:
-                conn.rollback()
-                log.warning("Webhook: %s", e)
-                conn.execute("INSERT INTO whatsapp_recibidos (mensaje_id) VALUES (%s) ON CONFLICT DO NOTHING", (mensaje_id,))
-                texto = "No se pudo registrar. Intenta de nuevo o hazlo desde Kotoduo."
+        texto = await asyncio.to_thread(_atender, app.state.pool, mensaje_id, telefono, payload, visible)
+        if texto is None:
+            continue  # Meta lo reenvió: ya se atendió
         if isinstance(proveedor, ProveedorSimulado):
             proveedor.recibido(telefono, visible)
         try:

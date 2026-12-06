@@ -2031,7 +2031,10 @@ async function vistaNuevaOrden() {
     siguiente.hidden = paso === 4;
     boton.hidden = paso !== 4;
     const nMat = [...materiales.children].filter(f => f.querySelector('input').value.trim()).length;
-    siguiente.replaceChildren(paso === 3 ? (nMat ? 'Revisar' : 'Omitir y revisar') : 'Siguiente', ic('flecha'));
+    const etiqueta = paso === 3 ? (nMat ? 'Revisar' : 'Omitir y revisar') : 'Siguiente';
+    // Solo si cambia: al salir de un campo, el «change» llega entre que se presiona y se suelta el botón;
+    // si en ese momento se rehace su contenido, Safari no entrega el clic.
+    if (siguiente.dataset.etiqueta !== etiqueta) { siguiente.dataset.etiqueta = etiqueta; siguiente.replaceChildren(etiqueta, ic('flecha')); }
   }
   function pintarRevision() {
     const ls = [...lineas.children].map(b => b._leer());
