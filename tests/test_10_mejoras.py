@@ -554,3 +554,26 @@ def test_reloj_en_todas_las_pantallas(app, evidencia):
     assert "ZONA_TALLER = 'America/Santiago'" in js and "hourCycle: 'h23'" in js
     assert js.count("function iniciarReloj(") == 1 and "relojTaller" not in js
     evidencia["obtenido"] = "reloj en la barra y en la píldora pública, fuera de #vista y sin región viva; hora de Temuco en 24 h con un solo temporizador"
+
+
+def test_ingreso_se_despliega_con_iniciar_sesion(app, evidencia):
+    """CP-MEJ-24 · La tarjeta de ingreso se despliega con «Iniciar sesión» y es un diálogo accesible
+    Datos: GET /static/app.js y /static/styles.css.
+    Esperado: botón «Iniciar sesión» con aria-expanded y aria-controls hacia la tarjeta; la tarjeta es un diálogo con su título
+    (h2, porque el h1 es el titular) y botón «Volver»; Esc la cierra; el escenario queda inerte; sin movimiento no se anima;
+    las animaciones son Web Animations (sin estilos en línea, la CSP no se abre); un QR pendiente la deja abierta."""
+    c = TestClient(app)
+    js = c.get("/static/app.js").text
+    css = c.get("/static/styles.css").text
+    funcion = js[js.index("function desplegarIngreso("):js.index("async function tarjetasAccesoRapido(")]
+    assert "class: 'abrir-ingreso', 'aria-expanded': 'false', 'aria-controls': 'acceso-tarjeta'" in js
+    assert "id: 'acceso-tarjeta', role: 'dialog', 'aria-labelledby': 'acceso-titulo'" in js
+    assert "h('h2', { class: 'acceso-titulo', id: 'acceso-titulo', text: 'Ingreso al taller' })" in js
+    assert "'aria-label': 'Volver'" in js and "h('h1', { class: 'ingreso-titular'" in js
+    assert "e.key === 'Escape'" in funcion and "escena.inert = abrir" in funcion and "abrirBtn.focus(" in funcion
+    assert "prefers-reduced-motion: reduce" in funcion and "'quieto'" in funcion
+    assert ".animate(" in funcion and "setAttribute('style'" not in funcion and "innerHTML" not in funcion
+    assert "sessionStorage.getItem('kotoduo-destino')" in funcion
+    assert ".ingreso-capa[hidden] { display: none; }" in css and ".ingreso.abierto" in css
+    evidencia["obtenido"] = ("«Iniciar sesión» con aria-expanded/aria-controls; diálogo «Ingreso al taller» (h2) con «Volver»; Esc, escenario inerte "
+                             "y foco de vuelta; sin animar con «reducir movimiento» o en pausa; Web Animations sin estilos en línea; QR pendiente la abre")

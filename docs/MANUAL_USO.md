@@ -155,7 +155,7 @@ Las tareas, responsables, frecuencias y herramientas están en el [plan de mante
 |---|---|
 | Actualizar la aplicación | Respaldar, reemplazar el código y ejecutar `docker compose up -d --build api`. |
 | Aplicar una migración nueva | `docker compose exec -T db psql -U kotoduo -d kotoduo -v ON_ERROR_STOP=1 < database/migrations/00X_nombre.sql`, una vez y en orden. Respalde antes. |
-| Verificar que todo funciona | `uv run pytest` (143 pruebas) y, con el servidor encendido, `uv run --script scripts/prueba_e2e.py` (29 recorridos, 3 de accesibilidad). En GitHub las pruebas corren solas en cada cambio. |
+| Verificar que todo funciona | `uv run pytest` (146 pruebas) y, con el servidor encendido, `uv run --script scripts/prueba_e2e.py` (29 recorridos y 4 de accesibilidad). En GitHub las pruebas corren solas en cada cambio. |
 | Buscar vulnerabilidades en las dependencias | `uvx pip-audit -r requirements.txt` (mensual; Dependabot avisa cada semana) |
 | Ver la versión instalada | `/api/salud` o **Mi cuenta** en la app |
 | Revisar actividad sospechosa | Administración → **Bitácora de auditoría**: ingresos, cambios de perfil, contraseñas asignadas, anulaciones. |

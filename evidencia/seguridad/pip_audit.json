@@ -1,6 +1,6 @@
 {
   "herramienta": "pip-audit (base de datos PyPI/OSV)",
-  "fecha": "2026-12-05T18:08:05-03:00",
+  "fecha": "2026-12-05T20:46:50-03:00",
   "archivo": "requirements.txt",
   "paquetes_revisados": 29,
   "vulnerables": [],

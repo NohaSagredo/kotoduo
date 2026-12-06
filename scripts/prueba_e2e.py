@@ -79,8 +79,17 @@ with sync_playwright() as p:
         pg.on("console", lambda m: m.type == "error" and "Content Security Policy" in m.text and errores_js.append(m.text))
         return pg
 
+    def abrir_ingreso(pg):
+        # 1.6: la tarjeta de ingreso se despliega con «Iniciar sesión» (tras un QR ya llega abierta).
+        boton = pg.locator("button.abrir-ingreso")
+        boton.wait_for(state="attached")   # con la tarjeta abierta el botón queda oculto
+        if boton.get_attribute("aria-expanded") != "true":
+            boton.click()
+        pg.wait_for_selector(".ingreso.abierto #usuario")   # animación terminada
+
     def ingresar(pg, usuario):
         pg.goto(URL + "/#/acceso")
+        abrir_ingreso(pg)
         pg.fill("#usuario", usuario)
         pg.fill("#clave", PW)
         pg.click("button[type=submit]")
@@ -89,6 +98,7 @@ with sync_playwright() as p:
     def e2e01():
         pg = pagina()
         pg.goto(URL + "/#/acceso")
+        abrir_ingreso(pg)
         pg.fill("#usuario", "lmunoz")
         pg.fill("#clave", "incorrecta")
         pg.click("button[type=submit]")
@@ -298,6 +308,7 @@ with sync_playwright() as p:
     def e2e16():
         pg = pagina()
         pg.goto(URL + "/#/acceso")
+        abrir_ingreso(pg)   # el enlace está en la tarjeta
         pg.get_by_role("link", name="Aviso de privacidad").click()
         expect(pg.locator(".privacidad h1")).to_have_text("Aviso de privacidad")
         secciones = pg.locator(".privacidad h2").count()
@@ -322,12 +333,13 @@ with sync_playwright() as p:
         oid = id_orden(pc, "OT-2026-0101")
         pg = pagina()
         pg.goto(f"{URL}/#/orden/{oid}")   # lo que abre el teléfono al escanear el QR
-        pg.wait_for_selector("#usuario")
+        pg.wait_for_selector("#usuario")    # la tarjeta llega abierta: hay un destino pendiente
+        expect(pg.locator("button.abrir-ingreso")).to_have_attribute("aria-expanded", "true")
         pg.fill("#usuario", "lmunoz")
         pg.fill("#clave", PW)
         pg.click("button[type=submit]")
         expect(pg.locator("h1")).to_have_text("OT-2026-0101")
-        return f"sin sesión → pantalla de acceso → tras ingresar abre directamente la orden #{oid}"
+        return f"sin sesión → pantalla de acceso con la tarjeta ya abierta → tras ingresar abre directamente la orden #{oid}"
 
     def e2e18():
         pg = pagina(False)
@@ -503,10 +515,13 @@ with sync_playwright() as p:
                 for ruta in rutas:
                     abrir(pg, ruta)
                     pg.add_script_tag(content=AXE)
-                    r = pg.evaluate("t => axe.run(document, {runOnly: {type: 'tag', values: t}})", WCAG)
-                    revisadas += 1
-                    problemas += [f"{'teléfono' if movil else 'escritorio'} {ruta}: {v['id']} ({v['impact']}, {len(v['nodes'])})"
-                                  for v in r["violations"]]
+                    for estado in (("", "tarjeta abierta") if ruta == "#/acceso" else ("",)):
+                        if estado:
+                            abrir_ingreso(pg)
+                        r = pg.evaluate("t => axe.run(document, {runOnly: {type: 'tag', values: t}})", WCAG)
+                        revisadas += 1
+                        problemas += [f"{'teléfono' if movil else 'escritorio'} {ruta} {estado}: {v['id']} ({v['impact']}, {len(v['nodes'])})"
+                                      for v in r["violations"]]
                 pg.context.close()
         assert not problemas, "; ".join(problemas[:6])
         return f"{revisadas} pantallas (6 perfiles, escritorio y teléfono) sin incumplimientos WCAG 2.2 A/AA según axe-core 4.14.1"
@@ -517,7 +532,16 @@ with sync_playwright() as p:
         pg.evaluate("document.activeElement.blur()")
         pg.keyboard.press("Tab")
         expect(pg.locator(".saltar")).to_be_focused()
-        pg.locator("#usuario").focus()
+        pg.keyboard.press("Enter")                                  # saltar al contenido: el titular
+        pg.keyboard.press("Tab")
+        expect(pg.locator("button.abrir-ingreso")).to_be_focused()  # lo siguiente es «Iniciar sesión»
+        pg.keyboard.press("Enter")
+        expect(pg.locator("#usuario")).to_be_focused()              # la tarjeta se abre con el foco en Usuario
+        pg.keyboard.press("Escape")
+        expect(pg.locator("button.abrir-ingreso")).to_be_focused()  # Esc la cierra y devuelve el foco
+        expect(pg.locator(".ingreso-capa")).to_be_hidden()
+        pg.keyboard.press("Enter")
+        expect(pg.locator("#usuario")).to_be_focused()
         pg.keyboard.type("coordinacion"); pg.keyboard.press("Tab"); pg.keyboard.type(PW); pg.keyboard.press("Enter")
         expect(pg.locator("#vista h1")).to_be_focused()            # 2.4.3: el foco llega al título de la vista
         expect(pg).to_have_title("Tablero de producción · Kotoduo")   # 2.4.2
@@ -535,7 +559,7 @@ with sync_playwright() as p:
         expect(pg.locator("#dialogo")).to_have_attribute("open", "")
         pg.keyboard.press("Escape")
         expect(pg.locator("#btn-cuenta")).to_be_focused()           # el foco vuelve a quien abrió el diálogo
-        return (f"saltar al contenido es el primer Tab; ingreso con teclado; foco al título y pestaña «{titulo}»; "
+        return (f"saltar al contenido es el primer Tab; «Iniciar sesión» con Enter abre la tarjeta y Esc la cierra; ingreso con teclado; foco al título y pestaña «{titulo}»; "
                 "orden abierta con Enter; pestañas con Fin; diálogo cerrado con Esc devuelve el foco")
 
     def acc03():
@@ -570,7 +594,7 @@ with sync_playwright() as p:
         antes = pg.locator(".rp-estado p").inner_text()
         pg.wait_for_timeout(1500)
         assert pg.locator(".rp-estado p").inner_text() == antes, "la ruta de proceso siguió avanzando en pausa"
-        pg.reload(); pg.wait_for_selector("#usuario")
+        pg.reload(); pg.wait_for_selector("button.abrir-ingreso")
         recordado = pg.evaluate("document.documentElement.classList.contains('quieto')")
         assert estado == "paused" and recordado, (estado, recordado)
         pg.context.close()
@@ -582,7 +606,7 @@ with sync_playwright() as p:
         ctx = nav.new_context(locale="es-CL", color_scheme="light", viewport={"width": 1366, "height": 900})
         pg = ctx.new_page(); paginas.append(pg)
         pg.on("pageerror", lambda e: errores_js.append(str(e)))
-        pg.goto(URL + "/#/acceso"); pg.wait_for_selector("#usuario")
+        pg.goto(URL + "/#/acceso"); pg.wait_for_selector("button.abrir-ingreso")
         tema = lambda: pg.evaluate("document.documentElement.dataset.tema")
         assert tema() == "claro", f"sin elección debería seguir al sistema (claro), está en {tema()}"
         boton = pg.locator(".ingreso").get_by_role("button", name="Modo oscuro")
@@ -590,7 +614,7 @@ with sync_playwright() as p:
         boton.click()
         expect(boton).to_have_attribute("aria-pressed", "true")
         assert tema() == "oscuro"
-        pg.reload(); pg.wait_for_selector("#usuario")
+        pg.reload(); pg.wait_for_selector("button.abrir-ingreso")
         pg.emulate_media(color_scheme="dark"); pg.emulate_media(color_scheme="light")
         assert tema() == "oscuro", "la elección guardada debe mandar sobre el sistema"
         fondo = pg.evaluate("getComputedStyle(document.querySelector('.ingreso-fondo')).backgroundColor")
@@ -617,7 +641,7 @@ with sync_playwright() as p:
                                   viewport={"width": 390, "height": 844} if movil else {"width": 1366, "height": 900})
             pg = ctx.new_page(); paginas.append(pg)
             pg.on("pageerror", lambda e: errores_js.append(str(e)))
-            pg.goto(URL + "/#/acceso"); pg.wait_for_selector("#usuario")
+            pg.goto(URL + "/#/acceso"); pg.wait_for_selector("button.abrir-ingreso")
             hora = pg.locator(".en-linea time").inner_text()
             assert hora in horas(), f"ingreso: {hora} no es la hora de Temuco {horas()}"
             assert pg.locator("#reloj-publico").is_hidden()
@@ -637,6 +661,46 @@ with sync_playwright() as p:
             ctx.close()
         return "hora de Temuco en el ingreso, la privacidad sin sesión, la barra del tablero y la orden; oculta al imprimir (" + ", ".join(vistos) + ")"
 
+    def e2e29():
+        vistos = []
+        for movil in (False, True):
+            ctx = nav.new_context(locale="es-CL", is_mobile=movil and NAVEGADOR != "firefox", has_touch=movil,
+                                  viewport={"width": 390, "height": 844} if movil else {"width": 1366, "height": 900})
+            pg = ctx.new_page(); paginas.append(pg)
+            pg.on("pageerror", lambda e: errores_js.append(str(e)))
+            pg.goto(URL + "/#/acceso")
+            expect(pg.get_by_role("button", name="Iniciar sesión")).to_have_attribute("aria-expanded", "false")
+            boton = pg.locator("button.abrir-ingreso")   # con la tarjeta abierta queda inerte: fuera del árbol accesible
+            expect(pg.locator(".ingreso h1")).to_contain_text("Cada trabajo")
+            expect(pg.locator("#acceso-tarjeta")).to_be_hidden()
+            expect(pg).to_have_title("Ingreso al taller · Kotoduo")
+            boton.click()
+            # A medio camino la K está sola en el centro de la pantalla (antes de abrirse en la tarjeta).
+            # Se congela la línea de tiempo del despliegue en 1,05 s (la K ya llegó y el rombo aún no se abre).
+            k = pg.evaluate("""() => { const an = document.getAnimations().filter(a => !(a instanceof CSSAnimation) && !(a instanceof CSSTransition));
+                an.forEach(a => { a.pause(); a.currentTime = 1050; });
+                const r = document.querySelector('.marca-k .rombo').getBoundingClientRect();
+                const d = [r.left + r.width / 2 - document.documentElement.clientWidth / 2, r.top + r.height / 2 - innerHeight / 2];
+                an.forEach(a => a.play()); return d; }""")
+            pg.wait_for_selector(".ingreso.abierto")
+            expect(pg.locator("#usuario")).to_be_focused()
+            dialogo = pg.get_by_role("dialog", name="Ingreso al taller")
+            expect(dialogo).to_be_visible()
+            t = pg.evaluate("""() => { const r = document.getElementById('acceso-tarjeta').getBoundingClientRect();
+                return [r.left + r.width / 2 - document.documentElement.clientWidth / 2, r.top + r.height / 2 - innerHeight / 2]; }""")
+            assert pg.evaluate("document.querySelector('.ingreso-cuerpo').inert"), "el escenario debería quedar inerte con la tarjeta abierta"
+            assert max(map(abs, k)) <= 2, f"la K no llegó al centro: desvío {k}"
+            assert max(map(abs, t)) <= 2, f"la tarjeta no quedó centrada: desvío {t}"
+            expect(boton).to_have_attribute("aria-expanded", "true")
+            pg.keyboard.press("Escape")
+            expect(pg.locator(".ingreso-capa")).to_be_hidden()
+            expect(boton).to_be_focused()
+            expect(boton).to_have_attribute("aria-expanded", "false")
+            vistos.append(f"{'teléfono' if movil else 'escritorio'}: K al centro (desvío {max(map(abs, k)):.0f} px) y tarjeta centrada ({max(map(abs, t)):.0f} px)")
+            ctx.close()
+        return ("«Iniciar sesión» despliega el diálogo «Ingreso al taller» con el foco en Usuario y el escenario inerte; "
+                "Esc lo cierra y devuelve el foco; " + "; ".join(vistos))
+
     def acc05():
         revisadas, problemas = 0, []
         rutas = {None: ["#/acceso", "#/privacidad"], "coordinacion": ["#/tablero", "#/indicadores", "#/orden/1"], "lmunoz": ["#/mi-trabajo"]}
@@ -649,10 +713,13 @@ with sync_playwright() as p:
                     abrir(pg, ruta)
                     assert pg.evaluate("document.documentElement.dataset.tema") == "oscuro", f"{ruta}: la página no tomó el modo oscuro"
                     pg.add_script_tag(content=AXE)
-                    r = pg.evaluate("t => axe.run(document, {runOnly: {type: 'tag', values: t}})", WCAG)
-                    revisadas += 1
-                    problemas += [f"{'teléfono' if movil else 'escritorio'} {ruta}: {v['id']} ({v['impact']}, {len(v['nodes'])})"
-                                  for v in r["violations"]]
+                    for estado in (("", "tarjeta abierta") if ruta == "#/acceso" else ("",)):
+                        if estado:
+                            abrir_ingreso(pg)
+                        r = pg.evaluate("t => axe.run(document, {runOnly: {type: 'tag', values: t}})", WCAG)
+                        revisadas += 1
+                        problemas += [f"{'teléfono' if movil else 'escritorio'} {ruta} {estado}: {v['id']} ({v['impact']}, {len(v['nodes'])})"
+                                      for v in r["violations"]]
                 pg.context.close()
         assert not problemas, "; ".join(problemas[:6])
         return f"{revisadas} pantallas en modo oscuro (escritorio y teléfono) sin incumplimientos WCAG 2.2 A/AA según axe-core 4.14.1"
@@ -684,6 +751,7 @@ with sync_playwright() as p:
     paso("CP-E2E-25", "Diseño sube una versión con su imagen desde la mesa", "Orden elegida; versión por revisar con su imagen", e2e25)
     paso("CP-E2E-27", "La persona elige el modo oscuro y su elección manda sobre el sistema", "Se recuerda al recargar; «Como el sistema» lo devuelve", e2e27)
     paso("CP-E2E-28", "Reloj del taller visible en todas las pantallas", "Hora de Temuco en ingreso, páginas públicas y barra; oculto al imprimir", e2e28)
+    paso("CP-E2E-29", "«Iniciar sesión» despliega la tarjeta de ingreso", "La K va al centro y se abre en la tarjeta centrada; foco en Usuario; Esc la cierra", e2e29)
     paso("CP-E2E-26", "Ventas consulta los materiales de una orden en producción", "Solo lectura; aviso de que los ajusta coordinación", e2e26)
     paso("CP-ACC-01", "Revisión automática WCAG 2.2 AA de cada pantalla y perfil", "axe-core sin incumplimientos A/AA en escritorio y teléfono", acc01)
     paso("CP-ACC-05", "Revisión WCAG 2.2 AA en modo oscuro", "axe-core sin incumplimientos A/AA en las pantallas clave", acc05)

@@ -46,6 +46,7 @@ const ICONOS = {
   salir: ['M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4', 'm16 17 5-5-5-5', 'M21 12H9'],
   flecha: ['M5 12h14', 'm13 6 6 6-6 6'],
   atras: ['M19 12H5', 'm11 18-6-6 6-6'],
+  cerrar: ['M6 6l12 12', 'M18 6 6 18'],
   refrescar: ['M21 12a9 9 0 1 1-3-6.7L21 8', 'M21 3v5h-5'],
   mas: ['M12 5v14', 'M5 12h14'],
   editar: ['M12 20h9', 'M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'],
@@ -841,7 +842,7 @@ async function render() {
     // Título de la pestaña según la vista (2.4.2): «Tablero · Kotoduo», «OT-2026-0101 · Kotoduo».
     cejaVista(vista);
     const titulo = vista.querySelector('h1');
-    document.title = titulo ? `${titulo.textContent.trim()} · Kotoduo` : 'Kotoduo';
+    document.title = titulo ? `${titulo.dataset.titulo || titulo.textContent.trim()} · Kotoduo` : 'Kotoduo';
     if (entrando) {
       window.scrollTo({ top: 0 }); animarEntrada(vista); animarNumeros(vista);
       // Al llegar a otra pantalla, el foco va a su título (2.4.3): el lector de pantalla anuncia dónde está
@@ -984,7 +985,9 @@ window.addEventListener('DOMContentLoaded', estadoRed);
 // ------------------------------------------------------------------ acceso
 /* Ingreso «Taller de noche» (versión 1.5): de noche, vidrio oscuro sobre la K trazada; de día, «papel de
    imprenta». Sigue el tema de la app (botón «Modo oscuro» en el pie). Conserva las piezas del pliego:
-   cinta de servicios, marcas de corte, tarjeta troquelada con registro y franja, y barra de color. */
+   cinta de servicios, marcas de corte, tarjeta troquelada con registro y franja, y barra de color.
+   Desde la 1.6 la tarjeta no está a la vista: el escenario (titular, «Iniciar sesión» y la ruta de proceso)
+   ocupa la pantalla, y el botón despliega la tarjeta: la K viaja al centro y su rombo se abre en ella. */
 async function vistaAcceso() {
   const usuario = h('input', { id: 'usuario', autocomplete: 'username', required: true, maxlength: 80, autocapitalize: 'none', spellcheck: 'false' });
   const clave = h('input', { id: 'clave', type: 'password', autocomplete: 'current-password', required: true, maxlength: 128 });
@@ -1018,6 +1021,7 @@ async function vistaAcceso() {
     } catch (e) {
       clave.value = ''; marcarError(err, e.message, clave);
       mover(form.closest('.acceso-tarjeta'), { x: [0, -10, 9, -6, 4, 0] }, { duration: 0.42, ease: 'easeOut' });
+      usuario.closest('.acceso-tarjeta')?.scrollIntoView?.({ block: 'nearest' });
     }
     finally { boton.disabled = false; boton.classList.remove('cargando'); }
   } },
@@ -1036,38 +1040,175 @@ async function vistaAcceso() {
   apiSinCarga('GET', '/api/salud').then(r => { version.textContent = `Versión ${r.version}`; }).catch(() => {});
   const luz = h('div', { class: 'luz' });
   const marca = marcaK();
+  const kCaja = h('div', { class: 'k-caja' }, marca);
+  const abrirBtn = h('button', { type: 'button', class: 'abrir-ingreso', 'aria-expanded': 'false', 'aria-controls': 'acceso-tarjeta' },
+    'Iniciar sesión', ic('flecha'));
+  const cerrarBtn = h('button', { type: 'button', class: 'cerrar-ingreso', 'aria-label': 'Volver' }, ic('cerrar'));
+  const tarjeta = h('div', { class: 'acceso-tarjeta', id: 'acceso-tarjeta', role: 'dialog', 'aria-labelledby': 'acceso-titulo' },
+    h('span', { class: 'registro', 'aria-hidden': 'true' }), h('span', { class: 'franja-tarjeta', 'aria-hidden': 'true' }),
+    cerrarBtn,
+    h('p', { class: 'sello' }, ic('candado'), 'Acceso del personal'),
+    h('h2', { class: 'acceso-titulo', id: 'acceso-titulo', text: 'Ingreso al taller' }),
+    h('p', { class: 'ingreso-ayuda', text: 'Usa la cuenta que te entregó administración.' }),
+    form,
+    h('p', { class: 'olvido', text: '¿Olvidaste tu contraseña? Pídela a administración.' }),
+    rapido,
+    h('p', { class: 'pie-acceso' }, ic('escudo'), h('span', {}, h('a', { href: '#/privacidad', text: 'Aviso de privacidad' }), ': qué datos guardamos y para qué. ',
+      h('a', { href: '#/accesibilidad', text: 'Accesibilidad' }), '.')));
+  const lamina = h('div', { class: 'ingreso-lamina', 'aria-hidden': 'true' });
+  const capa = h('div', { class: 'ingreso-capa', hidden: true }, lamina, tarjeta);
+  const cinta = cintaServicios();
+  const escena = h('div', { class: 'ingreso-cuerpo' },
+    h('div', { class: 'ingreso-texto' },
+      h('p', { class: 'ingreso-kicker', text: 'Control de producción · Temuco' }),
+      // data-titulo: la pestaña dice «Ingreso al taller · Kotoduo», no el titular completo.
+      h('h1', { class: 'ingreso-titular', 'data-titulo': 'Ingreso al taller' }, 'Cada trabajo, ', h('em', { text: 'a la vista' }), ' de ',
+        h('span', { class: 'sin-corte' }, marcado('todo el taller', { repetir: true }), '.')),
+      h('p', { class: 'ingreso-bajada', text: 'Qué hacer, con qué diseño y hacia dónde sigue: desde el teléfono de cada operario hasta el tablero de coordinación.' })),
+    h('div', { class: 'ingreso-cta' }, abrirBtn, h('p', { class: 'ingreso-cta-nota', text: 'Acceso del personal del taller' })),
+    rutaProceso(marca));
   const seccion = h('section', { class: 'ingreso' },
-    h('div', { class: 'ingreso-fondo', 'aria-hidden': 'true' }, luz, marca, cintaServicios()),
+    h('div', { class: 'ingreso-fondo', 'aria-hidden': 'true' }, luz, kCaja, cinta),
     ['sup-izq', 'sup-der', 'inf-izq', 'inf-der'].map(e => h('span', { class: 'corte ' + e, 'aria-hidden': 'true' })),
     h('header', { class: 'ingreso-cabeza' },
       h('img', { class: 'logo-marca para-oscuro', src: '/static/marca/kotoduo-oscuro.svg', alt: 'Kotoduo' }),
       h('img', { class: 'logo-marca para-claro', src: '/static/marca/kotoduo-claro.svg', alt: 'Kotoduo' }),
       h('p', { class: 'en-linea' }, h('i', { 'aria-hidden': 'true' }), h('span', { class: 'en-linea-txt', text: 'Taller en línea' }),
         h('span', { class: 'en-linea-sep', 'aria-hidden': 'true', text: ' · ' }), h('span', { class: 'oculto', text: ', hora en Temuco: ' }), reloj('corto'))),
-    h('div', { class: 'ingreso-cuerpo' },
-      h('div', { class: 'ingreso-texto' },
-        h('p', { class: 'ingreso-kicker', text: 'Control de producción · Temuco' }),
-        h('h2', { class: 'ingreso-titular' }, 'Cada trabajo, ', h('em', { text: 'a la vista' }), ' de ',
-          h('span', { class: 'sin-corte' }, marcado('todo el taller', { repetir: true }), '.')),
-        h('p', { class: 'ingreso-bajada', text: 'Qué hacer, con qué diseño y hacia dónde sigue: desde el teléfono de cada operario hasta el tablero de coordinación.' })),
-      rutaProceso(marca),
-      h('div', { class: 'ingreso-acceso' },
-        h('div', { class: 'acceso-tarjeta' },
-          h('span', { class: 'registro', 'aria-hidden': 'true' }), h('span', { class: 'franja-tarjeta', 'aria-hidden': 'true' }),
-          h('p', { class: 'sello' }, ic('candado'), 'Acceso del personal'),
-          h('h1', { text: 'Ingreso al taller' }),
-          h('p', { class: 'ingreso-ayuda', text: 'Usa la cuenta que te entregó administración.' }),
-          form,
-          h('p', { class: 'olvido', text: '¿Olvidaste tu contraseña? Pídela a administración.' }),
-          h('p', { class: 'pie-acceso' }, ic('escudo'), h('span', {}, h('a', { href: '#/privacidad', text: 'Aviso de privacidad' }), ': qué datos guardamos y para qué. ',
-            h('a', { href: '#/accesibilidad', text: 'Accesibilidad' }), '.'))),
-        rapido)),
+    escena,
     h('footer', { class: 'ingreso-pie' },
       h('div', { class: 'pliego-pie' }, barraColor, h('span', { class: 'pliego-ref', text: 'Pliego 01 · trama 45° · Kotoduo Productora Publicitaria' })),
       h('div', { class: 'ingreso-controles' }, botonPausarMovimiento(), botonTema()),
-      version));
+      version),
+    capa);
   seguirCursor(marca, luz);
+  desplegarIngreso({ seccion, escena, cinta, kCaja, marca, capa, lamina, tarjeta, abrirBtn, cerrarBtn, usuario });
   return seccion;
+}
+
+/* «Iniciar sesión» despliega la tarjeta: el escenario se desvanece, la K viaja al centro de la pantalla y,
+   ya detenida, su rombo se abre hasta ser la tarjeta (también centrada). «Volver» o Esc lo hace al revés y
+   devuelve el foco al botón. Todo es Web Animations (la CSP lo permite) en una sola línea de tiempo con
+   retrasos; al terminar, la clase .abierto sostiene el estado y las animaciones se cancelan. Sin movimiento
+   (sistema o «Pausar animación») la tarjeta aparece y desaparece al instante. Si hay un destino pendiente
+   (un QR abierto sin sesión), la tarjeta ya está abierta al llegar. */
+function desplegarIngreso({ seccion, escena, cinta, kCaja, marca, capa, lamina, tarjeta, abrirBtn, cerrarBtn, usuario }) {
+  const sinMov = () => document.documentElement.classList.contains('quieto') || matchMedia('(prefers-reduced-motion: reduce)').matches
+    || typeof Element.prototype.animate !== 'function';
+  const piezasEscena = () => [...escena.children, cinta];
+  const piezasTarjeta = () => [...tarjeta.children].filter(e => !e.matches('.registro, .franja-tarjeta'));
+  const anim = (el, kf, op) => el.animate(kf, { fill: 'both', ...op });
+  const fin = (a) => a.finished.then(() => {}, () => {});
+  const limpiar = (els) => els.forEach(e => e.getAnimations().forEach(a => a.cancel()));
+  const todo = () => [...piezasEscena(), kCaja, lamina, tarjeta, ...piezasTarjeta()];
+  let abierto = false, animando = false;
+
+  // Rombo de 8 puntos (vértices y puntos medios) y rectángulo de 8 puntos: la misma cantidad de puntos
+  // permite interpolar el clip-path de uno a otro en los tres motores.
+  const pts = (l) => 'polygon(' + l.map(([x, y]) => x.toFixed(1) + 'px ' + y.toFixed(1) + 'px').join(', ') + ')';
+  const rombo8 = (cx, cy, h) => pts([[cx, cy - h], [cx + h / 2, cy - h / 2], [cx + h, cy], [cx + h / 2, cy + h / 2],
+    [cx, cy + h], [cx - h / 2, cy + h / 2], [cx - h, cy], [cx - h / 2, cy - h / 2]]);
+  const rect8 = (t) => pts([[t.left + t.width / 2, t.top], [t.right, t.top], [t.right, t.top + t.height / 2], [t.right, t.bottom],
+    [t.left + t.width / 2, t.bottom], [t.left, t.bottom], [t.left, t.top + t.height / 2], [t.left, t.top]]);
+
+  // La K en reposo se ancla por su centro (left/top con translate -50 %): su centro y su ancho salen del estilo
+  // calculado, sin el flotado ni el cursor. El rombo ocupa 61,96 de las 75,16 unidades del viewBox. El destino
+  // es el centro de la capa fija, que mide exactamente la pantalla visible (sin la barra de desplazamiento).
+  function medir() {
+    limpiar([kCaja]);
+    const cs = getComputedStyle(marca), caja = kCaja.getBoundingClientRect(), pantalla = capa.getBoundingClientRect();
+    const cx = caja.left + parseFloat(cs.left), cy = caja.top + parseFloat(cs.top);
+    const destino = { x: pantalla.left + pantalla.width / 2, y: pantalla.top + pantalla.height / 2 };
+    const t = tarjeta.getBoundingClientRect();
+    const lado = Math.min(t.width, t.height, pantalla.height * .8) * .96;
+    kCaja.style.setProperty('transform-origin', cx + 'px ' + cy + 'px');
+    const dx = destino.x - cx, dy = destino.y - cy, s = lado / (parseFloat(cs.width) * 61.96 / 75.16);
+    return { t, lado, destino, ir: `translate(${dx}px, ${dy}px) scale(${s})`, mas: `translate(${dx}px, ${dy}px) scale(${s * 1.22})` };
+  }
+  const quietarK = () => ['--px', '--py', '--pr'].forEach(v => marca.style.removeProperty(v));
+
+  function estado(abrir) {
+    abierto = abrir;
+    seccion.classList.toggle('abierto', abrir);
+    capa.hidden = !abrir;
+    escena.inert = abrir;
+    abrirBtn.setAttribute('aria-expanded', String(abrir));
+    if (!abrir) marca.classList.remove('protagonista');
+  }
+
+  async function abrir() {
+    if (abierto || animando) return;
+    if (sinMov()) { estado(true); usuario.focus(); return; }
+    animando = true;
+    capa.hidden = false; escena.inert = true; abrirBtn.setAttribute('aria-expanded', 'true');
+    quietarK(); marca.classList.add('protagonista'); seccion.classList.add('desplegando');
+    const g = medir();
+    // 1 · el escenario se desvanece (la K no)
+    piezasEscena().forEach((el, i) => anim(el, [{ opacity: 1, transform: 'none', filter: 'blur(0)' }, { opacity: 0, transform: 'translateY(12px)', filter: 'blur(6px)' }],
+      { duration: 320, delay: i * 50, easing: 'cubic-bezier(.4, 0, 1, 1)' }));
+    // 2 · la K viaja al centro de la pantalla (220–980 ms) y se detiene
+    anim(kCaja, [{ transform: 'none' }, { transform: g.ir }], { duration: 760, delay: 220, easing: 'cubic-bezier(.65, 0, .25, 1)' });
+    // 3 · recién detenida, su rombo se abre hasta ser la tarjeta (1120–1680 ms) y la K se disuelve en ella
+    const desde = rombo8(g.destino.x, g.destino.y, g.lado / 2);
+    const morf = anim(lamina, [{ clipPath: desde, opacity: 0 }, { clipPath: desde, opacity: 1, offset: .12 }, { clipPath: rect8(g.t), opacity: 1 }],
+      { duration: 560, delay: 1120, easing: 'cubic-bezier(.22, .8, .2, 1)' });
+    anim(kCaja, [{ transform: g.ir, opacity: 1 }, { transform: g.mas, opacity: 0 }], { duration: 420, delay: 1180, easing: 'cubic-bezier(.3, 0, .2, 1)', fill: 'forwards' });
+    // 4 · la tarjeta ocupa su lugar y su contenido entra en cascada
+    anim(tarjeta, [{ opacity: 0 }, { opacity: 1 }], { duration: 1, delay: 1680 });
+    anim(lamina, [{ opacity: 1 }, { opacity: 0 }], { duration: 260, delay: 1760, fill: 'forwards' });
+    const piezas = piezasTarjeta();
+    const entradas = piezas.map((p, i) => anim(p, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }],
+      { duration: 320, delay: 1680 + i * 45, easing: 'cubic-bezier(.2, .8, .2, 1)' }));
+    await fin(morf);
+    if (!seccion.isConnected) return;
+    // El foco va a «Usuario», salvo que la persona ya haya entrado a la tarjeta (con Tab o tocando un campo).
+    setTimeout(() => { if (animando && !tarjeta.contains(document.activeElement)) usuario.focus({ preventScroll: true }); }, 200);
+    await Promise.all(entradas.map(fin));
+    estado(true); seccion.classList.remove('desplegando');
+    limpiar(todo());
+    animando = false;
+    // Si el temporizador llegó tarde (equipo lento), el foco igual termina en «Usuario».
+    if (!tarjeta.contains(document.activeElement)) usuario.focus({ preventScroll: true });
+  }
+
+  async function cerrar() {
+    if (!abierto || animando) return;
+    if (sinMov()) { estado(false); abrirBtn.focus(); return; }
+    animando = true;
+    const t = tarjeta.getBoundingClientRect();
+    seccion.classList.add('desplegando');
+    // Todo se programa antes de quitar .abierto: el relleno hacia atrás sostiene cada pieza oculta hasta su turno.
+    piezasTarjeta().forEach(p => anim(p, [{ opacity: 1 }, { opacity: 0 }], { duration: 140 }));
+    anim(tarjeta, [{ opacity: 1 }, { opacity: 0 }], { duration: 1, delay: 110 });
+    const vuelta = piezasEscena().map((el, i) => anim(el, [{ opacity: 0, transform: 'translateY(12px)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'blur(0)' }],
+      { duration: 340, delay: 1220 + i * 50, easing: 'cubic-bezier(.2, .8, .2, 1)' }));
+    quietarK(); marca.classList.add('protagonista');
+    const g = medir();
+    const hacia = rombo8(g.destino.x, g.destino.y, g.lado / 2);
+    // la tarjeta se cierra en el rombo; la K se rearma en el centro y vuelve a su lugar
+    const morf = anim(lamina, [{ clipPath: rect8(t), opacity: 1 }, { clipPath: hacia, opacity: 1, offset: .82 }, { clipPath: hacia, opacity: 0 }],
+      { duration: 420, delay: 110, easing: 'cubic-bezier(.5, 0, .75, 0)' });
+    anim(kCaja, [{ transform: g.mas, opacity: 0 }, { transform: g.ir, opacity: 1 }], { duration: 380, delay: 230, easing: 'cubic-bezier(.2, .8, .2, 1)' });
+    anim(kCaja, [{ transform: g.ir }, { transform: 'none' }], { duration: 560, delay: 660, easing: 'cubic-bezier(.65, 0, .25, 1)', fill: 'forwards' });
+    seccion.classList.remove('abierto');
+    await fin(morf);
+    marca.classList.remove('protagonista');
+    await Promise.all(vuelta.map(fin));
+    if (!seccion.isConnected) return;
+    estado(false); seccion.classList.remove('desplegando');
+    limpiar(todo());
+    animando = false;
+    abrirBtn.focus({ preventScroll: true });
+  }
+
+  abrirBtn.addEventListener('click', abrir);
+  cerrarBtn.addEventListener('click', cerrar);
+  seccion.addEventListener('keydown', (e) => { if (e.key === 'Escape' && abierto && !animando) { e.preventDefault(); cerrar(); } });
+  // Llegó desde un QR sin sesión (o desde un enlace a una pantalla interna): la tarjeta ya está abierta.
+  if (sessionStorage.getItem('kotoduo-destino')) {
+    estado(true);
+    requestAnimationFrame(() => { if (seccion.isConnected && abierto) usuario.focus({ preventScroll: true }); });
+  }
 }
 
 
@@ -1081,8 +1222,8 @@ async function tarjetasAccesoRapido(entrar) {
     datos = await r.json();
   } catch { return null; }
   if (!datos.cuentas?.length) return null;
-  return h('div', { class: 'card acceso-rapido' },
-    h('div', { class: 'fila entre' }, h('h2', { text: 'Acceso rápido' }), h('span', { class: 'etiqueta-demo', text: 'Demostración' })),
+  return h('div', { class: 'acceso-rapido' },
+    h('div', { class: 'fila entre' }, h('h3', { text: 'Acceso rápido' }), h('span', { class: 'etiqueta-demo', text: 'Demostración' })),
     h('p', { class: 'muted', text: 'Toca una cuenta para entrar con ella.' }),
     h('div', { class: 'cuentas-rapidas' }, datos.cuentas.map(c => h('button', {
       type: 'button', class: 'cuenta-rapida rol-' + c.rol, 'aria-label': `Entrar como ${c.nombre}, ${ROLES[c.rol]}`,
@@ -2455,10 +2596,10 @@ function vistaAccesibilidad() {
         b('Ley 20.422'), ' sobre igualdad de oportunidades e inclusión social de personas con discapacidad.'),
       h('p', { text: 'Estado: cumple con las excepciones indicadas más abajo. Evaluado en la versión 1.3.0 (diciembre de 2026).' })),
     bloque('Qué puedes hacer',
-      lista(h('span', {}, b('Usar solo el teclado: '), 'Tab avanza, Mayús+Tab retrocede, Enter y Espacio activan, Esc cierra los diálogos. El primer Tab muestra «Saltar al contenido».'),
+      lista(h('span', {}, b('Usar solo el teclado: '), 'Tab avanza, Mayús+Tab retrocede, Enter y Espacio activan, Esc cierra los diálogos. El primer Tab muestra «Saltar al contenido». En el ingreso, «Iniciar sesión» abre la tarjeta con el cursor en «Usuario» y Esc la cierra.'),
         h('span', {}, b('Usar un lector de pantalla: '), 'cada pantalla tiene su título, los campos están etiquetados, los avisos y errores se anuncian solos y los gráficos tienen su tabla de datos.'),
         h('span', {}, b('Ampliar la pantalla: '), 'hasta 400 % o en un teléfono de 320 px de ancho, sin perder información.'),
-        h('span', {}, b('Detener el movimiento: '), 'el botón «Pausar animación» del ingreso detiene en toda la app las animaciones (la K de fondo, la ruta de proceso y la cinta); con «reducir movimiento» activado en el teléfono o computador, no se mueven desde el principio.'),
+        h('span', {}, b('Detener el movimiento: '), 'el botón «Pausar animación» del ingreso detiene en toda la app las animaciones (la K de fondo, la ruta de proceso y la cinta); en pausa, la tarjeta de ingreso aparece sin animación. Con «reducir movimiento» activado en el teléfono o computador, no se mueven desde el principio.'),
         h('span', {}, b('Elegir modo claro u oscuro: '), 'la app sigue la preferencia del sistema hasta que eliges con el botón «Modo oscuro» (en la barra, junto a la hora, o en «Mi cuenta»); tu elección se recuerda en este equipo y «Como el sistema» la deshace. Ambos modos cumplen el contraste mínimo.'),
         h('span', {}, b('Hora del taller: '), 'la hora de Temuco está siempre a la vista (en la barra, en el ingreso y en estas páginas); no se anuncia cada minuto para no interrumpir al lector de pantalla.'))),
     bloque('Cómo se evaluó',

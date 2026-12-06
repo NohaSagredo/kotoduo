@@ -16,8 +16,18 @@ OUT.mkdir(parents=True, exist_ok=True)
 CHROMIUM = os.environ.get("CHROMIUM", str(Path.home() / ".local/bin/chromium"))
 errores = []
 
+def abrir_ingreso(pg):
+    """1.6: la tarjeta de ingreso se despliega con «Iniciar sesión» (tras un QR ya llega abierta)."""
+    boton = pg.locator("button.abrir-ingreso")
+    boton.wait_for(state="attached")   # con la tarjeta abierta el botón queda oculto
+    if boton.get_attribute("aria-expanded") != "true":
+        boton.click()
+    pg.wait_for_selector(".ingreso.abierto #usuario")
+
+
 def ingresar(page, usuario):
     page.goto(URL + "/#/acceso")
+    abrir_ingreso(page)
     page.fill("#usuario", usuario); page.fill("#clave", PW); page.click("button[type=submit]")
     page.wait_for_selector("#barra:not([hidden])"); page.wait_for_timeout(400)
 
@@ -35,7 +45,8 @@ with sync_playwright() as p:
         pg.on("pageerror", lambda e: errores.append(f"pageerror: {e}"))
         return ctx, pg
 
-    ctx, pg = nueva(True); pg.goto(URL); pg.wait_for_selector("#usuario"); pg.wait_for_timeout(2500); pg.screenshot(path=OUT / "01_acceso_movil.png"); ctx.close()
+    ctx, pg = nueva(True); pg.goto(URL); pg.wait_for_selector("button.abrir-ingreso"); pg.wait_for_timeout(2500); pg.screenshot(path=OUT / "01_acceso_movil.png")
+    abrir_ingreso(pg); pg.wait_for_timeout(600); pg.screenshot(path=OUT / "01b_acceso_movil_tarjeta.png"); ctx.close()
 
     ctx, pg = nueva(True); ingresar(pg, "lmunoz"); pg.screenshot(path=OUT / "02_operario_mi_trabajo_movil.png")
     pg.get_by_role("button", name="Registrar producción").first.click(); pg.wait_for_timeout(200)
@@ -92,8 +103,9 @@ with sync_playwright() as p:
     tarjeta.scroll_into_view_if_needed(); pg.mouse.move(0, 0); pg.wait_for_timeout(800)
     tarjeta.screenshot(path=OUT / "20_tipos_trabajo.png"); ctx.close()
     # Modo oscuro (1.5): el ingreso en computador y el tablero, con el reloj del taller en la barra.
-    ctx, pg = nueva(tema="dark"); pg.goto(URL); pg.wait_for_selector("#usuario"); pg.wait_for_timeout(1500)
-    pg.screenshot(path=OUT / "21_acceso_escritorio_oscuro.png"); ctx.close()
+    ctx, pg = nueva(tema="dark"); pg.goto(URL); pg.wait_for_selector("button.abrir-ingreso"); pg.wait_for_timeout(1500)
+    pg.screenshot(path=OUT / "21_acceso_escritorio_oscuro.png")
+    abrir_ingreso(pg); pg.wait_for_timeout(600); pg.screenshot(path=OUT / "21b_acceso_escritorio_oscuro_tarjeta.png"); ctx.close()
     ctx, pg = nueva(tema="dark"); ingresar(pg, "coordinacion"); pg.mouse.move(0, 0); pg.wait_for_timeout(600)
     pg.screenshot(path=OUT / "22_tablero_oscuro.png"); ctx.close()
 

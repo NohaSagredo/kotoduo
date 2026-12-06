@@ -35,11 +35,12 @@ Guía para las personas que usan Kotoduo en el taller, ordenada por perfil. Cada
 
 ## 2. Ingresar, instalar la app y salir
 
-![Pantalla de ingreso](capturas/01_acceso_movil.png)
+<img src="capturas/01_acceso_movil.png" alt="Pantalla de ingreso con el botón Iniciar sesión" width="260"> <img src="capturas/01b_acceso_movil_tarjeta.png" alt="Tarjeta de ingreso abierta, con Usuario y Contraseña" width="260">
 
 1. Abre en el navegador la dirección que te dio administración, por ejemplo `https://192.168.1.10`.
-2. Escribe tu **Usuario** y **Contraseña** y toca **Ingresar**.
-3. Verás automáticamente la pantalla principal de tu perfil.
+2. Toca **Iniciar sesión**. La K de Kotoduo va al centro de la pantalla y se abre en la tarjeta de ingreso.
+3. Escribe tu **Usuario** y **Contraseña** y toca **Ingresar**. Para volver sin ingresar, toca **×** (o la tecla Esc).
+4. Verás automáticamente la pantalla principal de tu perfil.
 
 - **Instalar la app en el teléfono:** en Chrome (Android) toca **⋮ → Instalar app** o **Agregar a la pantalla de inicio**; en Safari (iPhone), **Compartir → Agregar a inicio**. Se abre como cualquier app, a pantalla completa.
 - **Sin conexión:** si se corta el Wi-Fi, la app abre igual y muestra la franja "Sin conexión con el servidor del taller". Lo que ves puede no estar al día; cuando vuelve la red, se actualiza sola.
@@ -49,8 +50,8 @@ Guía para las personas que usan Kotoduo en el taller, ordenada por perfil. Cada
 - **Salir:** en **Mi cuenta** → **Cerrar sesión**. Hazlo siempre en equipos compartidos.
 - **Hora del taller:** la hora de Temuco está siempre a la vista: en el ingreso («Taller en línea · 16:42»), en el menú lateral del computador (con la fecha) y en la barra superior del teléfono, junto a la campana.
 - **Modo claro u oscuro:** la app usa el modo de tu teléfono o computador. Para cambiarlo, toca **Modo oscuro** (en el pie del ingreso o junto a la hora en el menú) o elige **Claro**, **Oscuro** o **Como el sistema** en **Mi cuenta**. Tu elección queda guardada en ese equipo.
-- **Accesibilidad:** la app se puede usar solo con el teclado (el primer Tab muestra **Saltar al contenido**), con lector de pantalla, con la pantalla ampliada y en modo oscuro. El botón **Pausar animación** del ingreso detiene el movimiento en toda la app. El enlace **Accesibilidad** (bajo el botón Ingresar, o en **Mi cuenta**) explica qué se puede hacer y cómo avisar si algo no se puede usar.
-- **Tus datos personales:** el enlace **Aviso de privacidad** (bajo el botón Ingresar, o en **Mi cuenta**) explica qué datos guarda el sistema, para qué, por cuánto tiempo y cómo pedir una copia o su corrección. En **Mi cuenta** también se ve la versión instalada.
+- **Accesibilidad:** la app se puede usar solo con el teclado (el primer Tab muestra **Saltar al contenido**), con lector de pantalla, con la pantalla ampliada y en modo oscuro. El botón **Pausar animación** del ingreso detiene el movimiento en toda la app. El enlace **Accesibilidad** (en la tarjeta de ingreso, o en **Mi cuenta**) explica qué se puede hacer y cómo avisar si algo no se puede usar.
+- **Tus datos personales:** el enlace **Aviso de privacidad** (en la tarjeta de ingreso, o en **Mi cuenta**) explica qué datos guarda el sistema, para qué, por cuánto tiempo y cómo pedir una copia o su corrección. En **Mi cuenta** también se ve la versión instalada.
 
 <img src="capturas/21_acceso_escritorio_oscuro.png" alt="Ingreso en modo oscuro" width="420"> <img src="capturas/22_tablero_oscuro.png" alt="Tablero en modo oscuro, con la hora y el botón Modo oscuro en el menú" width="420">
 
