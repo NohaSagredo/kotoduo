@@ -3,6 +3,18 @@
 El proyecto usa versiones semánticas `MAYOR.MENOR.PARCHE`:
 **MAYOR** cuando un cambio obliga a modificar datos o procedimientos existentes, **MENOR** cuando se agregan funciones compatibles y **PARCHE** para correcciones. La versión instalada se ve en `/api/salud` y en *Mi cuenta*.
 
+## 1.6.0 · 2026-12-05
+
+### Nuevo
+- **«Iniciar sesión» despliega la tarjeta de ingreso**: la pantalla de ingreso se reorganiza para dar más impacto.
+  - **Escenario:** el titular, el botón **«Iniciar sesión»** y la ruta de proceso quedan al centro; la K de fondo, a la derecha (en el teléfono, arriba).
+  - **Animación:** al presionar el botón, el escenario se desvanece salvo la K; la K viaja al centro de la pantalla, se detiene y su rombo se abre hasta ser la tarjeta de ingreso, también centrada. Igual en computador y teléfono.
+  - **Volver:** el botón «Volver» (×) o la tecla Esc cierran la tarjeta con la animación al revés y el foco vuelve a «Iniciar sesión».
+  - **Accesibilidad:** la tarjeta es un diálogo con su título; al abrirse el foco va a «Usuario» y el escenario queda inerte; los controles del pie (pausar animación, modo oscuro) siguen disponibles. Con «reducir movimiento» o «Pausar animación», la tarjeta aparece sin animación.
+  - **Código QR:** si se llega desde un QR sin sesión, la tarjeta ya está abierta.
+  - **Acceso rápido** (solo en presentaciones): ahora va dentro de la tarjeta.
+- Prueba nueva **CP-E2E-29** (la K llega al centro y la tarjeta queda centrada, en computador y teléfono) y caso **CP-MEJ-24**. CP-ACC-01 y CP-ACC-05 revisan también el ingreso con la tarjeta abierta; CP-ACC-02 recorre «Iniciar sesión» con teclado.
+
 ## 1.5.0 · 2026-12-05
 
 ### Nuevo

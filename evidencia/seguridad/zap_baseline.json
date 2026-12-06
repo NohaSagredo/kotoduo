@@ -1,8 +1,8 @@
 {
   "herramienta": "OWASP ZAP 2.17.0",
   "modo": "zap-baseline (pasivo)",
-  "fecha": "Sat, 5 Dec 2026 21:07:41",
-  "objetivo": "Kotoduo 1.5.0 (http://127.0.0.1:8000)",
+  "fecha": "Sat, 5 Dec 2026 23:46:07",
+  "objetivo": "Kotoduo 1.6.0 (http://127.0.0.1:8000)",
   "fallos": 0,
   "aprobados": 65,
   "alertas": [
@@ -39,12 +39,14 @@
       "instancias": 5,
       "urls": [
         "http://127.0.0.1:8000",
-        "http://127.0.0.1:8000/",
+        "http://127.0.0.1:8000/robots.txt",
         "http://127.0.0.1:8000/sitemap.xml",
         "http://127.0.0.1:8000/static/fuentes/inter-latin.woff2",
-        "http://127.0.0.1:8000/static/marca/kotoduo-oscuro.svg"
+        "http://127.0.0.1:8000/static/fuentes/montserrat-latin.woff2"
       ],
       "evidencia": [
+        "no-cache",
+        "no-cache",
         "no-cache",
         "no-cache",
         "no-cache"

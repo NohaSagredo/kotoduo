@@ -1843,7 +1843,7 @@ h1 { text-wrap: balance; }
 
 /* ---------- acceso rápido para presentaciones (solo con --acceso-rapido) */
 .acceso-rapido { margin-top: 16px; display: grid; gap: 10px; }
-.acceso-rapido h2 { margin: 0; font-size: 17px; }
+.acceso-rapido h3 { margin: 0; font-size: 17px; }
 .acceso-rapido .muted { margin: 0; }
 .etiqueta-demo { font: 600 11px/1 var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 5px 8px; border-radius: 999px; background: var(--hilo-suave); color: var(--hilo); }
 .cuentas-rapidas { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
@@ -1929,8 +1929,9 @@ main > section.ingreso > * + * { margin-top: 0; }
 .ingreso .cinta .rombo { flex: none; width: 6px; height: 6px; background: var(--cian); transform: rotate(45deg); }
 
 .marca-k { --trazo: .13; --chispa: #ffc2a8; --estela: rgba(255, 122, 77, .24);
-  position: absolute; width: min(104vh, 70vw); aspect-ratio: 1; left: 59%; top: 52%; overflow: visible;
+  position: absolute; width: min(84vh, 50vw); aspect-ratio: 1; left: 77%; top: 55%; overflow: visible;
   translate: calc(-50% + var(--px, 0px)) calc(-50% + var(--py, 0px)); rotate: var(--pr, 0deg); }
+.ingreso .k-caja { position: absolute; inset: 0; }
 .marca-k path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
 .marca-k .guia { stroke: rgba(255, 255, 255, .14); stroke-width: calc(var(--trazo) * .8); stroke-dasharray: .6 1.4; }
 .marca-k .rombo { stroke: url(#k-degradado); stroke-width: var(--trazo); opacity: .55; stroke-dasharray: 100; }
@@ -1989,12 +1990,12 @@ main > section.ingreso > * + * { margin-top: 0; }
 
 /* ---------- cuerpo: titular, ruta y tarjeta ---------- */
 .ingreso-cuerpo {
-  flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(360px, 430px); grid-template-areas: "texto acceso" "ruta acceso";
-  grid-template-rows: auto 1fr; column-gap: clamp(40px, 6vw, 110px); row-gap: clamp(18px, 3.2vh, 38px); align-content: center; padding: clamp(10px, 3vh, 44px) 0;
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+  gap: clamp(22px, 4.2vh, 46px); padding: clamp(14px, 4vh, 48px) 0;
 }
-.ingreso-texto { grid-area: texto; }
+.ingreso-texto { max-width: 1000px; }
 .ingreso-kicker { margin: 0 0 clamp(12px, 2vh, 20px); font-family: var(--mono); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--cian); }
-.ingreso .ingreso-titular { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(38px, min(5.5vw, 8.4vh), 84px); line-height: .98; letter-spacing: -.035em; color: var(--texto); text-wrap: balance; }
+.ingreso .ingreso-titular { margin: 0; font-family: var(--display); font-weight: 800; font-size: clamp(40px, min(6.3vw, 9.4vh), 100px); line-height: .98; letter-spacing: -.035em; color: var(--texto); text-wrap: balance; }
 .ingreso-titular em { white-space: nowrap; font-style: normal; color: transparent; -webkit-background-clip: text; background-clip: text; background-size: 200% 100%;
   background-image: linear-gradient(100deg, var(--naranja) 10%, var(--naranja-2) 45%, var(--cian) 100%); }
 @media (prefers-reduced-motion: no-preference) { .ingreso-titular em { animation: ingreso-brillo 6s ease-in-out infinite alternate; } }
@@ -2002,10 +2003,10 @@ main > section.ingreso > * + * { margin-top: 0; }
 .ingreso .sin-corte { white-space: nowrap; }
 .ingreso-titular .marcador path { stroke-width: 3.6; }
 .ingreso-titular .marcador path + path { stroke-width: 2.1; }
-.ingreso-bajada { max-width: 31em; margin: clamp(14px, 2.4vh, 24px) 0 0; font-size: clamp(16px, 1.3vw, 18.5px); line-height: 1.55; color: var(--texto-2); }
+.ingreso-bajada { max-width: 31em; margin: clamp(14px, 2.4vh, 24px) auto 0; font-size: clamp(16px, 1.3vw, 18.5px); line-height: 1.55; color: var(--texto-2); }
 
 /* ruta de proceso */
-.ruta-proceso { grid-area: ruta; align-self: start; max-width: 680px; overflow: hidden; border-radius: 18px; border: 1px solid var(--borde);
+.ruta-proceso { width: min(100%, 760px); text-align: left; overflow: hidden; border-radius: 18px; border: 1px solid var(--borde);
   background: rgba(22, 20, 31, .5); backdrop-filter: blur(7px) saturate(130%); -webkit-backdrop-filter: blur(7px) saturate(130%); box-shadow: 0 30px 60px -34px rgba(0, 0, 0, .8); }
 .rp-barra { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 16px; border-bottom: 1px solid var(--borde); }
 .ingreso .rp-barra h2 { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-family: inherit; font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--texto); }
@@ -2051,7 +2052,41 @@ main > section.ingreso > * + * { margin-top: 0; }
 @keyframes ingreso-aparecer { from { opacity: 0; transform: translateY(4px); } }
 
 /* tarjeta de acceso troquelada: marcas de corte alrededor, registro arriba y franja de tres tintas */
-.ingreso-acceso { grid-area: acceso; align-self: center; display: grid; gap: 16px; }
+/* «Iniciar sesión»: píldora grande con un halo que respira (quieto sin movimiento) */
+.ingreso-cta { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.ingreso .abrir-ingreso { position: relative; height: 62px; padding: 0 30px 0 36px; border: 0; border-radius: 999px; cursor: pointer; color: #1a1722;
+  background: linear-gradient(180deg, #ff8f63, var(--naranja)); font: 800 18px/1 "Inter", ui-sans-serif, system-ui, sans-serif; display: inline-flex; align-items: center; gap: 12px;
+  box-shadow: 0 18px 40px -14px rgba(255, 122, 77, .75), inset 0 1px 0 rgba(255, 255, 255, .35); transition: filter .2s, transform .12s; }
+.ingreso .abrir-ingreso .ic { width: 20px; height: 20px; stroke-width: 2.4; transition: transform .2s; }
+.ingreso .abrir-ingreso:hover { filter: brightness(1.06); }
+.ingreso .abrir-ingreso:hover .ic { transform: translateX(3px); }
+.ingreso .abrir-ingreso:active { transform: translateY(1px); }
+.ingreso .abrir-ingreso:focus-visible { outline-offset: 5px; }
+.abrir-ingreso::before { content: ""; position: absolute; inset: -7px; border-radius: inherit; border: 1.5px solid rgba(255, 122, 77, .5); pointer-events: none; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) { .abrir-ingreso::before { animation: ingreso-halo 2.6s ease-out infinite; } }
+@keyframes ingreso-halo { from { opacity: .9; transform: scale(.96); } to { opacity: 0; transform: scale(1.14); } }
+@keyframes ingreso-halo-corto { from { opacity: .9; transform: scale(.99); } to { opacity: 0; transform: scale(1.025); } }
+.ingreso-cta-nota { margin: 0; font-family: var(--mono); font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--texto-3); }
+
+/* Capa del ingreso: ocupa la pantalla visible y centra la tarjeta (margin: auto no la corta si no cabe).
+   Solo la tarjeta recibe el puntero: el pie (pausar animación, modo oscuro) sigue a mano. */
+.ingreso-capa { position: fixed; inset: 0; z-index: 5; display: grid; overflow-y: auto; overscroll-behavior: contain; padding: 46px 28px; pointer-events: none; }
+.ingreso-capa[hidden] { display: none; }
+.ingreso-capa > .acceso-tarjeta { margin: auto; width: min(430px, 100%); pointer-events: auto; }
+.ingreso-lamina { position: fixed; inset: 0; opacity: 0; pointer-events: none;
+  background: linear-gradient(150deg, rgba(54, 219, 225, .22), rgba(33, 30, 44, 0) 38%, rgba(33, 30, 44, 0) 62%, rgba(255, 122, 77, .24)), rgba(33, 30, 44, .86); }
+/* Abierta: el escenario ya se desvaneció (Web Animations) y estas reglas lo sostienen. */
+.ingreso.abierto .ingreso-cuerpo > *, .ingreso.abierto .cinta { opacity: 0; visibility: hidden; }
+.ingreso.abierto .k-caja, .ingreso.abierto .luz { opacity: 0; }
+.ingreso.desplegando .luz { opacity: 0; }
+.marca-k.protagonista { opacity: 1 !important; animation: none !important; transition: translate .45s ease, rotate .45s ease; }
+.marca-k.protagonista .rombo, .marca-k.protagonista .letra { opacity: 1; transition: opacity .6s ease; }
+.marca-k.protagonista .silueta { opacity: .16; }
+.marca-k.protagonista .guia { opacity: 0; }
+.ingreso .cerrar-ingreso { position: absolute; top: 14px; right: 14px; z-index: 1; width: 44px; height: 44px; min-height: 0; padding: 0; border-radius: 50%;
+  border: 1px solid var(--borde); background: var(--vidrio); color: var(--texto-2); display: grid; place-items: center; cursor: pointer; }
+.ingreso .cerrar-ingreso:hover { color: var(--texto); border-color: rgba(255, 255, 255, .28); }
+.ingreso .cerrar-ingreso .ic { width: 18px; height: 18px; stroke-width: 2.2; }
 .acceso-tarjeta { --o: 24px; --l: 14px; position: relative; padding: 32px 32px 24px; border-radius: 22px; border: 1px solid transparent;
   background: linear-gradient(160deg, rgba(38, 35, 50, .64), rgba(24, 22, 33, .7)) padding-box,
               linear-gradient(150deg, rgba(54, 219, 225, .55), rgba(255, 255, 255, .09) 35%, rgba(255, 255, 255, .06) 65%, rgba(255, 122, 77, .6)) border-box;
@@ -2079,7 +2114,7 @@ main > section.ingreso > * + * { margin-top: 0; }
 @keyframes ingreso-marcas { from { opacity: 0; transform: scale(1.08); } }
 .ingreso .sello { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-family: var(--mono); font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--texto-2); }
 .ingreso .sello .ic { width: 14px; height: 14px; }
-.ingreso h1 { margin: 0 0 6px; font-family: var(--display); font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; color: var(--texto); }
+.ingreso .acceso-titulo { margin: 0 0 6px; padding-right: 44px; font-family: var(--display); font-size: 30px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; color: var(--texto); }
 .ingreso-ayuda { margin: 0 0 24px; font-size: 15px; line-height: 1.5; color: var(--texto-2); }
 .campo-ingreso { margin-bottom: 18px; }
 .ingreso label { display: block; margin: 0 0 8px; font-size: 14px; font-weight: 600; color: var(--texto); }
@@ -2115,7 +2150,9 @@ html.quieto .ingreso .ingresar.cargando::after { animation-play-state: running !
 .ingreso .pie-acceso { display: flex; align-items: flex-start; gap: 8px; margin: 18px 0 0; padding-top: 16px; border-top: 1px solid var(--borde); font-size: 13px; line-height: 1.5; color: var(--texto-2); }
 .ingreso .pie-acceso .ic { flex: none; width: 16px; height: 16px; margin-top: 2px; }
 .ingreso .pie-acceso a { color: var(--texto); text-underline-offset: 3px; }
-.ingreso .acceso-rapido { margin: 0; padding: 22px 24px; border-radius: 18px; background: var(--superficie); color: var(--texto); }
+.ingreso .acceso-rapido { margin: 18px 0 0; padding: 16px 0 0; border-top: 1px solid var(--borde); color: var(--texto); }
+.ingreso .acceso-rapido h3 { margin: 0; font-size: 16px; }
+.ingreso .acceso-rapido .muted { color: var(--texto-2); }
 
 /* ---------- pie: barra de color, controles y versión ---------- */
 .ingreso-pie { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 20px; font-family: var(--mono); font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--texto-3); }
@@ -2196,13 +2233,21 @@ html.quieto .ingreso .ingresar.cargando::after { animation-play-state: running !
 :where([data-tema="claro"]) .ingreso .ingresar, :where([data-tema="claro"]) .ingreso .ingresar:disabled { background: #1f1c29; color: #fff; box-shadow: 0 14px 30px -14px rgba(31, 28, 41, .7); }
 :where([data-tema="claro"]) .ingreso .ingresar:hover { filter: none; background: #3a3645; }
 :where([data-tema="claro"]) .ingreso .ingresar.cargando::after { border-color: rgba(255, 255, 255, .35); border-top-color: #fff; }
+:where([data-tema="claro"]) .ingreso-lamina { background: linear-gradient(150deg, rgba(54, 219, 225, .28), rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, 0) 62%, rgba(228, 87, 46, .22)), rgba(255, 255, 255, .92); }
+:where([data-tema="claro"]) .ingreso .abrir-ingreso { color: #fff; background: #1f1c29; box-shadow: 0 18px 40px -16px rgba(31, 28, 41, .7); }
+:where([data-tema="claro"]) .ingreso .abrir-ingreso:hover { filter: none; background: #3a3645; }
+:where([data-tema="claro"]) .abrir-ingreso::before { border-color: rgba(31, 28, 41, .35); }
+:where([data-tema="claro"]) .ingreso .cerrar-ingreso:hover { border-color: rgba(31, 28, 41, .3); }
 :where([data-tema="claro"]) .ingreso .pausar-mov:hover, :where([data-tema="claro"]) .ingreso .boton-tema:hover { border-color: rgba(31, 28, 41, .3); }
 
 /* ---------- pantallas bajas de computador (1280×720, 1366×768) ---------- */
 @media (min-width: 901px) and (max-height: 820px) {
   .ingreso { padding-top: 48px; }
   .ingreso-cabeza .logo-marca { height: 40px; }
-  .ingreso .ingreso-titular { font-size: clamp(36px, min(5.5vw, 7vh), 84px); }
+  .ingreso .ingreso-titular { font-size: clamp(38px, min(6vw, 8.4vh), 96px); }
+  .ingreso-cuerpo { gap: clamp(18px, 3.4vh, 34px); }
+  .ingreso .abrir-ingreso { height: 56px; }
+  .ingreso-capa { padding-top: 28px; padding-bottom: 28px; }
   .ingreso-bajada { margin-top: 12px; font-size: 16px; }
   .rp-barra { padding: 8px 14px; }
   .rp-pista { padding-top: 42px; } .rp-via { top: calc(42px + 20px - 1.5px); } .rp-ficha { top: 5px; }
@@ -2218,10 +2263,16 @@ html.quieto .ingreso .ingresar.cargando::after { animation-play-state: running !
 @media (max-width: 900px) {
   .ingreso { padding: 50px 18px 20px; }
   .ingreso-cabeza .logo-marca { height: 38px; }
-  .marca-k { --trazo: .22; width: 88vw; left: 84%; top: max(150px, 17vh); opacity: .6; }
+  .marca-k { --trazo: .22; width: 88vw; left: 86%; top: max(150px, 17vh); opacity: .6; }
   .marca-k .guia { display: none; }
-  .ingreso-cuerpo { grid-template-columns: minmax(0, 1fr); grid-template-areas: "texto" "acceso" "ruta"; grid-template-rows: auto; row-gap: 24px; padding: 24px 0 26px; }
-  .ingreso .ingreso-titular { font-size: clamp(36px, 10.4vw, 52px); }
+  .ingreso-cuerpo { justify-content: flex-start; gap: 24px; padding: 28px 0 26px; }
+  .ingreso .ingreso-titular { font-size: clamp(38px, 11vw, 56px); }
+  .ingreso-cta { align-self: stretch; }
+  .ingreso .abrir-ingreso { width: 100%; justify-content: center; height: 58px; }
+  .abrir-ingreso::before { inset: -5px; }
+  @media (prefers-reduced-motion: no-preference) { .abrir-ingreso::before { animation-name: ingreso-halo-corto; } }
+  .ingreso-capa { padding: 16px; }
+  .ingreso-capa > .acceso-tarjeta { max-width: 430px; width: 100%; }
   .ingreso-bajada { font-size: 16px; }
   .acceso-tarjeta { --o: 12px; --l: 9px; padding: 26px 20px 20px; }
   .ruta-proceso { max-width: none; }

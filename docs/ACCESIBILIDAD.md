@@ -35,13 +35,13 @@ Chromium, Firefox y WebKit (CP-ACC-01).
 | 1.4.4 y 1.4.10 Cambio de tamaño y reflujo | AA | Sin desplazamiento horizontal a 320 px (equivale a 400 % de zoom); franjas de indicadores y pestañas se desplazan dentro de su espacio (`minmax(0, 1fr)`) | `styles.css` | CP-ACC-03 |
 | 1.4.11 Contraste de componentes | AA | Bordes de campos y anillo de foco medidos en ambos modos | `--anillo` | CP-ACC-01, CP-ACC-05 |
 | 1.4.3 y 1.4.11 Contraste en modo claro y oscuro, a elección | AA | Sigue al sistema hasta que la persona elige con «Modo oscuro» (`aria-pressed`) o en *Mi cuenta*; la elección se recuerda y se aplica antes de pintar (`tema.js`); axe revisa ambos modos | `tema.js`, `botonTema()` | CP-E2E-27, CP-ACC-05 |
-| 2.1.1 y 2.1.2 Teclado, sin trampas | A | Todo se alcanza con Tab; Enter/Espacio activan; las filas del tablero se abren por el enlace del código; diálogos nativos (`showModal`) se cierran con Esc | vistas, `dialogo()` | CP-ACC-02 |
+| 2.1.1 y 2.1.2 Teclado, sin trampas | A | Todo se alcanza con Tab; Enter/Espacio activan; las filas del tablero se abren por el enlace del código; diálogos nativos (`showModal`) se cierran con Esc; en el ingreso, «Iniciar sesión» (`aria-expanded`, `aria-controls`) abre la tarjeta y Esc o «Volver» la cierran | vistas, `dialogo()`, `desplegarIngreso()` | CP-ACC-02, CP-E2E-29 |
 | 2.2.1 Tiempo ajustable | A | El aviso flotante no desaparece mientras el puntero o el foco están sobre él | `aviso()` | Revisión |
-| 2.2.2 Pausar, detener, ocultar | A | Botón «Pausar animación» en el ingreso (detiene la K trazada, la ruta de proceso, la cinta y toda animación, y se recuerda); pulso de «en proceso» limitado a < 5 s; «reducir movimiento» del sistema respetado | `botonPausarMovimiento()` | CP-ACC-03 |
+| 2.2.2 Pausar, detener, ocultar | A | Botón «Pausar animación» en el ingreso (detiene la K trazada, la ruta de proceso, la cinta y toda animación, y se recuerda; sigue disponible con la tarjeta abierta); el despliegue de la tarjeta dura menos de 2,5 s y, en pausa o con «reducir movimiento», la tarjeta aparece sin animación; pulso de «en proceso» limitado a < 5 s; «reducir movimiento» del sistema respetado | `botonPausarMovimiento()` | CP-ACC-03 |
 | 2.3.1 Umbral de tres destellos | A | Nada destella; la K del ingreso es un trazo de bajo contraste que se dibuja una vez y la recorre una chispa lenta (un ciclo cada 9 s); la ruta de proceso cambia de etapa cada 2,6 s o más: sin patrones intensos ni parpadeos | `marcaK()`, `rutaProceso()` | CP-ACC-03, revisión |
 | 2.4.1 Saltar bloques | A | «Saltar al contenido», primer elemento con foco | `index.html` | CP-ACC-02 |
 | 2.4.2 Título de página | A | `document.title` = título de la vista + «· Kotoduo» | `render()` | CP-ACC-02 |
-| 2.4.3 Orden del foco | A | Al cambiar de pantalla el foco va al h1; al cerrar un diálogo vuelve a quien lo abrió | `render()` | CP-ACC-02 |
+| 2.4.3 Orden del foco | A | Al cambiar de pantalla el foco va al h1; al cerrar un diálogo vuelve a quien lo abrió; la tarjeta de ingreso (`role="dialog"` con su título) lleva el foco a «Usuario», deja inerte el escenario y al cerrarse lo devuelve a «Iniciar sesión» | `render()`, `desplegarIngreso()` | CP-ACC-02, CP-E2E-29 |
 | 2.4.6 Encabezados y etiquetas | AA | Títulos descriptivos por vista y sección | vistas | CP-ACC-01 |
 | 2.4.7 Foco visible | AA | Anillo de foco en todo control (`:focus-visible`) | `styles.css` | CP-ACC-02 |
 | 2.4.11 Foco no oculto | AA | `scroll-padding` del alto de la cabecera y la barra inferior | `styles.css` | Revisión |
@@ -58,7 +58,7 @@ Chromium, Firefox y WebKit (CP-ACC-01).
 ## Cómo se prueba
 
 - **CP-ACC-01**: axe-core (`scripts/vendor/axe.min.js`, MPL-2.0, sin modificar) en cada pantalla y
-  perfil, escritorio y teléfono. Se inyecta con `bypass_csp` solo en la prueba: la CSP de la app no cambia.
+  perfil, escritorio y teléfono (el ingreso, con la tarjeta cerrada y abierta). Se inyecta con `bypass_csp` solo en la prueba: la CSP de la app no cambia.
 - **CP-ACC-02**: recorrido completo solo con teclado.
 - **CP-ACC-03**: 320 px sin desborde, controles ≥ 24 px y pausa de la animación.
 - **CP-ACC-04** (pytest, sin navegador): idioma, «Saltar al contenido» como primer elemento y zonas de anuncio en la página base.
@@ -71,7 +71,7 @@ regresión de accesibilidad deja la versión en rojo y la actualización automá
 Las herramientas automáticas detectan cerca de un tercio de los problemas posibles. Antes de cada
 versión MENOR, una persona recorre la app con **NVDA** (Windows, gratuito) u **Orca** (Linux):
 
-1. Ingreso: se anuncia «Saltar al contenido», luego «Usuario, edición» y «Contraseña, edición protegida». Con una clave errónea se anuncia el error.
+1. Ingreso: se anuncia «Saltar al contenido», el titular (encabezado nivel 1) y el botón «Iniciar sesión, contraído». Al activarlo se anuncia el diálogo «Ingreso al taller» y luego «Usuario, edición» y «Contraseña, edición protegida». Con una clave errónea se anuncia el error. Esc cierra el diálogo y el foco vuelve al botón.
 2. Al ingresar se anuncia el título «Tablero de producción, encabezado nivel 1».
 3. En el tablero, con la tecla H se recorren los títulos; con Tab se llega al código de cada orden («enlace, OT-2026-…»).
 4. En una orden, las pestañas se anuncian como «pestaña, seleccionada, 1 de 4» y se cambian con las flechas.
