@@ -16,6 +16,8 @@ MATRIZ = [
     ("ventas", "post", "/api/ordenes/1/etapas", {"actividad": "X", "area_id": 1}, 403),
     ("operacion", "get", "/api/mi-trabajo", None, 200),
     ("ventas", "get", "/api/mi-trabajo", None, 403),
+    ("operacion", "post", "/api/ordenes/1/cierre", {"cierre": "anulada", "motivo": "Prueba de permisos"}, 403),
+    ("ventas", "post", "/api/ordenes/1/cierre", {"cierre": "anulada", "motivo": "Prueba de permisos"}, 403),
 ]
 USUARIO = {"operacion": "rjara", "diseno": "diseno", "ventas": "ventas", "coordinacion": "coordinacion"}
 
@@ -85,3 +87,60 @@ def test_admin_no_se_bloquea_a_si_mismo(sesiones, evidencia):
     r = admin.patch(f"/api/admin/usuarios/{admin.perfil['id']}", json={"activo": False})
     assert r.status_code == 409
     evidencia["obtenido"] = f"HTTP {r.status_code}: {r.json()['detail']}"
+
+
+# ---------------------------------------------------------------- matriz rol × capacidad (ADR 0001)
+# Lo que puede cada rol vive en la tabla capacidades_rol. Esta es su copia explícita: cambiar un permiso
+# es una migración nueva y, a propósito, también un cambio aquí, para que se revise como tal.
+CAPACIDADES = {
+    "ventas": {"crear_ordenes", "entregar_ordenes", "registrar_diseno"},
+    "diseno": {"registrar_diseno", "revisar_diseno"},
+    "operacion": {"operar_etapas", "tomar_etapas"},
+    "coordinacion": {"crear_ordenes", "entregar_ordenes", "anular_ordenes", "planificar", "operar_etapas",
+                     "operar_cualquier_etapa", "registrar_diseno", "ver_indicadores"},
+    "administracion": {"crear_ordenes", "entregar_ordenes", "anular_ordenes", "planificar", "operar_etapas",
+                       "operar_cualquier_etapa", "registrar_diseno", "revisar_diseno", "ver_indicadores", "administrar"},
+}
+USUARIO_ROL = {"ventas": "ventas", "diseno": "diseno", "operacion": "lmunoz", "coordinacion": "coordinacion",
+               "administracion": "admin"}
+
+
+def test_matriz_capacidades(bd, demo_cargada, evidencia):
+    """CP-AUZ-07 · La matriz rol × capacidad es la acordada
+    Datos: tabla capacidades_rol de la base, comparada con la copia explícita CAPACIDADES de esta prueba.
+    Esperado: cada rol tiene exactamente sus capacidades; ninguna capacidad queda sin rol."""
+    filas = bd.execute("""SELECT r.codigo AS rol, array_agg(c.capacidad ORDER BY c.capacidad) AS caps
+                          FROM roles r LEFT JOIN capacidades_rol c ON c.rol_id = r.id GROUP BY r.codigo""").fetchall()
+    en_base = {f["rol"]: set(filter(None, f["caps"])) for f in filas}
+    todas = {f["codigo"] for f in bd.execute("SELECT codigo FROM capacidades").fetchall()}
+    assert en_base == CAPACIDADES
+    assert todas == set().union(*CAPACIDADES.values())
+    evidencia["obtenido"] = f"{len(en_base)} roles y {len(todas)} capacidades, idénticos a la matriz acordada"
+
+
+def test_sesion_trae_capacidades(sesiones, evidencia):
+    """CP-AUZ-08 · La sesión informa las capacidades del rol
+    Datos: GET /api/sesion de una persona por rol.
+    Esperado: el campo capacidades coincide con la matriz CAPACIDADES."""
+    obtenidas = {rol: set(sesiones(u).get("/api/sesion").json()["capacidades"]) for rol, u in USUARIO_ROL.items()}
+    assert obtenidas == CAPACIDADES
+    evidencia["obtenido"] = "; ".join(f"{r}: {len(c)}" for r, c in obtenidas.items())
+
+
+def test_capacidades_usadas_existen(bd, demo_cargada, evidencia):
+    """CP-AUZ-09 · Toda capacidad que nombra el código existe en la base
+    Datos: requiere("…") en app/, tiene('…') y capacidad: '…' en app.js, tiene_capacidad(…, '…') en las migraciones.
+    Esperado: todas están en la tabla capacidades (una mal escrita negaría el permiso sin avisar)."""
+    import re
+    from pathlib import Path
+    raiz = Path(__file__).resolve().parents[1]
+    py = "".join(f.read_text() for f in (raiz / "app").rglob("*.py"))
+    js = (raiz / "app/static/app.js").read_text()
+    sql = "".join(f.read_text() for f in (raiz / "database/migrations").glob("*.sql"))
+    usadas = (set(re.findall(r'requiere\("(\w+)"\)', py))
+              | set(re.findall(r"tiene\('(\w+)'\)", js)) | set(re.findall(r"capacidad: '(\w+)'", js))
+              | set(re.findall(r'"(\w+)" not in usuario\.capacidades', py))
+              | set(re.findall(r"tiene_capacidad\(p_actor_id, '(\w+)'\)", sql)))
+    todas = {f["codigo"] for f in bd.execute("SELECT codigo FROM capacidades").fetchall()}
+    assert usadas and usadas <= todas, usadas - todas
+    evidencia["obtenido"] = f"{len(usadas)} capacidades nombradas en el código, todas definidas"

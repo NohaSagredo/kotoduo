@@ -39,7 +39,7 @@ def tipos(_: Usuario = Depends(usuario_actual), conn: psycopg.Connection = Depen
 
 @router.get("/personas")
 def personas(rol: str | None = Query(default=None, pattern="^(operacion|coordinacion)$"),
-             _: Usuario = Depends(requiere("administracion", "coordinacion")),
+             _: Usuario = Depends(requiere("planificar")),
              conn: psycopg.Connection = Depends(conexion, scope="function")) -> list[dict]:
     """Personas asignables a etapas (sin datos de acceso)."""
     return conn.execute(
@@ -52,7 +52,7 @@ def personas(rol: str | None = Query(default=None, pattern="^(operacion|coordina
 
 # --------------------------------------------------------------------------- administración
 
-solo_admin = requiere("administracion")
+solo_admin = requiere("administrar")
 
 
 def _usuario(conn: psycopg.Connection, usuario_id: int) -> dict:

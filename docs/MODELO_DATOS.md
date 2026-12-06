@@ -35,6 +35,8 @@ erDiagram
 | Tabla | Propósito | Reglas principales |
 |---|---|---|
 | `roles` | Perfiles: administración, coordinación, ventas, diseño, operación. | Código restringido por CHECK. |
+| `capacidades` | Lo que alguien puede hacer en el sistema (crear órdenes, planificar, operar etapas…). | Código en minúsculas. Migración 010. |
+| `capacidades_rol` | Matriz rol × capacidad: la **única** fuente de los permisos por perfil. La leen las funciones (`tiene_capacidad`), la API (`requiere()`) y la sesión. | `(rol, capacidad)` único. Solo se cambia con una migración (ADR 0001). |
 | `usuarios` | Cuentas. | Identificador único sin distinguir mayúsculas (índice sobre `lower(btrim())`), formato `[A-Za-z0-9._-]`, hash Argon2id, `activo`, área habitual opcional. |
 | `areas` | Áreas productivas (Bordado, Sublimación…). | Código y nombre únicos; se desactivan, no se borran. |
 | `tipos_trabajo` | Familias de trabajo con su ruta modelo y si requieren diseño. | Código en mayúsculas. |
@@ -60,7 +62,10 @@ Se implementan en la BD y no solo en la API, para que ningún cliente (ni un err
 
 | Función | Regla |
 |---|---|
-| `cambiar_estado_etapa(etapa, estado, actor, motivo, categoria)` | Máquina de estados (pendiente→en_proceso→pausada/completada; pausada→en_proceso); solo operación (si es la persona asignada), coordinación o administración; no se inicia si hay etapas anteriores sin completar, si el diseño vigente no está aprobado **o si faltan materiales**, ni en una orden cerrada; pausa con motivo; bloquea la orden (`FOR UPDATE`) para serializar cambios simultáneos; escribe el historial en la misma transacción. |
+| `tiene_capacidad(usuario, capacidad)` | ¿La persona (activa) tiene esa capacidad por su rol? Una capacidad desconocida es un error, no un «no». Todas las funciones de abajo preguntan por capacidades, no por nombres de rol. Migración 010. |
+| `impedimento_etapa(etapa, estado, actor)` | La primera razón por la que la etapa no puede pasar a ese estado (permiso, orden cerrada, transición, espera, anteriores sin completar, diseño, materiales) con su mensaje y código; todo NULL = puede. Migración 011. |
+| `etapa_disponible(etapa)` · `bloqueo_etapa(etapa)` · `acciones_etapa(etapa, actor)` | Si a la etapa ya le toca según la ruta; su bloqueo (diseño o materiales) y lo que esa persona puede hacer con ella, con el impedimento de cada acción. La API los entrega tal cual y la pantalla solo los muestra (ADR 0001). |
+| `cambiar_estado_etapa(etapa, estado, actor, motivo, categoria)` | Máquina de estados (pendiente→en_proceso→pausada/completada; pausada→en_proceso). Rechaza con `impedimento_etapa`, así que acepta exactamente lo que `acciones_etapa` ofrece (CP-ETA-01): capacidad `operar_etapas`, y si la etapa es de otra persona, `operar_cualquier_etapa`; no se inicia si hay etapas anteriores sin completar, si el diseño vigente no está aprobado **o si faltan materiales**, ni en una orden cerrada; pausa con motivo; bloquea la orden (`FOR UPDATE`) para serializar cambios simultáneos; escribe el historial en la misma transacción. |
 | `registrar_diseno(orden, actor, descripcion, referencia)` | Numera la versión; impide cambiar el diseño si la producción ya comenzó. |
 | `revisar_diseno(diseno, decision, actor, observaciones)` | Solo diseño/administración; solo la última versión; una sola revisión; rechazo con observaciones. |
 | `registrar_produccion(etapa, actor, buenas, merma, nota)` | Solo en etapas en proceso, por la persona asignada (o coordinación); merma con explicación; tope = total de unidades de la orden; mismo orden de bloqueo que las transiciones. |
@@ -105,3 +110,4 @@ Las funciones que modifican (`cambiar_estado_etapa`, `registrar_diseno`, `revisa
 | sesiones, intentos_acceso | ✓ | ✓ | — | ✓ |
 | auditoria | ✓ | ✓ | — | — |
 | tipos_trabajo, plantilla_etapas, roles | ✓ | — | — | — |
+| capacidades, capacidades_rol | ✓ | — (solo con una migración) | — | — |

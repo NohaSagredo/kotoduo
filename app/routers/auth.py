@@ -18,7 +18,7 @@ MENSAJE_FALLO = "Usuario o contraseña incorrectos"
 def _perfil(u: Usuario | dict) -> dict:
     if isinstance(u, Usuario):
         return {"id": u.id, "identificador": u.identificador, "nombre": u.nombre, "rol": u.rol,
-                "area_id": u.area_id, "csrf": u.csrf}
+                "area_id": u.area_id, "csrf": u.csrf, "capacidades": sorted(u.capacidades)}
     return u
 
 
@@ -35,7 +35,8 @@ def iniciar(datos: Login, request: Request, response: Response,
                             headers={"Retry-After": str(espera)})
 
     fila = conn.execute(
-        """SELECT u.id, u.identificador, u.nombre, u.password_hash, u.area_id, r.codigo AS rol
+        """SELECT u.id, u.identificador, u.nombre, u.password_hash, u.area_id, r.codigo AS rol,
+                  ARRAY(SELECT c.capacidad FROM capacidades_rol c WHERE c.rol_id = u.rol_id ORDER BY 1) AS capacidades
            FROM usuarios u JOIN roles r ON r.id = u.rol_id
            WHERE lower(u.identificador) = lower(%s) AND u.activo""",
         (datos.identificador,),
@@ -54,7 +55,7 @@ def iniciar(datos: Login, request: Request, response: Response,
     csrf = crear_sesion(conn, response, fila["id"], cfg)
     auditar(conn, fila["id"], "inicio_sesion", "usuario", fila["id"], {"ip": ip})
     return {"id": fila["id"], "identificador": fila["identificador"], "nombre": fila["nombre"],
-            "rol": fila["rol"], "area_id": fila["area_id"], "csrf": csrf}
+            "rol": fila["rol"], "area_id": fila["area_id"], "csrf": csrf, "capacidades": fila["capacidades"]}
 
 
 # Orden en que aparecen las tarjetas: el recorrido de una orden por el taller.

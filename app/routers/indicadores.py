@@ -16,7 +16,6 @@ from ..security import Usuario, requiere
 
 router = APIRouter(prefix="/api", tags=["indicadores"])
 
-VEN_INDICADORES = ("administracion", "coordinacion")
 
 ZONA = "America/Santiago"
 
@@ -150,7 +149,7 @@ def _periodo(dias: int, desde: date | None, hasta: date | None) -> tuple[datetim
 @router.get("/indicadores")
 def indicadores(dias: int = Query(default=90, ge=7, le=365),
                 desde: date | None = None, hasta: date | None = None,
-                _: Usuario = Depends(requiere(*VEN_INDICADORES)),
+                _: Usuario = Depends(requiere("ver_indicadores")),
                 conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     datos = calcular(conn, *_periodo(dias, desde, hasta))
     return {"dias": dias, **datos}
@@ -164,7 +163,7 @@ def _n(v) -> str:
 @router.get("/indicadores.csv")
 def indicadores_csv(dias: int = Query(default=90, ge=7, le=365),
                     desde: date | None = None, hasta: date | None = None,
-                    _: Usuario = Depends(requiere(*VEN_INDICADORES)),
+                    _: Usuario = Depends(requiere("ver_indicadores")),
                     conn: psycopg.Connection = Depends(conexion, scope="function")) -> Response:
     """Los mismos indicadores en una planilla (separador ";", coma decimal, UTF-8 con BOM)."""
     inicio, fin = _periodo(dias, desde, hasta)

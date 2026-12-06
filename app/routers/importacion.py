@@ -21,7 +21,7 @@ import psycopg
 from ..db import auditar, conexion
 from ..modelos import OrdenNueva
 from ..security import Usuario, requiere
-from .ordenes import CREAN_ORDENES, insertar_orden
+from .ordenes import insertar_orden
 
 router = APIRouter(prefix="/api", tags=["importación"])
 
@@ -182,7 +182,7 @@ async def _cuerpo(request: Request) -> bytes:
 
 
 @router.get("/ordenes/plantilla.csv")
-def plantilla(_: Usuario = Depends(requiere(*CREAN_ORDENES))) -> Response:
+def plantilla(_: Usuario = Depends(requiere("crear_ordenes"))) -> Response:
     salida = io.StringIO()
     csv.writer(salida, delimiter=";", lineterminator="\r\n").writerows(PLANTILLA)
     return Response("﻿" + salida.getvalue(), media_type="text/csv; charset=utf-8",
@@ -191,7 +191,7 @@ def plantilla(_: Usuario = Depends(requiere(*CREAN_ORDENES))) -> Response:
 
 @router.post("/ordenes/importar")
 def importar(probar: bool = Query(default=True), contenido: bytes = Depends(_cuerpo),
-             usuario: Usuario = Depends(requiere(*CREAN_ORDENES)),
+             usuario: Usuario = Depends(requiere("crear_ordenes")),
              conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     """probar=true revisa sin guardar; probar=false importa todo o nada."""
     if not contenido:

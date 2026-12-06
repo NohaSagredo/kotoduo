@@ -1,4 +1,4 @@
--- Kotoduo · Migración 010 (versión 1.7.0)
+-- Kotoduo · Migración 011 (versión 1.7.0)
 -- Qué se puede hacer con una etapa, decidido en un solo lugar (docs/adr/0001-reglas-en-postgresql.md).
 --
 --   · impedimento_etapa(): la primera razón por la que una etapa no puede pasar a un estado. La usan
@@ -35,14 +35,14 @@ BEGIN
         causa := 'inexistente'; mensaje := 'Etapa inexistente'; codigo := 'P0002'; RETURN;
     END IF;
     IF p_actor_id IS NOT NULL THEN
-        v_rol := rol_activo(p_actor_id);
-        IF v_rol IS NULL THEN
-            causa := 'permiso'; mensaje := 'Usuario inexistente o inactivo'; codigo := '42501'; RETURN;
+        IF NOT tiene_capacidad(p_actor_id, 'operar_etapas') THEN
+            v_rol := rol_activo(p_actor_id);
+            causa := 'permiso'; codigo := '42501';
+            mensaje := CASE WHEN v_rol IS NULL THEN 'Usuario inexistente o inactivo'
+                            ELSE format('El rol %s no actualiza etapas', v_rol) END;
+            RETURN;
         END IF;
-        IF v_rol NOT IN ('operacion', 'coordinacion', 'administracion') THEN
-            causa := 'permiso'; mensaje := format('El rol %s no actualiza etapas', v_rol); codigo := '42501'; RETURN;
-        END IF;
-        IF v_rol = 'operacion' AND v_etapa.responsable_id IS DISTINCT FROM p_actor_id THEN
+        IF v_etapa.responsable_id IS DISTINCT FROM p_actor_id AND NOT tiene_capacidad(p_actor_id, 'operar_cualquier_etapa') THEN
             causa := 'permiso'; mensaje := 'Etapa no asignada al usuario'; codigo := '42501'; RETURN;
         END IF;
     END IF;

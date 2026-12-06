@@ -502,14 +502,18 @@ const selectForma = (actual, attrs = {}) => h('select', attrs, Object.entries(FO
 const etiquetaForma = (e) => e.en_paralelo ? h('span', { class: 'forma-avance' }, ic('paralelo'), 'En paralelo con la anterior')
   : e.traspaso_parcial ? h('span', { class: 'forma-avance' }, ic('flecha'), 'Empieza con unidades parciales' + (e.recibidas != null ? ` · ${e.recibidas} recibidas` : '')) : null;
 
+/* Lo que la persona puede hacer en todo el sistema llega con la sesión, desde la tabla capacidades_rol de la base
+   (ADR 0001). Lo que puede hacer con una orden o etapa concreta llega con cada una (p. ej. e.acciones). */
+const tiene = (capacidad) => !!yo?.capacidades?.includes(capacidad);
 const puede = {
-  crearOrden: () => ['administracion', 'coordinacion', 'ventas'].includes(yo?.rol),
-  planificar: () => ['administracion', 'coordinacion'].includes(yo?.rol),
-  operar: () => ['administracion', 'coordinacion', 'operacion'].includes(yo?.rol),
-  registrarDiseno: () => ['administracion', 'coordinacion', 'ventas', 'diseno'].includes(yo?.rol),
-  revisarDiseno: () => ['administracion', 'diseno'].includes(yo?.rol),
-  administrar: () => yo?.rol === 'administracion',
-  anular: () => ['administracion', 'coordinacion'].includes(yo?.rol),
+  crearOrden: () => tiene('crear_ordenes'),
+  entregar: () => tiene('entregar_ordenes'),
+  anular: () => tiene('anular_ordenes'),
+  planificar: () => tiene('planificar'),
+  registrarDiseno: () => tiene('registrar_diseno'),
+  revisarDiseno: () => tiene('revisar_diseno'),
+  verIndicadores: () => tiene('ver_indicadores'),
+  administrar: () => tiene('administrar'),
 };
 
 const fmtFecha = (iso) => iso ? new Date(iso.length === 10 ? iso + 'T12:00:00' : iso).toLocaleDateString('es-CL', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
@@ -542,6 +546,18 @@ async function api(metodo, url, cuerpo) {
   try { return await apiSinCarga(metodo, url, cuerpo); } finally { carga(-1); }
 }
 
+/* Un 403 puede deberse a que cambiaron los permisos del rol (con una migración): se vuelven a leer las capacidades
+   y, si cambiaron, se redibujan la barra y la vista. La sesión sigue abierta (ADR 0001). */
+let releyendo = null;
+function releerCapacidades() {
+  releyendo ??= apiSinCarga('GET', '/api/sesion').then((s) => {
+    if (!yo || !s) return;
+    const cambiaron = (yo.capacidades || []).join() !== (s.capacidades || []).join();
+    yo = { ...yo, ...s };
+    if (cambiaron) { pintarBarra(); render(); }
+  }).catch(() => { /* sin red o sin sesión: lo resuelve la próxima consulta */ }).finally(() => { releyendo = null; });
+}
+
 async function apiSinCarga(metodo, url, cuerpo) {
   const opciones = { method: metodo, headers: { Accept: 'application/json' }, credentials: 'same-origin' };
   if (cuerpo !== undefined) {
@@ -556,6 +572,7 @@ async function apiSinCarga(metodo, url, cuerpo) {
     yo = null; location.hash = '#/acceso';
     throw new Error('Tu sesión terminó. Ingresa nuevamente.');
   }
+  if (r.status === 403 && yo && url !== '/api/sesion') releerCapacidades();
   if (r.status === 204) return null;
   const datos = await r.json().catch(() => ({}));
   if (!r.ok) {
@@ -751,12 +768,12 @@ function dialogoCuenta() {
 
 // ------------------------------------------------------------------ navegación
 const NAV = [
-  { href: '#/mi-trabajo', texto: 'Mi trabajo', icono: 'trabajo', roles: ['operacion', 'coordinacion', 'administracion'] },
-  { href: '#/tablero', texto: 'Tablero', icono: 'tablero', roles: ['coordinacion', 'administracion', 'ventas', 'diseno', 'operacion'] },
-  { href: '#/diseno', texto: 'Diseño', icono: 'diseno', roles: ['diseno', 'administracion', 'coordinacion', 'ventas'] },
-  { href: '#/nueva', texto: 'Nueva orden', icono: 'nueva', roles: ['ventas', 'coordinacion', 'administracion'] },
-  { href: '#/indicadores', texto: 'Indicadores', corto: 'Cifras', icono: 'grafico', roles: ['coordinacion', 'administracion'] },
-  { href: '#/admin', texto: 'Administración', corto: 'Cuentas', icono: 'admin', roles: ['administracion'] },
+  { href: '#/mi-trabajo', texto: 'Mi trabajo', icono: 'trabajo', capacidad: 'operar_etapas' },
+  { href: '#/tablero', texto: 'Tablero', icono: 'tablero', capacidad: null },
+  { href: '#/diseno', texto: 'Diseño', icono: 'diseno', capacidad: 'registrar_diseno' },
+  { href: '#/nueva', texto: 'Nueva orden', icono: 'nueva', capacidad: 'crear_ordenes' },
+  { href: '#/indicadores', texto: 'Indicadores', corto: 'Cifras', icono: 'grafico', capacidad: 'ver_indicadores' },
+  { href: '#/admin', texto: 'Administración', corto: 'Cuentas', icono: 'admin', capacidad: 'administrar' },
 ];
 const INICIO = { operacion: '#/mi-trabajo', diseno: '#/diseno', ventas: '#/tablero', coordinacion: '#/tablero', administracion: '#/tablero' };
 
@@ -765,7 +782,7 @@ function pintarBarra() {
   barra.hidden = !yo;
   if (!yo) return;
   const ruta = location.hash.split('?')[0];
-  $('#nav').replaceChildren(...NAV.filter(n => n.roles.includes(yo.rol)).map(n =>
+  $('#nav').replaceChildren(...NAV.filter(n => !n.capacidad || tiene(n.capacidad)).map(n =>
     h('a', { href: n.href, title: n.texto, 'aria-current': ruta === n.href ? 'page' : null }, ic(n.icono), h('span', { class: n.corto ? 'largo' : null, text: n.texto }),
       // En el teléfono se ve el nombre corto: se anuncia primero lo que se ve («Cifras») y luego el nombre completo.
       n.corto ? h('span', { class: 'corto' }, n.corto, h('span', { class: 'oculto', text: ', ' + n.texto.toLowerCase() })) : null)));
@@ -2160,7 +2177,7 @@ async function vistaOrden(id) {
       h('b', { text: p.actor }), ` · ${p.actividad}: ${p.buenas} buenas`, p.merma ? `, ${p.merma} merma` : '',
       p.nota ? h('div', { class: 'muted' }, 'Nota: ', p.nota) : null)))) : null;
 
-  const auditoria = ['coordinacion', 'administracion'].includes(yo.rol) && o.auditoria.length ? h('details', { class: 'card b-auditoria' },
+  const auditoria = o.auditoria.length ? h('details', { class: 'card b-auditoria' },
     h('summary', { text: `Registro de cambios administrativos (${o.auditoria.length})` }),
     h('ol', { class: 'linea-tiempo' }, o.auditoria.map(a => h('li', {},
       h('time', { text: fmtHora(a.ocurrido_en) }), h('b', { text: a.actor || 'Sistema' }), ' · ', ACCIONES[a.accion] || a.accion)))) : null;
@@ -2179,7 +2196,7 @@ async function vistaOrden(id) {
   const accionesOrden = h('div', { class: 'fila' },
     h('a', { class: 'boton secundario', href: `#/orden/${o.id}/imprimir` }, ic('imprimir'), 'Hoja de trabajo'),
     editable ? h('button', { class: 'secundario', onclick: () => editarOrden(o) }, ic('editar'), 'Editar datos') : null,
-    o.estado === 'completada' && puede.crearOrden() ? h('button', { class: 'primario', onclick: entregar }, ic('entrega'), 'Registrar entrega') : null,
+    o.estado === 'completada' && puede.entregar() ? h('button', { class: 'primario', onclick: entregar }, ic('entrega'), 'Registrar entrega') : null,
     // Las acciones destructivas van en un menú aparte para no tocarlas por error.
     !cerrada && puede.anular() ? menuMas('Más acciones de la orden', [{ texto: 'Anular orden', icono: 'basura', peligro: true, accion: anular }]) : null);
 
@@ -2206,7 +2223,7 @@ async function vistaOrden(id) {
       h('div', { class: 'flujo-avance' }, h('span', { text: `${o.completadas} de ${o.total} etapas` }),
         h('div', { class: 'avance' }, (() => { const b = h('div'); b.style.width = (o.total ? 100 * o.completadas / o.total : 0) + '%'; return b; })()))) : null,
     o.estado === 'completada' ? h('div', { class: 'card siguiente' }, h('b', { text: 'Producción terminada' }),
-      puede.crearOrden() ? 'Todas las etapas están completas. Registra la entrega cuando el cliente retire.' : 'Todas las etapas están completas; queda por entregar.') : null,
+      puede.entregar() ? 'Todas las etapas están completas. Registra la entrega cuando el cliente retire.' : 'Todas las etapas están completas; queda por entregar.') : null,
     pestanas(o, faltantes, {
       trabajo: h('div', { class: 'cols' },
         h('div', { class: 'card b-ruta' },
@@ -2493,7 +2510,7 @@ function cifra(titulo, valor, detalle, icono, dec = 0, sufijo = '') {
 }
 
 async function vistaIndicadores() {
-  if (!puede.planificar()) throw new Error('Solo coordinación y administración ven los indicadores.');
+  if (!puede.verIndicadores()) throw new Error('Solo coordinación y administración ven los indicadores.');
   const d = await api('GET', `/api/indicadores?dias=${periodoIndicadores}`);
   const r = d.resumen;
   const periodo = (dias, texto) => h('button', { type: 'button', class: 'segmento', 'aria-pressed': periodoIndicadores === dias ? 'true' : 'false',
