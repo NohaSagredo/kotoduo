@@ -642,9 +642,12 @@ with sync_playwright() as p:
         pg.goto(URL + "/#/acceso")
         taller.abrir_ingreso(pg)
         pg.fill("#usuario", "lmunoz")
+        # Firefox no emite offline/online al cortar la red emulada: se emiten a mano, como en CP-E2E-24.
         pg.context.set_offline(True)
+        pg.evaluate("window.dispatchEvent(new Event('offline'))")
         pg.wait_for_timeout(300)
         pg.context.set_offline(False)
+        pg.evaluate("window.dispatchEvent(new Event('online'))")
         expect(taller.aviso(pg)).to_contain_text("Conexión recuperada")
         pg.wait_for_timeout(1000)
         expect(pg.locator(".ingreso.abierto")).to_have_count(1)

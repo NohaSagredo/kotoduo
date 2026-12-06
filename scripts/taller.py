@@ -67,7 +67,9 @@ def entrar(pg, usuario: str, *, ruta: str = "#/acceso", clave: str = PW) -> None
     """Entra como `usuario` desde un documento nuevo y sin sesión previa, y espera la barra de la app.
     `ruta` es la pantalla de llegada (p. ej. la orden de un QR): la app vuelve a ella tras ingresar."""
     pg.context.clear_cookies()
-    pg.goto("about:blank")   # documento nuevo: nada de la sesión anterior queda en memoria
+    # Documento nuevo: nada de la sesión anterior queda en memoria. Se pasa por /api/salud y no por
+    # about:blank, que Firefox interrumpe en pestañas recién abiertas o tras emulate_media.
+    pg.goto(f"{URL}/api/salud")
     pg.goto(f"{URL}/{ruta}")
     abrir_ingreso(pg)
     pg.fill("#usuario", usuario)
