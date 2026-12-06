@@ -2,7 +2,7 @@
 
 * Operación: una etapa suya (o libre en su área) ya se puede iniciar, o se aprobó el diseño
   de un trabajo que tiene pendiente.
-* Coordinación y administración: etapas detenidas y órdenes listas para entregar.
+* Coordinación y administración: incidencias sin resolver (etapas detenidas) y órdenes listas para entregar.
 * Ventas: órdenes listas para entregar.
 * Diseño: versiones por revisar.
 
@@ -43,9 +43,12 @@ CONSULTAS = {
           AND EXISTS (SELECT 1 FROM etapas_orden x WHERE x.orden_id = o.id AND x.estado = 'pendiente' AND {MIAS})""",
     "detenida": f"""
         SELECT DISTINCT ON (e.id) 'h' || h.id AS id, 'detenida' AS tipo, h.ocurrido_en, o.id AS orden_id, o.codigo,
-               e.actividad, h.motivo AS detalle, h.categoria
+               e.actividad, h.motivo AS detalle, h.categoria, i.id AS incidencia_id, u.nombre AS reporto
         FROM historial_etapas h
         JOIN etapas_orden e ON e.id = h.etapa_id AND e.estado = 'pausada'
+        -- Una incidencia ya resuelta deja de avisar, aunque la etapa siga detenida hasta que la reanuden.
+        JOIN incidencias i ON i.evento_id = h.id AND i.resuelta_en IS NULL
+        JOIN usuarios u ON u.id = h.actor_id
         JOIN ordenes_trabajo o ON o.id = e.orden_id AND o.cierre IS NULL
         WHERE h.estado_nuevo = 'pausada' AND h.ocurrido_en > {RECIENTE}
         ORDER BY e.id, h.ocurrido_en DESC""",

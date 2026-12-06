@@ -1,9 +1,12 @@
 """Punto de entrada de la API y del frontend de Kotoduo."""
 
+import asyncio
+import contextlib
 from contextlib import asynccontextmanager
 import logging
 from pathlib import Path
 import re
+import secrets
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -13,10 +16,11 @@ from starlette.middleware.gzip import GZipMiddleware
 import psycopg
 from psycopg import errors
 
-from . import VERSION
+from . import VERSION, despachador
 from .config import Config
 from .db import crear_pool
-from .routers import admin, auth, avisos, importacion, indicadores, operacion, ordenes
+from .routers import admin, auth, avisos, importacion, indicadores, operacion, ordenes, whatsapp
+from .whatsapp import crear_proveedor
 
 log = logging.getLogger("kotoduo")
 ESTATICOS = Path(__file__).parent / "static"
@@ -97,14 +101,25 @@ def crear_app(config: Config | None = None) -> FastAPI:
     @asynccontextmanager
     async def ciclo(app: FastAPI):
         app.state.pool = crear_pool(config.database_url)
+        tarea = None
+        if config.despachador and app.state.whatsapp.nombre != "apagado":
+            tarea = asyncio.create_task(despachador.ciclo(app.state.pool, app.state.whatsapp))
         try:
             yield
         finally:
+            if tarea:
+                tarea.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await tarea
             app.state.pool.close()
 
     app = FastAPI(title="Kotoduo", version=VERSION, lifespan=ciclo,
                   docs_url="/api/docs", redoc_url=None, openapi_url="/api/openapi.json")
     app.state.config = config
+    app.state.whatsapp = crear_proveedor(config)
+    # En modo simulado no hay App Secret de Meta: el simulador firma con uno propio de este proceso.
+    app.state.secreto_whatsapp = config.whatsapp_app_secret or (
+        secrets.token_hex(32) if config.whatsapp_proveedor == "simulado" else None)
 
     @app.middleware("http")
     async def cabeceras_seguridad(request: Request, call_next):
@@ -174,6 +189,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(admin.router)
     app.include_router(indicadores.router)
     app.include_router(avisos.router)
+    app.include_router(whatsapp.router)
 
     @app.get("/api/salud", tags=["operación"])
     def salud(request: Request) -> dict:

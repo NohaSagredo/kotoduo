@@ -97,9 +97,10 @@ CAPACIDADES = {
     "diseno": {"registrar_diseno", "revisar_diseno"},
     "operacion": {"operar_etapas", "tomar_etapas"},
     "coordinacion": {"crear_ordenes", "entregar_ordenes", "anular_ordenes", "planificar", "operar_etapas",
-                     "operar_cualquier_etapa", "registrar_diseno", "ver_indicadores"},
+                     "operar_cualquier_etapa", "registrar_diseno", "ver_indicadores", "resolver_incidencias"},
     "administracion": {"crear_ordenes", "entregar_ordenes", "anular_ordenes", "planificar", "operar_etapas",
-                       "operar_cualquier_etapa", "registrar_diseno", "revisar_diseno", "ver_indicadores", "administrar"},
+                       "operar_cualquier_etapa", "registrar_diseno", "revisar_diseno", "ver_indicadores", "administrar",
+                       "resolver_incidencias"},
 }
 USUARIO_ROL = {"ventas": "ventas", "diseno": "diseno", "operacion": "lmunoz", "coordinacion": "coordinacion",
                "administracion": "admin"}

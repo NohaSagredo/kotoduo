@@ -27,6 +27,7 @@ GRUPOS = {
     "CP-MEJ": "Versión 1.2: imágenes, hoja con QR, rutas en paralelo, rutas modelo, importación, avisos, acceso y app instalable",
     "CP-ACC": "Accesibilidad WCAG 2.2 AA (sin navegador; con navegador en la E2E)",
     "CP-ETA": "Acciones de etapa: lo que se ofrece es lo que la base acepta",
+    "CP-WSP": "Incidencias y avisos por WhatsApp",
 }
 
 

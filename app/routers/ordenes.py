@@ -105,6 +105,13 @@ def indicadores(_: Usuario = Depends(requiere()),
     return fila
 
 
+# La última incidencia de la etapa (abierta o resuelta, con su comentario): la pantalla la muestra si está detenida.
+INCIDENCIA_ETAPA = """(SELECT json_build_object('id', i.id, 'abierta_en', i.abierta_en, 'resuelta_en', i.resuelta_en,
+                                                 'via', i.via, 'comentario', i.comentario, 'resuelta_por', ur.nombre)
+                        FROM incidencias i LEFT JOIN usuarios ur ON ur.id = i.resuelta_por
+                        WHERE i.etapa_id = e.id ORDER BY i.abierta_en DESC, i.id DESC LIMIT 1) AS incidencia"""
+
+
 @router.get("/ordenes/{orden_id}")
 def detalle(orden_id: int, usuario: Usuario = Depends(requiere()),
             conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
@@ -135,11 +142,22 @@ def detalle(orden_id: int, usuario: Usuario = Depends(requiere()),
                   (SELECT h.categoria FROM historial_etapas h
                    WHERE h.etapa_id = e.id AND h.estado_nuevo = 'pausada'
                    ORDER BY h.ocurrido_en DESC LIMIT 1) AS categoria_pausa,
-                  materiales_faltantes(e.id) AS materiales_faltantes
+                  materiales_faltantes(e.id) AS materiales_faltantes, """ + INCIDENCIA_ETAPA + """
            FROM etapas_orden e
            JOIN areas a ON a.id = e.area_id
            LEFT JOIN usuarios u ON u.id = e.responsable_id
            WHERE e.orden_id = %(orden)s ORDER BY e.posicion""", {"orden": orden_id, "actor": usuario.id}).fetchall()
+    # Incidencias: lo que reportó el operario y, si ya se resolvió, quién, cuándo, por qué vía y su comentario.
+    orden["incidencias"] = conn.execute(
+        """SELECT i.id, i.etapa_id, e.actividad, a.nombre AS area, i.abierta_en, h.categoria, h.motivo, ua.nombre AS reporto,
+                  i.resuelta_en, i.via, i.comentario, ur.nombre AS resuelta_por
+           FROM incidencias i
+           JOIN historial_etapas h ON h.id = i.evento_id
+           JOIN etapas_orden e ON e.id = i.etapa_id
+           JOIN areas a ON a.id = e.area_id
+           JOIN usuarios ua ON ua.id = h.actor_id
+           LEFT JOIN usuarios ur ON ur.id = i.resuelta_por
+           WHERE e.orden_id = %s ORDER BY i.abierta_en DESC, i.id DESC""", (orden_id,)).fetchall()
     orden["disenos"] = conn.execute(
         """SELECT d.id, d.version, d.descripcion, d.referencia, d.estado, d.observaciones,
                   d.registrado_en, ur.nombre AS registrado_por, d.revisado_en, uv.nombre AS revisado_por
@@ -212,6 +230,9 @@ def mi_trabajo(usuario: Usuario = Depends(requiere("operar_etapas")),
                 ORDER BY h.ocurrido_en DESC LIMIT 1) AS categoria_pausa,
                o.prioridad, materiales_faltantes(e.id) AS materiales_faltantes,
                (SELECT count(*)::int FROM notas_orden n WHERE n.orden_id = o.id) AS notas,
+               (SELECT count(*)::int FROM incidencias i JOIN etapas_orden x ON x.id = i.etapa_id
+                WHERE x.orden_id = o.id) AS incidencias,
+               """ + INCIDENCIA_ETAPA + """,
                dis.archivo_id AS diseno_archivo_id, dis.tipo_mime AS diseno_tipo, dis.descripcion AS diseno_descripcion,
                dis.version AS diseno_version, dis.imagenes AS diseno_imagenes,
                (SELECT t.codigo FROM tipos_trabajo t WHERE t.id = o.tipo_trabajo_id) AS tipo_codigo

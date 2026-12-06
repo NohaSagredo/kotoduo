@@ -62,7 +62,9 @@ def demo_cargada(uris):
 def app(uris, demo_cargada):
     from app.config import Config
     from app.main import crear_app
-    cfg = Config(database_url=uris["app"], cookie_secure=False, login_max_fallos=5, login_max_fallos_ip=1000)
+    cfg = Config(database_url=uris["app"], cookie_secure=False, login_max_fallos=5, login_max_fallos_ip=1000,
+                 whatsapp_proveedor="simulado", whatsapp_app_secret="secreto-de-prueba",
+                 whatsapp_verify_token="token-de-verificacion", despachador=False)
     aplicacion = crear_app(cfg)
     # Abre el ciclo de vida (pool de conexiones) una sola vez para toda la sesión de pruebas.
     with TestClient(aplicacion):
