@@ -10,7 +10,10 @@ def test_accion_ofrecida_si_y_solo_si_se_acepta(uris, demo_cargada, bd, evidenci
     """CP-ETA-01 · Lo que se ofrece en pantalla es lo que la base acepta, y con el mismo mensaje
     Datos: todas las etapas de la demostración × todas las personas activas × cada cambio de estado (iniciar, reanudar, completar, detener), cada intento dentro de un punto de guardado que se deshace.
     Esperado: la acción se ofrece sin impedimento ⇔ cambiar_estado_etapa() la acepta; con impedimento, el rechazo trae el mismo mensaje; sin permiso, la acción no se ofrece y se rechaza."""
-    etapas = bd.execute("SELECT id, estado FROM etapas_orden ORDER BY id").fetchall()
+    # Sin las 20.000 etapas de la prueba de volumen (órdenes VOL-…, CP-CAR-03): son todas iguales y harían
+    # del recorrido un millón de llamadas.
+    etapas = bd.execute("""SELECT e.id, e.estado FROM etapas_orden e JOIN ordenes_trabajo o ON o.id = e.orden_id
+                           WHERE o.codigo NOT LIKE 'VOL-%' ORDER BY e.id""").fetchall()
     personas = [r["id"] for r in bd.execute("SELECT id FROM usuarios WHERE activo ORDER BY id").fetchall()]
     revisadas = aceptadas = con_impedimento = 0
     diferencias: list[str] = []
