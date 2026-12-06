@@ -1066,13 +1066,16 @@ async function vistaSimuladorWhatsapp() {
   const enviar = (tel, cuerpo, boton) => accion(() => api('POST', `/api/whatsapp/simulador/${tel}`, cuerpo), null, boton);
   const chat = (c) => {
     const texto = h('input', { id: 'sim-' + c.telefono, maxlength: 500, placeholder: 'Escribe una respuesta', autocomplete: 'off' });
+    const mensajes = h('ol', { class: 'chat-mensajes', 'aria-label': `Conversación con ${c.nombre || c.telefono}` }, c.mensajes.map(m => h('li', { class: 'globo de-' + m.de },
+      h('p', { text: m.texto }),
+      m.boton ? h('button', { type: 'button', class: 'globo-boton', onclick: (ev) => enviar(c.telefono, { token: m.token }, ev.currentTarget) }, m.boton) : null,
+      h('time', { datetime: m.en, text: fmtHora(m.en) }))));
+    // Como en el teléfono: la conversación muestra primero lo más reciente.
+    requestAnimationFrame(() => { mensajes.scrollTop = mensajes.scrollHeight; });
     return h('article', { class: 'card chat' },
       h('header', { class: 'chat-cabecera' }, h('span', { class: 'avatar', text: (c.nombre || '?').slice(0, 1) }),
         h('div', {}, h('b', { text: c.nombre || 'Número sin cuenta' }), h('span', { class: 'muted', text: ' +' + c.telefono }))),
-      h('ol', { class: 'chat-mensajes', 'aria-label': `Conversación con ${c.nombre || c.telefono}` }, c.mensajes.map(m => h('li', { class: 'globo de-' + m.de },
-        h('p', { text: m.texto }),
-        m.boton ? h('button', { type: 'button', class: 'globo-boton', onclick: (ev) => enviar(c.telefono, { token: m.token }, ev.currentTarget) }, m.boton) : null,
-        h('time', { datetime: m.en, text: fmtHora(m.en) })))),
+      mensajes,
       h('form', { class: 'chat-responder', onsubmit: (ev) => { ev.preventDefault(); const t = texto.value.trim(); if (t) enviar(c.telefono, { texto: t }, ev.submitter); } },
         h('label', { for: texto.id, class: 'oculto', text: `Responder como ${c.nombre || c.telefono}` }), texto,
         h('button', { type: 'submit', class: 'primario' }, ic('flecha'), 'Enviar')));

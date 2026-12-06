@@ -2567,6 +2567,8 @@ body:has(#reloj-publico:not([hidden])) main { padding-top: 64px; }
 .ajustes-whatsapp { padding-top: 14px; border-top: 1px solid var(--linea); }
 .ajustes-whatsapp:empty { display: none; }
 .ajustes-whatsapp h3 { margin: 0; font-size: 15px; }
+.ajustes-whatsapp label.check { font-weight: 400; align-items: flex-start; line-height: 1.45; }
+.ajustes-whatsapp label.check input { margin-top: 2px; }
 .ajustes-whatsapp p { margin: 0; }
 
 /* ---------- simulador de WhatsApp */
