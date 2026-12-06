@@ -65,6 +65,8 @@ class Usuario:
     rol: str
     area_id: int | None
     csrf: str
+    # Lo que su rol le permite (tabla capacidades_rol, ADR 0001); se lee en cada solicitud.
+    capacidades: frozenset[str] = frozenset()
 
 
 def ip_cliente(request: Request) -> str | None:
@@ -157,7 +159,8 @@ def usuario_actual(request: Request, conn: psycopg.Connection = Depends(conexion
     if not token or len(token) > 100:
         raise HTTPException(401, "Sesión no iniciada")
     fila = conn.execute(
-        """SELECT u.id, u.identificador, u.nombre, r.codigo AS rol, u.area_id, s.csrf_token
+        """SELECT u.id, u.identificador, u.nombre, r.codigo AS rol, u.area_id, s.csrf_token,
+                  ARRAY(SELECT c.capacidad FROM capacidades_rol c WHERE c.rol_id = u.rol_id) AS capacidades
            FROM sesiones s
            JOIN usuarios u ON u.id = s.usuario_id
            JOIN roles r ON r.id = u.rol_id
@@ -172,15 +175,16 @@ def usuario_actual(request: Request, conn: psycopg.Connection = Depends(conexion
         if not hmac.compare_digest(enviado.encode(), fila["csrf_token"].encode()):
             raise HTTPException(403, "Token CSRF ausente o inválido")
 
-    return Usuario(fila["id"], fila["identificador"], fila["nombre"], fila["rol"], fila["area_id"], fila["csrf_token"])
+    return Usuario(fila["id"], fila["identificador"], fila["nombre"], fila["rol"], fila["area_id"], fila["csrf_token"],
+                   frozenset(fila["capacidades"]))
 
 
-def requiere(*roles: str):
-    """Dependencia que exige uno de los roles indicados."""
-    permitidos = set(roles)
+def requiere(capacidad: str | None = None):
+    """Dependencia que exige una sesión y, si se indica, una capacidad del rol (tabla capacidades_rol).
+    Las capacidades sobre una orden o etapa concreta las decide la base de datos (ADR 0001)."""
 
     def _verificar(usuario: Usuario = Depends(usuario_actual)) -> Usuario:
-        if usuario.rol not in permitidos:
+        if capacidad is not None and capacidad not in usuario.capacidades:
             raise HTTPException(403, "Tu perfil no tiene permiso para esta acción")
         return usuario
 

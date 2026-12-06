@@ -5,48 +5,36 @@
 Requiere el servidor en marcha (scripts/servidor_local.py) y Chromium.
     uv run --script scripts/capturas.py [URL]
 """
-import os, sys
+import sys
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
-URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
-PW = os.environ.get("KOTODUO_DEMO_PASSWORD", "demo")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import taller  # noqa: E402  (driver compartido: ingreso, avisos y diálogos)
+
+URL = taller.URL
 OUT = Path(__file__).resolve().parent.parent / "docs" / "capturas"
 OUT.mkdir(parents=True, exist_ok=True)
-CHROMIUM = os.environ.get("CHROMIUM", str(Path.home() / ".local/bin/chromium"))
 errores = []
-
-def abrir_ingreso(pg):
-    """1.6: la tarjeta de ingreso se despliega con «Iniciar sesión» (tras un QR ya llega abierta)."""
-    boton = pg.locator("button.abrir-ingreso")
-    boton.wait_for(state="attached")   # con la tarjeta abierta el botón queda oculto
-    if boton.get_attribute("aria-expanded") != "true":
-        boton.click()
-    pg.wait_for_selector(".ingreso.abierto #usuario")
 
 
 def ingresar(page, usuario):
-    page.goto(URL + "/#/acceso")
-    abrir_ingreso(page)
-    page.fill("#usuario", usuario); page.fill("#clave", PW); page.click("button[type=submit]")
-    page.wait_for_selector("#barra:not([hidden])"); page.wait_for_timeout(400)
+    taller.entrar(page, usuario)
+    page.wait_for_timeout(400)
 
 with sync_playwright() as p:
-    b = p.chromium.launch(executable_path=CHROMIUM, headless=True, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+    b = taller.lanzar(p, "chromium")
     def nueva(movil=False, tema="light"):
-        ctx = b.new_context(viewport={"width": 390, "height": 844} if movil else {"width": 1366, "height": 900},
-                            device_scale_factor=2, is_mobile=movil, has_touch=movil, locale="es-CL",
-                            color_scheme=tema, timezone_id="America/Santiago",
-                            # Sin transiciones: la captura de página completa cambia el alto de la ventana y
-                            # dejaría a medio camino la barra de filtros «fija» u otras animaciones.
-                            reduced_motion="reduce")
-        pg = ctx.new_page()
+        # Sin transiciones: la captura de página completa cambia el alto de la ventana y
+        # dejaría a medio camino la barra de filtros «fija» u otras animaciones.
+        pg = taller.pagina(b, movil, device_scale_factor=2, color_scheme=tema, reduced_motion="reduce")
+        ctx = pg.context
         pg.on("console", lambda m: m.type in ("error", "warning") and errores.append(f"{m.type}: {m.text} [{m.location.get('url', '')}]"))
         pg.on("pageerror", lambda e: errores.append(f"pageerror: {e}"))
         return ctx, pg
 
     ctx, pg = nueva(True); pg.goto(URL); pg.wait_for_selector("button.abrir-ingreso"); pg.wait_for_timeout(2500); pg.screenshot(path=OUT / "01_acceso_movil.png")
-    abrir_ingreso(pg); pg.wait_for_timeout(600); pg.screenshot(path=OUT / "01b_acceso_movil_tarjeta.png"); ctx.close()
+    taller.abrir_ingreso(pg); pg.wait_for_timeout(600); pg.screenshot(path=OUT / "01b_acceso_movil_tarjeta.png"); ctx.close()
 
     ctx, pg = nueva(True); ingresar(pg, "lmunoz"); pg.screenshot(path=OUT / "02_operario_mi_trabajo_movil.png")
     pg.get_by_role("button", name="Registrar producción").first.click(); pg.wait_for_timeout(200)
@@ -105,7 +93,7 @@ with sync_playwright() as p:
     # Modo oscuro (1.5): el ingreso en computador y el tablero, con el reloj del taller en la barra.
     ctx, pg = nueva(tema="dark"); pg.goto(URL); pg.wait_for_selector("button.abrir-ingreso"); pg.wait_for_timeout(1500)
     pg.screenshot(path=OUT / "21_acceso_escritorio_oscuro.png")
-    abrir_ingreso(pg); pg.wait_for_timeout(600); pg.screenshot(path=OUT / "21b_acceso_escritorio_oscuro_tarjeta.png"); ctx.close()
+    taller.abrir_ingreso(pg); pg.wait_for_timeout(600); pg.screenshot(path=OUT / "21b_acceso_escritorio_oscuro_tarjeta.png"); ctx.close()
     ctx, pg = nueva(tema="dark"); ingresar(pg, "coordinacion"); pg.mouse.move(0, 0); pg.wait_for_timeout(600)
     pg.screenshot(path=OUT / "22_tablero_oscuro.png"); ctx.close()
 

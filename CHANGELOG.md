@@ -3,6 +3,28 @@
 El proyecto usa versiones semánticas `MAYOR.MENOR.PARCHE`:
 **MAYOR** cuando un cambio obliga a modificar datos o procedimientos existentes, **MENOR** cuando se agregan funciones compatibles y **PARCHE** para correcciones. La versión instalada se ve en `/api/salud` y en *Mi cuenta*.
 
+## 1.7.0 · 2026-12-06
+
+Versión de arquitectura: el comportamiento para las personas es el mismo, pero cada regla vive en un solo lugar.
+Decisión registrada en `docs/adr/0001-reglas-en-postgresql.md`; vocabulario en `GLOSSARY.md`.
+
+### Cambiado
+- **Qué se puede hacer con una etapa lo decide PostgreSQL** (migración 011).
+  - `impedimento_etapa()` da la primera razón por la que una etapa no puede cambiar de estado. Con ella `cambiar_estado_etapa()` rechaza y `acciones_etapa()` avisa: la pantalla ofrece exactamente lo que la base acepta, con el mismo mensaje.
+  - El detalle de la orden y *Mi trabajo* traen, por etapa, `disponible`, `bloqueo` (diseño sin aprobar o materiales faltantes) y `acciones`. La pantalla ya no repite reglas de rol, diseño ni materiales. `es_actual` pasa a llamarse `disponible`.
+- **Los permisos por perfil viven en una tabla** (migración 010).
+  - `capacidades_rol` es la matriz rol × capacidad; la leen las funciones de la base (`tiene_capacidad()`), la API (`requiere("crear_ordenes")`…) y la sesión, que ahora informa las capacidades.
+  - La matriz es la misma de la 1.6.0. Cambiarla es una migración nueva y no cierra sesiones: tras un 403 la pantalla vuelve a leer las capacidades.
+- **Un solo driver de Playwright** (`scripts/taller.py`): la E2E, las capturas y los scripts de la ES4 entran a Kotoduo con el mismo código.
+
+### Corregido
+- Al volver la conexión, la pantalla de ingreso se redibujaba: se cerraba la tarjeta y se borraba lo escrito. Al cerrar sesión, el ingreso se dibujaba dos veces.
+
+### Pruebas
+- **CP-ETA-01**: todas las etapas de la demostración × todas las personas × cada acción; lo ofrecido sin impedimento se acepta, lo ofrecido con impedimento se rechaza con el mismo mensaje y lo no ofrecido se rechaza. **CP-ETA-02** y **CP-ETA-03**: bloqueo por diseño y acciones según quién mira.
+- **CP-AUZ-07** a **CP-AUZ-09**: copia explícita de la matriz rol × capacidad, capacidades en la sesión y ninguna capacidad mal escrita en el código.
+- **CP-E2E-30**: lo escrito en el ingreso se mantiene al volver la conexión. El ensayo de la demo ya no necesita reintentos al ingresar.
+
 ## 1.6.0 · 2026-12-05
 
 ### Nuevo

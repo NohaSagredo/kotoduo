@@ -502,14 +502,18 @@ const selectForma = (actual, attrs = {}) => h('select', attrs, Object.entries(FO
 const etiquetaForma = (e) => e.en_paralelo ? h('span', { class: 'forma-avance' }, ic('paralelo'), 'En paralelo con la anterior')
   : e.traspaso_parcial ? h('span', { class: 'forma-avance' }, ic('flecha'), 'Empieza con unidades parciales' + (e.recibidas != null ? ` · ${e.recibidas} recibidas` : '')) : null;
 
+/* Lo que la persona puede hacer en todo el sistema llega con la sesión, desde la tabla capacidades_rol de la base
+   (ADR 0001). Lo que puede hacer con una orden o etapa concreta llega con cada una (p. ej. e.acciones). */
+const tiene = (capacidad) => !!yo?.capacidades?.includes(capacidad);
 const puede = {
-  crearOrden: () => ['administracion', 'coordinacion', 'ventas'].includes(yo?.rol),
-  planificar: () => ['administracion', 'coordinacion'].includes(yo?.rol),
-  operar: () => ['administracion', 'coordinacion', 'operacion'].includes(yo?.rol),
-  registrarDiseno: () => ['administracion', 'coordinacion', 'ventas', 'diseno'].includes(yo?.rol),
-  revisarDiseno: () => ['administracion', 'diseno'].includes(yo?.rol),
-  administrar: () => yo?.rol === 'administracion',
-  anular: () => ['administracion', 'coordinacion'].includes(yo?.rol),
+  crearOrden: () => tiene('crear_ordenes'),
+  entregar: () => tiene('entregar_ordenes'),
+  anular: () => tiene('anular_ordenes'),
+  planificar: () => tiene('planificar'),
+  registrarDiseno: () => tiene('registrar_diseno'),
+  revisarDiseno: () => tiene('revisar_diseno'),
+  verIndicadores: () => tiene('ver_indicadores'),
+  administrar: () => tiene('administrar'),
 };
 
 const fmtFecha = (iso) => iso ? new Date(iso.length === 10 ? iso + 'T12:00:00' : iso).toLocaleDateString('es-CL', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
@@ -542,6 +546,18 @@ async function api(metodo, url, cuerpo) {
   try { return await apiSinCarga(metodo, url, cuerpo); } finally { carga(-1); }
 }
 
+/* Un 403 puede deberse a que cambiaron los permisos del rol (con una migración): se vuelven a leer las capacidades
+   y, si cambiaron, se redibujan la barra y la vista. La sesión sigue abierta (ADR 0001). */
+let releyendo = null;
+function releerCapacidades() {
+  releyendo ??= apiSinCarga('GET', '/api/sesion').then((s) => {
+    if (!yo || !s) return;
+    const cambiaron = (yo.capacidades || []).join() !== (s.capacidades || []).join();
+    yo = { ...yo, ...s };
+    if (cambiaron) { pintarBarra(); render(); }
+  }).catch(() => { /* sin red o sin sesión: lo resuelve la próxima consulta */ }).finally(() => { releyendo = null; });
+}
+
 async function apiSinCarga(metodo, url, cuerpo) {
   const opciones = { method: metodo, headers: { Accept: 'application/json' }, credentials: 'same-origin' };
   if (cuerpo !== undefined) {
@@ -556,6 +572,7 @@ async function apiSinCarga(metodo, url, cuerpo) {
     yo = null; location.hash = '#/acceso';
     throw new Error('Tu sesión terminó. Ingresa nuevamente.');
   }
+  if (r.status === 403 && yo && url !== '/api/sesion') releerCapacidades();
   if (r.status === 204) return null;
   const datos = await r.json().catch(() => ({}));
   if (!r.ok) {
@@ -733,7 +750,9 @@ function dialogoCuenta() {
     h('button', { type: 'button', class: 'peligro a-izquierda', onclick: async () => {
       d.close();
       try { await api('DELETE', '/api/sesion'); } catch { /* la sesión ya no es válida */ }
-      yo = null; avisos = []; avisosCargados = false; location.hash = '#/acceso'; render();
+      yo = null; avisos = []; avisosCargados = false;
+      // Cambiar el hash ya dibuja el ingreso; llamar además a render() lo dibujaba dos veces.
+      if (location.hash === '#/acceso') render(); else location.hash = '#/acceso';
     } }, ic('salir'), 'Cerrar sesión'),
     h('button', { type: 'button', text: 'Cancelar', onclick: () => d.close() }),
     h('button', { type: 'button', class: 'primario', text: 'Cambiar contraseña', onclick: async () => {
@@ -749,12 +768,12 @@ function dialogoCuenta() {
 
 // ------------------------------------------------------------------ navegación
 const NAV = [
-  { href: '#/mi-trabajo', texto: 'Mi trabajo', icono: 'trabajo', roles: ['operacion', 'coordinacion', 'administracion'] },
-  { href: '#/tablero', texto: 'Tablero', icono: 'tablero', roles: ['coordinacion', 'administracion', 'ventas', 'diseno', 'operacion'] },
-  { href: '#/diseno', texto: 'Diseño', icono: 'diseno', roles: ['diseno', 'administracion', 'coordinacion', 'ventas'] },
-  { href: '#/nueva', texto: 'Nueva orden', icono: 'nueva', roles: ['ventas', 'coordinacion', 'administracion'] },
-  { href: '#/indicadores', texto: 'Indicadores', corto: 'Cifras', icono: 'grafico', roles: ['coordinacion', 'administracion'] },
-  { href: '#/admin', texto: 'Administración', corto: 'Cuentas', icono: 'admin', roles: ['administracion'] },
+  { href: '#/mi-trabajo', texto: 'Mi trabajo', icono: 'trabajo', capacidad: 'operar_etapas' },
+  { href: '#/tablero', texto: 'Tablero', icono: 'tablero', capacidad: null },
+  { href: '#/diseno', texto: 'Diseño', icono: 'diseno', capacidad: 'registrar_diseno' },
+  { href: '#/nueva', texto: 'Nueva orden', icono: 'nueva', capacidad: 'crear_ordenes' },
+  { href: '#/indicadores', texto: 'Indicadores', corto: 'Cifras', icono: 'grafico', capacidad: 'ver_indicadores' },
+  { href: '#/admin', texto: 'Administración', corto: 'Cuentas', icono: 'admin', capacidad: 'administrar' },
 ];
 const INICIO = { operacion: '#/mi-trabajo', diseno: '#/diseno', ventas: '#/tablero', coordinacion: '#/tablero', administracion: '#/tablero' };
 
@@ -763,7 +782,7 @@ function pintarBarra() {
   barra.hidden = !yo;
   if (!yo) return;
   const ruta = location.hash.split('?')[0];
-  $('#nav').replaceChildren(...NAV.filter(n => n.roles.includes(yo.rol)).map(n =>
+  $('#nav').replaceChildren(...NAV.filter(n => !n.capacidad || tiene(n.capacidad)).map(n =>
     h('a', { href: n.href, title: n.texto, 'aria-current': ruta === n.href ? 'page' : null }, ic(n.icono), h('span', { class: n.corto ? 'largo' : null, text: n.texto }),
       // En el teléfono se ve el nombre corto: se anuncia primero lo que se ve («Cifras») y luego el nombre completo.
       n.corto ? h('span', { class: 'corto' }, n.corto, h('span', { class: 'oculto', text: ', ' + n.texto.toLowerCase() })) : null)));
@@ -830,6 +849,9 @@ async function render() {
   $('#reloj-publico').hidden = !!yo || location.hash === '#/acceso';
   const ruta = RUTAS.find(([re]) => re.test(location.hash));
   if (!ruta) { location.hash = yo ? INICIO[yo.rol] : '#/acceso'; return; }
+  // El ingreso que ya está en pantalla no se vuelve a dibujar: borraría lo que la persona está escribiendo
+  // (pasaba al cerrar sesión o cuando una sesión vencía con una consulta en curso).
+  if (clave === '#/acceso' && !entrando && vista.querySelector('section.ingreso')) return;
   const params = location.hash.match(ruta[0]).slice(1);
   // Si la pantalla nueva tarda, se muestra su silueta en vez de dejar la anterior congelada.
   const silueta = entrando ? setTimeout(() => { if (turno === renderando) vista.replaceChildren(esqueleto()); }, 180) : null;
@@ -1233,9 +1255,11 @@ async function tarjetasAccesoRapido(entrar) {
 }
 
 // ------------------------------------------------------------------ mi trabajo (operario)
-function botonesEtapa(e, { esActual, disenoOk, contexto }) {
-  const transicion = (estado, motivo, mensaje) => (ev) => accion(
-    () => api('POST', `/api/etapas/${e.id}/transicion`, { estado, motivo }), mensaje, ev.currentTarget);
+/* Botones de una etapa: el servidor decide cuáles corresponden a esta persona y, si algo lo impide por ahora,
+   con qué mensaje (acciones_etapa en la base, ADR 0001). Aquí solo se muestran. */
+function botonesEtapa(e, contexto) {
+  const transicion = (estado, mensaje) => (ev) => accion(
+    () => api('POST', `/api/etapas/${e.id}/transicion`, { estado }), mensaje, ev.currentTarget);
   const pausar = async (ev) => {
     const boton = ev.currentTarget;
     const r = await pedirDetencion();
@@ -1247,20 +1271,17 @@ function botonesEtapa(e, { esActual, disenoOk, contexto }) {
       accion(async () => { await api('POST', `/api/etapas/${e.id}/transicion`, { estado: 'completada' }); await despedirTarjeta(boton); },
         contexto?.siguiente ? `Listo. Sigue: ${contexto.siguiente}` : 'Etapa completada', boton);
   };
-  const faltan = e.materiales_faltantes || [];
-  const bloqueo = !esActual ? (e.espera ? e.espera + '.' : 'Espera que terminen las etapas anteriores.')
-    : !disenoOk ? 'El diseño de esta orden aún no está aprobado; no se puede iniciar.'
-    : faltan.length ? 'Faltan materiales: ' + faltan.join(', ') + '.' : null;
-  if (e.estado === 'pendiente') return [
-    bloqueo ? h('div', { class: 'aviso info' }, ic('candado'), h('span', { text: bloqueo })) : null,
-    h('button', { class: 'primario grande', disabled: !!bloqueo, onclick: transicion('en_proceso', null, 'Etapa iniciada') }, ic('play'), 'Iniciar etapa')];
-  if (e.estado === 'en_proceso') return [
-    h('button', { class: 'primario grande', onclick: completar }, ic('check'), 'Completar etapa'),
-    h('button', { onclick: () => dialogoProduccion(e, contexto?.total) }, ic('caja'), 'Registrar producción'),
-    h('button', { class: 'suave-pausa', onclick: pausar }, ic('alerta'), 'Reportar problema')];
-  if (e.estado === 'pausada') return [
-    h('button', { class: 'primario grande', onclick: transicion('en_proceso', null, 'Etapa reanudada') }, ic('play'), 'Reanudar etapa')];
-  return [];
+  const acciones = Object.fromEntries((e.acciones || []).map(a => [a.accion, a]));
+  const impedimento = (e.acciones || []).find(a => a.impedimento)?.impedimento;
+  const boton = (nombre, atributos, ...hijos) => acciones[nombre]
+    ? h('button', { ...atributos, disabled: !!acciones[nombre].impedimento }, ...hijos) : null;
+  return [
+    impedimento ? h('div', { class: 'aviso info' }, ic('candado'), h('span', { text: impedimento + '.' })) : null,
+    boton('iniciar', { class: 'primario grande', onclick: transicion('en_proceso', 'Etapa iniciada') }, ic('play'), 'Iniciar etapa'),
+    boton('reanudar', { class: 'primario grande', onclick: transicion('en_proceso', 'Etapa reanudada') }, ic('play'), 'Reanudar etapa'),
+    boton('completar', { class: 'primario grande', onclick: completar }, ic('check'), 'Completar etapa'),
+    boton('registrar', { onclick: () => dialogoProduccion(e, contexto?.total) }, ic('caja'), 'Registrar producción'),
+    boton('detener', { class: 'suave-pausa', onclick: pausar }, ic('alerta'), 'Reportar problema')];
 }
 
 /* Unidades buenas y merma de una etapa ("Registrar producción" / "Registrar merma"). */
@@ -1307,12 +1328,11 @@ function saludo() {
 }
 
 function tarjetaTrabajo(e) {
-  const disenoOk = ['aprobado', 'no_requerido'].includes(e.estado_diseno);
   const archivo = e.diseno_archivo_id ? { id: e.diseno_archivo_id, tipo_mime: e.diseno_tipo } : null;
   // En el trabajo actual, el diseño es lo primero que se ve: es lo que hay que producir.
-  const destacada = e.es_actual && archivo && archivo.tipo_mime !== 'application/pdf';
+  const destacada = e.disponible && archivo && archivo.tipo_mime !== 'application/pdf';
   const titulo = `${e.codigo} · diseño v${e.diseno_version}`;
-  return h('article', { class: 'card trabajo est-' + e.estado + (e.es_actual ? ' actual' : '') + (e.prioridad === 'urgente' ? ' urgente' : '') + (destacada ? ' con-arte' : '') },
+  return h('article', { class: 'card trabajo est-' + e.estado + (e.disponible ? ' actual' : '') + (e.prioridad === 'urgente' ? ' urgente' : '') + (destacada ? ' con-arte' : '') },
     destacada ? h('div', { class: 'arte' }, miniatura(archivo, titulo),
       h('span', { class: 'arte-etiqueta' }, ic('diseno'), `Diseño v${e.diseno_version} · ${DISENO[e.estado_diseno]}`),
       botonVer3D(e.tipo_codigo, e.diseno_imagenes, titulo, 'sobre-arte')) : null,
@@ -1330,20 +1350,20 @@ function tarjetaTrabajo(e) {
       e.estado === 'pausada' && e.motivo_pausa ? h('div', { class: 'aviso' }, ic('alerta'), h('span', {}, h('b', { text: 'Detenida: ' }), textoDetencion(e.categoria_pausa, e.motivo_pausa))) : null,
       avance(e, e.cantidad_total),
       h('div', { class: 'siguiente' }, h('span', { class: 'sig-ic' }, ic('flecha')), h('div', {}, h('b', { text: 'Después de esta etapa' }),
-        h('span', { text: e.siguiente_actividad && e.es_actual ? `${e.siguiente_actividad} · ${e.siguiente_area}` : (e.es_actual ? 'Orden terminada' : 'Ver ruta completa en la orden') }))),
+        h('span', { text: e.siguiente_actividad && e.disponible ? `${e.siguiente_actividad} · ${e.siguiente_area}` : (e.disponible ? 'Orden terminada' : 'Ver ruta completa en la orden') }))),
       h('div', { class: 'meta' },
         h('span', { class: 'meta-item' + (e.fecha_compromiso && e.fecha_compromiso < hoyISO() ? ' vence' : '') }, ic('calendario'), fmtFecha(e.fecha_compromiso)),
         destacada ? null : chip(e.estado_diseno, 'Diseño: ' + DISENO[e.estado_diseno]),
         e.notas ? h('a', { class: 'meta-item enlace-notas', href: `#/orden/${e.orden_id}` }, ic('nota'), `${e.notas} ${e.notas === 1 ? 'nota' : 'notas'}`) : null),
-      h('div', { class: 'acciones' }, botonesEtapa(e, { esActual: e.es_actual, disenoOk, contexto: { siguiente: e.siguiente_actividad, total: e.cantidad_total } }))));
+      h('div', { class: 'acciones' }, botonesEtapa(e, { siguiente: e.siguiente_actividad, total: e.cantidad_total }))));
 }
 
 async function vistaMiTrabajo() {
   const datos = await api('GET', '/api/mi-trabajo');
-  const disenoOk = (e) => ['aprobado', 'no_requerido'].includes(e.estado_diseno);
-  const actuales = datos.asignadas.filter(e => e.es_actual);
-  const proximas = datos.asignadas.filter(e => !e.es_actual);
-  const hacer = actuales.filter(e => e.estado !== 'pendiente' || (disenoOk(e) && !(e.materiales_faltantes || []).length)).length;
+  const actuales = datos.asignadas.filter(e => e.disponible);
+  const proximas = datos.asignadas.filter(e => !e.disponible);
+  // Para hacer ahora: alguna acción sin impedimento (las demás esperan diseño o materiales).
+  const hacer = actuales.filter(e => e.acciones.some(a => !a.impedimento)).length;
   const bloqueadas = actuales.length - hacer;
   return h('section', {},
     h('div', { class: 'encabezado' }, h('div', {},
@@ -2014,7 +2034,6 @@ async function vistaOrden(id) {
     puede.planificar() ? api('GET', '/api/personas') : Promise.resolve([]),
     puede.planificar() ? api('GET', '/api/areas') : Promise.resolve([])]);
   const cerrada = CERRADA(o.estado);
-  const disenoOk = ['aprobado', 'no_requerido'].includes(o.estado_diseno);
   const vigente = o.disenos[0];
   const sinIniciar = o.etapas.every(e => e.estado === 'pendiente');
   const editable = puede.crearOrden() && !cerrada;
@@ -2023,9 +2042,7 @@ async function vistaOrden(id) {
   const itemsRuta = o.etapas.map((e, i) => {
     // Disponible: ya empezó o la ruta permite iniciarla (en orden, en paralelo o con traspaso parcial).
     const esActual = e.disponible;
-    const mia = e.responsable_id === yo.id;
     const planifica = puede.planificar() && !cerrada && editandoRuta;
-    const operable = !cerrada && (puede.planificar() || (yo.rol === 'operacion' && mia));
     const selector = planifica && e.estado !== 'completada' ? h('select', { class: 'mini', 'aria-label': 'Responsable de ' + e.actividad,
       onchange: (ev) => accion(() => api('PATCH', `/api/etapas/${e.id}`, ev.target.value ? { responsable_id: Number(ev.target.value) } : { quitar_responsable: true }), 'Responsable actualizado') },
       h('option', { value: '', text: 'Sin responsable' }),
@@ -2045,7 +2062,7 @@ async function vistaOrden(id) {
             h('button', { class: 'quiet icono', title: 'Bajar', 'aria-label': `Bajar "${e.actividad}"`, disabled: !siguiente, onclick: mover('bajar') }, ic('abajo')),
             h('button', { class: 'quiet icono', title: 'Editar', 'aria-label': `Editar "${e.actividad}"`, onclick: () => editarEtapa(e, areas, i === 0) }, ic('editar')),
             h('button', { class: 'quiet peligro icono', title: 'Quitar', 'aria-label': `Quitar "${e.actividad}"`, onclick: async (ev) => { const b = ev.currentTarget; if (await confirmar('Quitar etapa', `¿Quitar "${e.actividad}" de la ruta?`, 'Quitar')) accion(() => api('DELETE', `/api/etapas/${e.id}`), 'Etapa quitada', b); } }, ic('basura'))] : null) : null,
-        operable && esActual ? h('div', { class: 'acciones' }, botonesEtapa(e, { esActual, disenoOk, contexto: { siguiente: o.siguiente_actividad, total: o.cantidad_total } })) : null));
+        esActual && e.acciones.length ? h('div', { class: 'acciones' }, botonesEtapa(e, { siguiente: o.siguiente_actividad, total: o.cantidad_total })) : null));
   });
 
   let agregar = null;
@@ -2066,7 +2083,7 @@ async function vistaOrden(id) {
   const bloqueDiseno = h('div', { class: 'card stack b-diseno' },
     h('div', { class: 'fila entre' }, h('h2', { text: 'Diseño' }), chip(o.estado_diseno, DISENO[o.estado_diseno])),
     o.estado_diseno === 'no_requerido' ? h('p', { class: 'muted', text: 'Este trabajo no requiere aprobación de diseño.' }) : null,
-    !disenoOk && o.estado_diseno !== 'no_requerido' && !cerrada ? h('div', { class: 'aviso info', text: 'La producción queda bloqueada hasta aprobar la última versión.' }) : null,
+    o.etapas.some(e => e.bloqueo?.causa === 'diseno') ? h('div', { class: 'aviso info', text: 'La producción queda bloqueada hasta aprobar la última versión.' }) : null,
     o.disenos.map((d, i) => h('div', { class: 'version' + (i === 0 ? ' vigente' : '') },
       h('div', { class: 'fila entre' }, h('b', { text: `Versión ${d.version}` }), chip(d.estado, DISENO[d.estado])),
       h('p', { text: d.descripcion }),
@@ -2160,7 +2177,7 @@ async function vistaOrden(id) {
       h('b', { text: p.actor }), ` · ${p.actividad}: ${p.buenas} buenas`, p.merma ? `, ${p.merma} merma` : '',
       p.nota ? h('div', { class: 'muted' }, 'Nota: ', p.nota) : null)))) : null;
 
-  const auditoria = ['coordinacion', 'administracion'].includes(yo.rol) && o.auditoria.length ? h('details', { class: 'card b-auditoria' },
+  const auditoria = o.auditoria.length ? h('details', { class: 'card b-auditoria' },
     h('summary', { text: `Registro de cambios administrativos (${o.auditoria.length})` }),
     h('ol', { class: 'linea-tiempo' }, o.auditoria.map(a => h('li', {},
       h('time', { text: fmtHora(a.ocurrido_en) }), h('b', { text: a.actor || 'Sistema' }), ' · ', ACCIONES[a.accion] || a.accion)))) : null;
@@ -2179,7 +2196,7 @@ async function vistaOrden(id) {
   const accionesOrden = h('div', { class: 'fila' },
     h('a', { class: 'boton secundario', href: `#/orden/${o.id}/imprimir` }, ic('imprimir'), 'Hoja de trabajo'),
     editable ? h('button', { class: 'secundario', onclick: () => editarOrden(o) }, ic('editar'), 'Editar datos') : null,
-    o.estado === 'completada' && puede.crearOrden() ? h('button', { class: 'primario', onclick: entregar }, ic('entrega'), 'Registrar entrega') : null,
+    o.estado === 'completada' && puede.entregar() ? h('button', { class: 'primario', onclick: entregar }, ic('entrega'), 'Registrar entrega') : null,
     // Las acciones destructivas van en un menú aparte para no tocarlas por error.
     !cerrada && puede.anular() ? menuMas('Más acciones de la orden', [{ texto: 'Anular orden', icono: 'basura', peligro: true, accion: anular }]) : null);
 
@@ -2206,7 +2223,7 @@ async function vistaOrden(id) {
       h('div', { class: 'flujo-avance' }, h('span', { text: `${o.completadas} de ${o.total} etapas` }),
         h('div', { class: 'avance' }, (() => { const b = h('div'); b.style.width = (o.total ? 100 * o.completadas / o.total : 0) + '%'; return b; })()))) : null,
     o.estado === 'completada' ? h('div', { class: 'card siguiente' }, h('b', { text: 'Producción terminada' }),
-      puede.crearOrden() ? 'Todas las etapas están completas. Registra la entrega cuando el cliente retire.' : 'Todas las etapas están completas; queda por entregar.') : null,
+      puede.entregar() ? 'Todas las etapas están completas. Registra la entrega cuando el cliente retire.' : 'Todas las etapas están completas; queda por entregar.') : null,
     pestanas(o, faltantes, {
       trabajo: h('div', { class: 'cols' },
         h('div', { class: 'card b-ruta' },
@@ -2493,7 +2510,7 @@ function cifra(titulo, valor, detalle, icono, dec = 0, sufijo = '') {
 }
 
 async function vistaIndicadores() {
-  if (!puede.planificar()) throw new Error('Solo coordinación y administración ven los indicadores.');
+  if (!puede.verIndicadores()) throw new Error('Solo coordinación y administración ven los indicadores.');
   const d = await api('GET', `/api/indicadores?dias=${periodoIndicadores}`);
   const r = d.resumen;
   const periodo = (dias, texto) => h('button', { type: 'button', class: 'segmento', 'aria-pressed': periodoIndicadores === dias ? 'true' : 'false',

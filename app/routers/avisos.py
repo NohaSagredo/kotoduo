@@ -16,7 +16,6 @@ import psycopg
 
 from ..db import conexion
 from ..security import Usuario, requiere
-from .ordenes import TODOS
 
 router = APIRouter(prefix="/api", tags=["avisos"])
 
@@ -34,7 +33,7 @@ CONSULTAS = {
         JOIN ordenes_trabajo o ON o.id = e.orden_id AND o.cierre IS NULL
         JOIN etapas_orden x ON x.orden_id = o.id AND x.estado = 'pendiente' AND x.posicion > e.posicion
         WHERE h.estado_nuevo = 'completada' AND h.ocurrido_en > {RECIENTE} AND {MIAS}
-          AND motivo_espera(x.id) IS NULL
+          AND etapa_disponible(x.id)
         ORDER BY x.id, h.ocurrido_en DESC""",
     "diseno_aprobado": f"""
         SELECT 'd' || d.id AS id, 'diseno_aprobado' AS tipo, d.revisado_en AS ocurrido_en, o.id AS orden_id, o.codigo,
@@ -74,7 +73,7 @@ POR_ROL = {
 
 
 @router.get("/avisos")
-def avisos(usuario: Usuario = Depends(requiere(*TODOS)), conn: psycopg.Connection = Depends(conexion, scope="function")) -> list[dict]:
+def avisos(usuario: Usuario = Depends(requiere()), conn: psycopg.Connection = Depends(conexion, scope="function")) -> list[dict]:
     """Avisos de los últimos 3 días para el perfil de quien consulta, del más reciente al más antiguo."""
     p = {"u": usuario.id, "area": usuario.area_id}
     filas = []

@@ -13,12 +13,6 @@ from ..security import Usuario, requiere, usuario_actual
 
 router = APIRouter(prefix="/api", tags=["órdenes"])
 
-TODOS = ("administracion", "coordinacion", "ventas", "diseno", "operacion")
-CREAN_ORDENES = ("administracion", "coordinacion", "ventas")
-PLANIFICAN = ("administracion", "coordinacion")
-OPERAN = ("administracion", "coordinacion", "operacion")
-REGISTRAN_DISENO = ("administracion", "coordinacion", "ventas", "diseno")
-REVISAN_DISENO = ("administracion", "diseno")
 
 EstadoFiltro = Literal["sin_planificar", "pendiente", "en_proceso", "pausada", "completada", "entregada", "anulada"]
 CERRADAS = {"entregada", "anulada"}
@@ -59,7 +53,7 @@ def listar(q: str | None = Query(default=None, max_length=60),
            atrasadas: bool = False,
            prioridad: Literal["normal", "urgente"] | None = None,
            limite: int = Query(default=100, ge=1, le=500),
-           _: Usuario = Depends(requiere(*TODOS)),
+           _: Usuario = Depends(requiere()),
            conn: psycopg.Connection = Depends(conexion, scope="function")) -> list[dict]:
     condiciones, params = [], {}
     if q:
@@ -97,7 +91,7 @@ def listar(q: str | None = Query(default=None, max_length=60),
 
 
 @router.get("/ordenes/resumen")
-def indicadores(_: Usuario = Depends(requiere(*TODOS)),
+def indicadores(_: Usuario = Depends(requiere()),
                 conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     fila = conn.execute(
         """SELECT count(*) FILTER (WHERE estado = 'en_proceso')::int AS en_proceso,
@@ -112,7 +106,7 @@ def indicadores(_: Usuario = Depends(requiere(*TODOS)),
 
 
 @router.get("/ordenes/{orden_id}")
-def detalle(orden_id: int, usuario: Usuario = Depends(requiere(*TODOS)),
+def detalle(orden_id: int, usuario: Usuario = Depends(requiere()),
             conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     orden = _orden_o_404(conn, orden_id)
     extra = conn.execute(
@@ -129,7 +123,8 @@ def detalle(orden_id: int, usuario: Usuario = Depends(requiere(*TODOS)),
         """SELECT e.id, e.posicion, e.actividad, e.estado, e.area_id, a.nombre AS area,
                   e.en_paralelo, e.traspaso_parcial,
                   CASE WHEN e.estado = 'pendiente' THEN motivo_espera(e.id) END AS espera,
-                  e.estado <> 'completada' AND (e.estado <> 'pendiente' OR motivo_espera(e.id) IS NULL) AS disponible,
+                  etapa_disponible(e.id) AS disponible, bloqueo_etapa(e.id) AS bloqueo,
+                  acciones_etapa(e.id, %(actor)s) AS acciones,
                   unidades_recibidas(e.id) AS recibidas,
                   e.responsable_id, u.nombre AS responsable,
                   (SELECT coalesce(sum(p.buenas), 0)::int FROM registros_produccion p WHERE p.etapa_id = e.id) AS buenas,
@@ -144,7 +139,7 @@ def detalle(orden_id: int, usuario: Usuario = Depends(requiere(*TODOS)),
            FROM etapas_orden e
            JOIN areas a ON a.id = e.area_id
            LEFT JOIN usuarios u ON u.id = e.responsable_id
-           WHERE e.orden_id = %s ORDER BY e.posicion""", (orden_id,)).fetchall()
+           WHERE e.orden_id = %(orden)s ORDER BY e.posicion""", {"orden": orden_id, "actor": usuario.id}).fetchall()
     orden["disenos"] = conn.execute(
         """SELECT d.id, d.version, d.descripcion, d.referencia, d.estado, d.observaciones,
                   d.registrado_en, ur.nombre AS registrado_por, d.revisado_en, uv.nombre AS revisado_por
@@ -183,7 +178,7 @@ def detalle(orden_id: int, usuario: Usuario = Depends(requiere(*TODOS)),
            JOIN areas a ON a.id = e.area_id
            JOIN usuarios u ON u.id = h.actor_id
            WHERE e.orden_id = %s ORDER BY h.ocurrido_en DESC, h.id DESC""", (orden_id,)).fetchall()
-    if usuario.rol not in PLANIFICAN:
+    if "planificar" not in usuario.capacidades:
         # La bitácora administrativa solo la ven coordinación y administración (AUD-03).
         orden["auditoria"] = []
         return orden
@@ -196,7 +191,7 @@ def detalle(orden_id: int, usuario: Usuario = Depends(requiere(*TODOS)),
 
 
 @router.get("/mi-trabajo")
-def mi_trabajo(usuario: Usuario = Depends(requiere(*OPERAN)),
+def mi_trabajo(usuario: Usuario = Depends(requiere("operar_etapas")),
                conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     """Etapas asignadas al usuario y, aparte, trabajo sin asignar de su área."""
     consulta = """
@@ -204,7 +199,8 @@ def mi_trabajo(usuario: Usuario = Depends(requiere(*OPERAN)),
                o.id AS orden_id, o.codigo, o.cliente, o.descripcion, o.fecha_compromiso,
                r.estado_diseno, sig.actividad AS siguiente_actividad, sig.area AS siguiente_area,
                -- Disponible: ya empezó o la ruta permite iniciarla (secuencial, en paralelo o con traspaso).
-               (e.estado <> 'pendiente' OR motivo_espera(e.id) IS NULL) AS es_actual,
+               etapa_disponible(e.id) AS disponible, bloqueo_etapa(e.id) AS bloqueo,
+               acciones_etapa(e.id, %(actor)s) AS acciones,
                CASE WHEN e.estado = 'pendiente' THEN motivo_espera(e.id) END AS espera,
                unidades_recibidas(e.id) AS recibidas, e.en_paralelo, e.traspaso_parcial,
                (SELECT coalesce(sum(p.buenas), 0)::int FROM registros_produccion p WHERE p.etapa_id = e.id) AS buenas,
@@ -240,21 +236,21 @@ def mi_trabajo(usuario: Usuario = Depends(requiere(*OPERAN)),
             ORDER BY x.posicion LIMIT 1
         ) sig ON true
         WHERE e.estado <> 'completada' AND o.cierre IS NULL AND {filtro}
-        ORDER BY (e.estado <> 'pendiente' OR motivo_espera(e.id) IS NULL) DESC, (e.estado = 'en_proceso') DESC,
+        ORDER BY etapa_disponible(e.id) DESC, (e.estado = 'en_proceso') DESC,
                  (o.prioridad = 'urgente') DESC, o.fecha_compromiso NULLS LAST, e.posicion
         LIMIT 100"""
-    asignadas = conn.execute(consulta.format(filtro="e.responsable_id = %s"), (usuario.id,)).fetchall()
+    asignadas = conn.execute(consulta.format(filtro="e.responsable_id = %(actor)s"), {"actor": usuario.id}).fetchall()
     del_area = []
     if usuario.area_id:
-        del_area = conn.execute(consulta.format(filtro="e.responsable_id IS NULL AND e.area_id = %s"),
-                                (usuario.area_id,)).fetchall()
+        del_area = conn.execute(consulta.format(filtro="e.responsable_id IS NULL AND e.area_id = %(area)s"),
+                                {"actor": usuario.id, "area": usuario.area_id}).fetchall()
     return {"asignadas": asignadas, "sin_asignar_area": del_area}
 
 
 # --------------------------------------------------------------------------- creación y edición
 
 @router.post("/ordenes", status_code=201)
-def crear(datos: OrdenNueva, usuario: Usuario = Depends(requiere(*CREAN_ORDENES)),
+def crear(datos: OrdenNueva, usuario: Usuario = Depends(requiere("crear_ordenes")),
           conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     orden_id = insertar_orden(conn, datos, usuario)
     return _orden_o_404(conn, orden_id)
@@ -306,7 +302,7 @@ def insertar_orden(conn: psycopg.Connection, datos: OrdenNueva, usuario: Usuario
 
 
 @router.patch("/ordenes/{orden_id}")
-def editar(orden_id: int, datos: OrdenCambio, usuario: Usuario = Depends(requiere(*CREAN_ORDENES)),
+def editar(orden_id: int, datos: OrdenCambio, usuario: Usuario = Depends(requiere("crear_ordenes")),
            conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     cambios = datos.model_dump(exclude_unset=True)
     if not cambios:
@@ -324,7 +320,7 @@ def editar(orden_id: int, datos: OrdenCambio, usuario: Usuario = Depends(requier
 
 
 @router.post("/ordenes/{orden_id}/etapas", status_code=201)
-def agregar_etapa(orden_id: int, datos: EtapaNueva, usuario: Usuario = Depends(requiere(*PLANIFICAN)),
+def agregar_etapa(orden_id: int, datos: EtapaNueva, usuario: Usuario = Depends(requiere("planificar")),
                   conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     conn.execute("SELECT 1 FROM ordenes_trabajo WHERE id = %s FOR UPDATE", (orden_id,))
     orden = _orden_o_404(conn, orden_id)
@@ -351,7 +347,7 @@ def _etapa_o_404(conn: psycopg.Connection, etapa_id: int) -> dict:
 
 
 @router.patch("/etapas/{etapa_id}")
-def editar_etapa(etapa_id: int, datos: EtapaCambio, usuario: Usuario = Depends(requiere(*PLANIFICAN)),
+def editar_etapa(etapa_id: int, datos: EtapaCambio, usuario: Usuario = Depends(requiere("planificar")),
                  conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     etapa = _etapa_o_404(conn, etapa_id)
     if etapa["estado"] == "completada":
@@ -385,7 +381,7 @@ def editar_etapa(etapa_id: int, datos: EtapaCambio, usuario: Usuario = Depends(r
 
 
 @router.delete("/etapas/{etapa_id}", status_code=204)
-def eliminar_etapa(etapa_id: int, usuario: Usuario = Depends(requiere(*PLANIFICAN)),
+def eliminar_etapa(etapa_id: int, usuario: Usuario = Depends(requiere("planificar")),
                    conn: psycopg.Connection = Depends(conexion, scope="function")) -> Response:
     etapa = _etapa_o_404(conn, etapa_id)
     conn.execute("DELETE FROM etapas_orden WHERE id = %s", (etapa_id,))  # el trigger exige 'pendiente'
@@ -395,7 +391,7 @@ def eliminar_etapa(etapa_id: int, usuario: Usuario = Depends(requiere(*PLANIFICA
 
 
 @router.post("/etapas/{etapa_id}/transicion")
-def cambiar_estado(etapa_id: int, datos: Transicion, usuario: Usuario = Depends(requiere(*OPERAN)),
+def cambiar_estado(etapa_id: int, datos: Transicion, usuario: Usuario = Depends(requiere("operar_etapas")),
                    conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     etapa = _etapa_o_404(conn, etapa_id)
     # Reglas de transición, asignación, orden de etapas y diseño: se validan en la BD.
@@ -406,7 +402,7 @@ def cambiar_estado(etapa_id: int, datos: Transicion, usuario: Usuario = Depends(
 
 
 @router.post("/etapas/{etapa_id}/produccion", status_code=201)
-def registrar_produccion(etapa_id: int, datos: ProduccionNueva, usuario: Usuario = Depends(requiere(*OPERAN)),
+def registrar_produccion(etapa_id: int, datos: ProduccionNueva, usuario: Usuario = Depends(requiere("operar_etapas")),
                          conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     """Registra unidades buenas y merma de una etapa en proceso (reglas validadas en la BD)."""
     _etapa_o_404(conn, etapa_id)
@@ -423,7 +419,7 @@ def registrar_produccion(etapa_id: int, datos: ProduccionNueva, usuario: Usuario
 # --------------------------------------------------------------------------- diseño
 
 @router.get("/disenos/pendientes")
-def disenos_pendientes(_: Usuario = Depends(requiere(*REVISAN_DISENO, "coordinacion", "ventas")),
+def disenos_pendientes(_: Usuario = Depends(requiere("registrar_diseno")),
                        conn: psycopg.Connection = Depends(conexion, scope="function")) -> list[dict]:
     return conn.execute(
         """SELECT r.id AS orden_id, r.codigo, r.cliente, r.descripcion, r.fecha_compromiso, r.estado_diseno,
@@ -442,7 +438,7 @@ def disenos_pendientes(_: Usuario = Depends(requiere(*REVISAN_DISENO, "coordinac
 
 
 @router.post("/ordenes/{orden_id}/disenos", status_code=201)
-def registrar_diseno(orden_id: int, datos: DisenoNuevo, usuario: Usuario = Depends(requiere(*REGISTRAN_DISENO)),
+def registrar_diseno(orden_id: int, datos: DisenoNuevo, usuario: Usuario = Depends(requiere("registrar_diseno")),
                      conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     diseno_id = conn.execute("SELECT registrar_diseno(%s, %s, %s, %s) AS id",
                              (orden_id, usuario.id, datos.descripcion, datos.referencia)).fetchone()["id"]
@@ -451,7 +447,7 @@ def registrar_diseno(orden_id: int, datos: DisenoNuevo, usuario: Usuario = Depen
 
 
 @router.post("/disenos/{diseno_id}/revision")
-def revisar_diseno(diseno_id: int, datos: Revision, usuario: Usuario = Depends(requiere(*REVISAN_DISENO)),
+def revisar_diseno(diseno_id: int, datos: Revision, usuario: Usuario = Depends(requiere("revisar_diseno")),
                    conn: psycopg.Connection = Depends(conexion, scope="function")) -> dict:
     conn.execute("SELECT revisar_diseno(%s, %s, %s, %s)",
                  (diseno_id, datos.decision, usuario.id, datos.observaciones))
