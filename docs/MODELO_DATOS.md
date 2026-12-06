@@ -28,6 +28,11 @@ erDiagram
     ordenes_trabajo ||--o{ notas_orden : "notas"
     ordenes_trabajo ||--o{ materiales_orden : "materiales"
     etapas_orden |o--o{ materiales_orden : "necesarios para"
+    historial_etapas ||--o| incidencias : "detención abre"
+    usuarios ||--o{ incidencias : "resuelve"
+    eventos_notificacion ||--o{ notificaciones : "plantilla"
+    usuarios ||--o{ notificaciones : "destinatario"
+    notificaciones ||--o| whatsapp_pendientes : "espera comentario"
 ```
 
 ## Tablas
@@ -53,6 +58,11 @@ erDiagram
 | `sesiones` | Sesiones de servidor. | Solo guarda SHA-256 del token; vencimiento obligatorio. |
 | `intentos_acceso` | Intentos de ingreso para el bloqueo por fuerza bruta. | Índices por usuario e IP con fecha. |
 | `auditoria` | Bitácora de acciones administrativas. | `detalle` JSONB objeto; **solo inserción**. |
+| `incidencias` | Cada detención abre una; se resuelve con un comentario (app o WhatsApp) o se cierra al reanudar la etapa. | Una por evento de detención; cerrada = quién, cuándo y vía, todo junto; comentario de 3–500 caracteres obligatorio salvo al reanudar. Migración 012. |
+| `eventos_notificacion` | Qué se avisa por WhatsApp, con qué plantilla y a qué capacidad. | Solo con una migración. |
+| `notificaciones` | Bandeja de salida de los avisos por WhatsApp. | Un aviso por evento y persona (`UNIQUE`); estado pendiente → enviada → entregada → leída, o fallida tras 5 intentos; token del botón único; se purga a los 90 días. |
+| `whatsapp_pendientes` | Quién presionó «Marcar resuelta» y aún debe escribir el comentario. | Uno por teléfono; vence a los 30 minutos. |
+| `whatsapp_recibidos` | Mensajes de WhatsApp ya atendidos (Meta reenvía). | Se purgan a los 7 días. |
 
 Vista **`resumen_ordenes`**: por orden calcula estado global (sin_planificar, pendiente, en_proceso, pausada, completada = lista para entregar, entregada, anulada), prioridad, causa y hora de la detención vigente, estado vigente del diseño, etapa actual con su área y responsable, siguiente actividad con su área y avance (completadas / total). Es la base del tablero y de "Mi trabajo".
 
@@ -97,7 +107,7 @@ Las funciones que modifican (`cambiar_estado_etapa`, `registrar_diseno`, `revisa
 
 | Tabla | SELECT | INSERT | UPDATE | DELETE |
 |---|:-:|:-:|:-:|:-:|
-| usuarios | ✓ | ✓ | nombre, password_hash, rol_id, activo, area_id | — |
+| usuarios | ✓ | ✓ | nombre, password_hash, rol_id, activo, area_id, telefono, whatsapp_desde | — |
 | areas | ✓ | ✓ | nombre, activa | — |
 | ordenes_trabajo | ✓ | ✓ | descripcion, cliente, fecha_compromiso, prioridad (**no cierre**) | — |
 | lineas_orden | ✓ | ✓ | producto, cantidad, especificaciones (trigger: antes de producir) | ✓ (ídem) |
@@ -111,3 +121,5 @@ Las funciones que modifican (`cambiar_estado_etapa`, `registrar_diseno`, `revisa
 | auditoria | ✓ | ✓ | — | — |
 | tipos_trabajo, plantilla_etapas, roles | ✓ | — | — | — |
 | capacidades, capacidades_rol | ✓ | — (solo con una migración) | — | — |
+| incidencias, notificaciones, whatsapp_pendientes, eventos_notificacion | ✓ | — (solo vía funciones) | — | — |
+| whatsapp_recibidos | ✓ | ✓ | — | — |

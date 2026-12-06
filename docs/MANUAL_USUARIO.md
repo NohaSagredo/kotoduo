@@ -71,6 +71,20 @@ La **campana** junto a tu nombre muestra cuántos avisos nuevos tienes. Al tocar
 
 Con la app abierta, los avisos se revisan cada minuto y **Mi trabajo** y el tablero se actualizan solos. Si entras por `https` y tocas **Recibir avisos aunque la app esté cerrada**, también llegan como notificación del teléfono.
 
+**Avisos por WhatsApp.** En la misma ventana de la campana, la sección **WhatsApp** te permite recibirlos en tu teléfono:
+1. Escribe tu número (por ejemplo `+56 9 1234 5678`; si es un celular chileno basta con `9 1234 5678`).
+2. Marca la casilla **Acepto que Kotoduo use este número…** y toca **Recibir avisos por WhatsApp**.
+3. Para dejar de recibirlos toca **Dejar de recibir**: tu número se borra de inmediato.
+
+| Aviso por WhatsApp | Lo recibe |
+|---|---|
+| **Incidencia** en una etapa: orden, producto, etapa, quién la reportó, a qué hora y el motivo. Trae el botón **Marcar resuelta**. | Coordinación y administración |
+| **Diseño por revisar**: orden, versión, quién la subió y a qué hora. | Diseño y administración |
+| **Orden atrasada**: pasó su fecha de compromiso y cuántas etapas le faltan. | Coordinación y administración |
+| **Orden lista** para entregar. | Quien entrega órdenes |
+
+Cada aviso llega una sola vez por persona.
+
 **Menú según el perfil:**
 
 | Perfil | Mi trabajo | Tablero | Diseño | Nueva orden | Indicadores | Administración |
@@ -137,7 +151,11 @@ Si algo te impide continuar:
 3. Escribe **¿Qué impide continuar?**, por ejemplo "falta tinta negra; se pidió al proveedor".
 4. Toca **Detener etapa**.
 
-Coordinación recibe el aviso de inmediato, con el motivo y desde cuándo está detenida. Cuando se resuelva, toca **Reanudar etapa**.
+Cada problema reportado abre una **incidencia**. Coordinación recibe el aviso de inmediato (en la campana y, si lo activó, por WhatsApp), con el motivo, quién lo reportó y la hora.
+
+Cuando coordinación la marca resuelta, tu tarjeta muestra **«Resuelta por … por WhatsApp» (o «desde Kotoduo»)** con el comentario de cómo se resolvió. La etapa sigue detenida: toca **Reanudar etapa** para continuar. Si la reanudas antes, la incidencia se cierra sola.
+
+El enlace **N incidencias** de la tarjeta abre la pestaña **Incidencias** de la orden.
 
 ### 3.6 Tomar un trabajo libre
 En **En mi área sin responsable** aparecen etapas de tu área que nadie tiene asignadas. Si puedes hacerlo, toca **Tomar este trabajo**: queda a tu nombre. Si otra persona lo tomó un segundo antes, el sistema te avisa.
@@ -188,7 +206,13 @@ En la pestaña **Materiales y productos**:
 - Puedes agregar o quitar materiales de una etapa que todavía no comienza. Los de una etapa iniciada quedan fijos (un material «para iniciar la orden» pertenece a la primera etapa).
 
 ### 4.5 Atender detenciones
-Te llega un aviso en la campana. También puedes tocar el indicador **Detenidas**: cada orden muestra el tipo, el motivo y desde cuándo está detenida. Resuelve el problema y avisa al operario, o reanuda tú la etapa desde el detalle de la orden.
+Te llega un aviso en la campana y, si lo activaste, por WhatsApp. También puedes tocar el indicador **Detenidas**: cada orden muestra el tipo, el motivo y desde cuándo está detenida.
+
+Cuando el problema esté resuelto, márcalo con un **comentario de cómo se resolvió** (es obligatorio; el operario lo verá en su tarjeta):
+- **Desde Kotoduo:** toca **Marcar resuelta** en la campana, en la tarjeta de Mi trabajo o en la pestaña **Incidencias** de la orden, escribe **¿Cómo se resolvió?** y confirma.
+- **Desde WhatsApp:** toca **Marcar resuelta** en el aviso. WhatsApp te pide el comentario: escríbelo en un mensaje y llega la confirmación. Si te arrepientes, responde **cancelar**. Tienes 30 minutos para escribirlo.
+
+Si otra persona ya la resolvió, se te informa quién y con qué comentario. Resolver la incidencia no reanuda la etapa: eso lo hace el operario (o tú desde el detalle).
 
 ### 4.6 Entregar o anular una orden
 - **Entregar:** cuando todas las etapas están completadas, la orden aparece en **Listas para entregar** (y llega un aviso). Abre la orden y toca **Registrar entrega**.
@@ -233,6 +257,7 @@ Pasa el mouse (o el foco del teclado) sobre una barra para ver el detalle. **Ver
 | **Ruta y diseño** | Etapas con su estado, responsable y forma de empezar; acciones de las etapas disponibles; versiones del diseño con su imagen y observaciones. |
 | **Materiales y productos** | Materiales (disponibles o faltantes) y productos con sus especificaciones y tallas. |
 | **Notas** | Avisos entre áreas. Escribe en **Nueva nota** y toca **Publicar nota**. Las notas no se pueden borrar. |
+| **Incidencias** | Cada problema reportado: la etapa, quién lo reportó y cuándo, el motivo y, si ya se resolvió, quién, cuándo, por dónde (Kotoduo o WhatsApp) y el comentario. La insignia cuenta las abiertas. |
 | **Historial** | **Historial de avance**: quién hizo cada cambio, cuándo y por qué. **Tiempo por etapa**: barras con el tiempo trabajado (azul) y detenido (ámbar). Coordinación ve además la bitácora de la orden. |
 
 ---
@@ -243,22 +268,28 @@ Pasa el mouse (o el foco del teclado) sobre una barra para ver el detalle. **Ver
 
 ![Nueva orden](capturas/07_ventas_nueva_orden.png)
 
-Menú **Nueva orden**. El formulario tiene cuatro pasos numerados. A la derecha, el **Resumen de la orden** marca en verde cada paso completo.
+Menú **Nueva orden**. El formulario va **paso a paso**: se ve un paso a la vez, con «Paso N de 5» arriba y los botones **Atrás** y **Siguiente** abajo (en el teléfono quedan fijos sobre el menú). En el computador, a la derecha, el **Resumen de la orden** marca cada paso completo y permite volver a uno anterior.
 
 1. **Trabajo:**
    - **Código de orden**, por ejemplo `OT-2026-0107`. Se convierte a mayúsculas automáticamente.
    - **Cliente:** el nombre de la organización. **No registres teléfonos, correos ni montos**: quedan fuera del sistema.
-   - **Descripción del trabajo**, **Fecha de compromiso** y **Prioridad** (Normal o Urgente).
+   - **Descripción del trabajo**.
 2. **Productos:**
    - Para cada uno, el **Producto** (por ejemplo "Polera piqué azul"), la **Cantidad** y las especificaciones (color, medidas, ubicación del logo…).
    - Toca **Tabla de tallas** para usar la tabla **XS · S · M · L · XL · XXL**: la cantidad total se suma sola.
    - Usa **Agregar producto** para añadir más.
-3. **Proceso:**
+3. **Proceso y plazo:**
    - El **tipo de trabajo** (Bordado industrial, Sublimación, Letreros…) carga la ruta de etapas habitual; coordinación puede ajustarla.
    - Marca **Requiere aprobación de diseño antes de producir** si corresponde.
-4. **Materiales:** los insumos que hay que conseguir, si ya los conoces.
+   - **Fecha de compromiso** y **Prioridad** (Normal o Urgente).
+4. **Materiales:** los insumos que hay que conseguir, si ya los conoces. Es opcional: **Omitir y revisar** pasa directo al último paso.
+5. **Revisar:** todo lo ingresado, agrupado por paso. **Editar** te lleva al paso para corregirlo.
 
-Toca **Registrar orden**. Si falta un dato, el campo se marca con el motivo ("Este dato es obligatorio.").
+**Siguiente** revisa solo el paso en pantalla: si falta un dato, el campo se marca con el motivo ("Este dato es obligatorio.") y no avanza. En un campo de texto, **Enter** también avanza. **Atrás** conserva lo escrito.
+
+Toca **Registrar orden** en el paso Revisar. Si el código ya existe, el formulario vuelve al paso 1 y lo marca.
+
+**Borrador:** lo que escribes se guarda en este equipo mientras llenas el formulario. Si sales sin registrar, al volver aparece **«Tienes una orden sin terminar»** con **Continuar** o **Descartar**. El borrador se borra al registrar la orden y al cerrar sesión.
 
 ### 6.2 Importar órdenes desde la planilla
 
