@@ -1238,9 +1238,11 @@ async function tarjetasAccesoRapido(entrar) {
 }
 
 // ------------------------------------------------------------------ mi trabajo (operario)
-function botonesEtapa(e, { esActual, disenoOk, contexto }) {
-  const transicion = (estado, motivo, mensaje) => (ev) => accion(
-    () => api('POST', `/api/etapas/${e.id}/transicion`, { estado, motivo }), mensaje, ev.currentTarget);
+/* Botones de una etapa: el servidor decide cuáles corresponden a esta persona y, si algo lo impide por ahora,
+   con qué mensaje (acciones_etapa en la base, ADR 0001). Aquí solo se muestran. */
+function botonesEtapa(e, contexto) {
+  const transicion = (estado, mensaje) => (ev) => accion(
+    () => api('POST', `/api/etapas/${e.id}/transicion`, { estado }), mensaje, ev.currentTarget);
   const pausar = async (ev) => {
     const boton = ev.currentTarget;
     const r = await pedirDetencion();
@@ -1252,20 +1254,17 @@ function botonesEtapa(e, { esActual, disenoOk, contexto }) {
       accion(async () => { await api('POST', `/api/etapas/${e.id}/transicion`, { estado: 'completada' }); await despedirTarjeta(boton); },
         contexto?.siguiente ? `Listo. Sigue: ${contexto.siguiente}` : 'Etapa completada', boton);
   };
-  const faltan = e.materiales_faltantes || [];
-  const bloqueo = !esActual ? (e.espera ? e.espera + '.' : 'Espera que terminen las etapas anteriores.')
-    : !disenoOk ? 'El diseño de esta orden aún no está aprobado; no se puede iniciar.'
-    : faltan.length ? 'Faltan materiales: ' + faltan.join(', ') + '.' : null;
-  if (e.estado === 'pendiente') return [
-    bloqueo ? h('div', { class: 'aviso info' }, ic('candado'), h('span', { text: bloqueo })) : null,
-    h('button', { class: 'primario grande', disabled: !!bloqueo, onclick: transicion('en_proceso', null, 'Etapa iniciada') }, ic('play'), 'Iniciar etapa')];
-  if (e.estado === 'en_proceso') return [
-    h('button', { class: 'primario grande', onclick: completar }, ic('check'), 'Completar etapa'),
-    h('button', { onclick: () => dialogoProduccion(e, contexto?.total) }, ic('caja'), 'Registrar producción'),
-    h('button', { class: 'suave-pausa', onclick: pausar }, ic('alerta'), 'Reportar problema')];
-  if (e.estado === 'pausada') return [
-    h('button', { class: 'primario grande', onclick: transicion('en_proceso', null, 'Etapa reanudada') }, ic('play'), 'Reanudar etapa')];
-  return [];
+  const acciones = Object.fromEntries((e.acciones || []).map(a => [a.accion, a]));
+  const impedimento = (e.acciones || []).find(a => a.impedimento)?.impedimento;
+  const boton = (nombre, atributos, ...hijos) => acciones[nombre]
+    ? h('button', { ...atributos, disabled: !!acciones[nombre].impedimento }, ...hijos) : null;
+  return [
+    impedimento ? h('div', { class: 'aviso info' }, ic('candado'), h('span', { text: impedimento + '.' })) : null,
+    boton('iniciar', { class: 'primario grande', onclick: transicion('en_proceso', 'Etapa iniciada') }, ic('play'), 'Iniciar etapa'),
+    boton('reanudar', { class: 'primario grande', onclick: transicion('en_proceso', 'Etapa reanudada') }, ic('play'), 'Reanudar etapa'),
+    boton('completar', { class: 'primario grande', onclick: completar }, ic('check'), 'Completar etapa'),
+    boton('registrar', { onclick: () => dialogoProduccion(e, contexto?.total) }, ic('caja'), 'Registrar producción'),
+    boton('detener', { class: 'suave-pausa', onclick: pausar }, ic('alerta'), 'Reportar problema')];
 }
 
 /* Unidades buenas y merma de una etapa ("Registrar producción" / "Registrar merma"). */
@@ -1312,12 +1311,11 @@ function saludo() {
 }
 
 function tarjetaTrabajo(e) {
-  const disenoOk = ['aprobado', 'no_requerido'].includes(e.estado_diseno);
   const archivo = e.diseno_archivo_id ? { id: e.diseno_archivo_id, tipo_mime: e.diseno_tipo } : null;
   // En el trabajo actual, el diseño es lo primero que se ve: es lo que hay que producir.
-  const destacada = e.es_actual && archivo && archivo.tipo_mime !== 'application/pdf';
+  const destacada = e.disponible && archivo && archivo.tipo_mime !== 'application/pdf';
   const titulo = `${e.codigo} · diseño v${e.diseno_version}`;
-  return h('article', { class: 'card trabajo est-' + e.estado + (e.es_actual ? ' actual' : '') + (e.prioridad === 'urgente' ? ' urgente' : '') + (destacada ? ' con-arte' : '') },
+  return h('article', { class: 'card trabajo est-' + e.estado + (e.disponible ? ' actual' : '') + (e.prioridad === 'urgente' ? ' urgente' : '') + (destacada ? ' con-arte' : '') },
     destacada ? h('div', { class: 'arte' }, miniatura(archivo, titulo),
       h('span', { class: 'arte-etiqueta' }, ic('diseno'), `Diseño v${e.diseno_version} · ${DISENO[e.estado_diseno]}`),
       botonVer3D(e.tipo_codigo, e.diseno_imagenes, titulo, 'sobre-arte')) : null,
@@ -1335,20 +1333,20 @@ function tarjetaTrabajo(e) {
       e.estado === 'pausada' && e.motivo_pausa ? h('div', { class: 'aviso' }, ic('alerta'), h('span', {}, h('b', { text: 'Detenida: ' }), textoDetencion(e.categoria_pausa, e.motivo_pausa))) : null,
       avance(e, e.cantidad_total),
       h('div', { class: 'siguiente' }, h('span', { class: 'sig-ic' }, ic('flecha')), h('div', {}, h('b', { text: 'Después de esta etapa' }),
-        h('span', { text: e.siguiente_actividad && e.es_actual ? `${e.siguiente_actividad} · ${e.siguiente_area}` : (e.es_actual ? 'Orden terminada' : 'Ver ruta completa en la orden') }))),
+        h('span', { text: e.siguiente_actividad && e.disponible ? `${e.siguiente_actividad} · ${e.siguiente_area}` : (e.disponible ? 'Orden terminada' : 'Ver ruta completa en la orden') }))),
       h('div', { class: 'meta' },
         h('span', { class: 'meta-item' + (e.fecha_compromiso && e.fecha_compromiso < hoyISO() ? ' vence' : '') }, ic('calendario'), fmtFecha(e.fecha_compromiso)),
         destacada ? null : chip(e.estado_diseno, 'Diseño: ' + DISENO[e.estado_diseno]),
         e.notas ? h('a', { class: 'meta-item enlace-notas', href: `#/orden/${e.orden_id}` }, ic('nota'), `${e.notas} ${e.notas === 1 ? 'nota' : 'notas'}`) : null),
-      h('div', { class: 'acciones' }, botonesEtapa(e, { esActual: e.es_actual, disenoOk, contexto: { siguiente: e.siguiente_actividad, total: e.cantidad_total } }))));
+      h('div', { class: 'acciones' }, botonesEtapa(e, { siguiente: e.siguiente_actividad, total: e.cantidad_total }))));
 }
 
 async function vistaMiTrabajo() {
   const datos = await api('GET', '/api/mi-trabajo');
-  const disenoOk = (e) => ['aprobado', 'no_requerido'].includes(e.estado_diseno);
-  const actuales = datos.asignadas.filter(e => e.es_actual);
-  const proximas = datos.asignadas.filter(e => !e.es_actual);
-  const hacer = actuales.filter(e => e.estado !== 'pendiente' || (disenoOk(e) && !(e.materiales_faltantes || []).length)).length;
+  const actuales = datos.asignadas.filter(e => e.disponible);
+  const proximas = datos.asignadas.filter(e => !e.disponible);
+  // Para hacer ahora: alguna acción sin impedimento (las demás esperan diseño o materiales).
+  const hacer = actuales.filter(e => e.acciones.some(a => !a.impedimento)).length;
   const bloqueadas = actuales.length - hacer;
   return h('section', {},
     h('div', { class: 'encabezado' }, h('div', {},
@@ -2019,7 +2017,6 @@ async function vistaOrden(id) {
     puede.planificar() ? api('GET', '/api/personas') : Promise.resolve([]),
     puede.planificar() ? api('GET', '/api/areas') : Promise.resolve([])]);
   const cerrada = CERRADA(o.estado);
-  const disenoOk = ['aprobado', 'no_requerido'].includes(o.estado_diseno);
   const vigente = o.disenos[0];
   const sinIniciar = o.etapas.every(e => e.estado === 'pendiente');
   const editable = puede.crearOrden() && !cerrada;
@@ -2028,9 +2025,7 @@ async function vistaOrden(id) {
   const itemsRuta = o.etapas.map((e, i) => {
     // Disponible: ya empezó o la ruta permite iniciarla (en orden, en paralelo o con traspaso parcial).
     const esActual = e.disponible;
-    const mia = e.responsable_id === yo.id;
     const planifica = puede.planificar() && !cerrada && editandoRuta;
-    const operable = !cerrada && (puede.planificar() || (yo.rol === 'operacion' && mia));
     const selector = planifica && e.estado !== 'completada' ? h('select', { class: 'mini', 'aria-label': 'Responsable de ' + e.actividad,
       onchange: (ev) => accion(() => api('PATCH', `/api/etapas/${e.id}`, ev.target.value ? { responsable_id: Number(ev.target.value) } : { quitar_responsable: true }), 'Responsable actualizado') },
       h('option', { value: '', text: 'Sin responsable' }),
@@ -2050,7 +2045,7 @@ async function vistaOrden(id) {
             h('button', { class: 'quiet icono', title: 'Bajar', 'aria-label': `Bajar "${e.actividad}"`, disabled: !siguiente, onclick: mover('bajar') }, ic('abajo')),
             h('button', { class: 'quiet icono', title: 'Editar', 'aria-label': `Editar "${e.actividad}"`, onclick: () => editarEtapa(e, areas, i === 0) }, ic('editar')),
             h('button', { class: 'quiet peligro icono', title: 'Quitar', 'aria-label': `Quitar "${e.actividad}"`, onclick: async (ev) => { const b = ev.currentTarget; if (await confirmar('Quitar etapa', `¿Quitar "${e.actividad}" de la ruta?`, 'Quitar')) accion(() => api('DELETE', `/api/etapas/${e.id}`), 'Etapa quitada', b); } }, ic('basura'))] : null) : null,
-        operable && esActual ? h('div', { class: 'acciones' }, botonesEtapa(e, { esActual, disenoOk, contexto: { siguiente: o.siguiente_actividad, total: o.cantidad_total } })) : null));
+        esActual && e.acciones.length ? h('div', { class: 'acciones' }, botonesEtapa(e, { siguiente: o.siguiente_actividad, total: o.cantidad_total })) : null));
   });
 
   let agregar = null;
@@ -2071,7 +2066,7 @@ async function vistaOrden(id) {
   const bloqueDiseno = h('div', { class: 'card stack b-diseno' },
     h('div', { class: 'fila entre' }, h('h2', { text: 'Diseño' }), chip(o.estado_diseno, DISENO[o.estado_diseno])),
     o.estado_diseno === 'no_requerido' ? h('p', { class: 'muted', text: 'Este trabajo no requiere aprobación de diseño.' }) : null,
-    !disenoOk && o.estado_diseno !== 'no_requerido' && !cerrada ? h('div', { class: 'aviso info', text: 'La producción queda bloqueada hasta aprobar la última versión.' }) : null,
+    o.etapas.some(e => e.bloqueo?.causa === 'diseno') ? h('div', { class: 'aviso info', text: 'La producción queda bloqueada hasta aprobar la última versión.' }) : null,
     o.disenos.map((d, i) => h('div', { class: 'version' + (i === 0 ? ' vigente' : '') },
       h('div', { class: 'fila entre' }, h('b', { text: `Versión ${d.version}` }), chip(d.estado, DISENO[d.estado])),
       h('p', { text: d.descripcion }),

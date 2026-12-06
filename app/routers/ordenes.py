@@ -129,7 +129,8 @@ def detalle(orden_id: int, usuario: Usuario = Depends(requiere(*TODOS)),
         """SELECT e.id, e.posicion, e.actividad, e.estado, e.area_id, a.nombre AS area,
                   e.en_paralelo, e.traspaso_parcial,
                   CASE WHEN e.estado = 'pendiente' THEN motivo_espera(e.id) END AS espera,
-                  e.estado <> 'completada' AND (e.estado <> 'pendiente' OR motivo_espera(e.id) IS NULL) AS disponible,
+                  etapa_disponible(e.id) AS disponible, bloqueo_etapa(e.id) AS bloqueo,
+                  acciones_etapa(e.id, %(actor)s) AS acciones,
                   unidades_recibidas(e.id) AS recibidas,
                   e.responsable_id, u.nombre AS responsable,
                   (SELECT coalesce(sum(p.buenas), 0)::int FROM registros_produccion p WHERE p.etapa_id = e.id) AS buenas,
@@ -144,7 +145,7 @@ def detalle(orden_id: int, usuario: Usuario = Depends(requiere(*TODOS)),
            FROM etapas_orden e
            JOIN areas a ON a.id = e.area_id
            LEFT JOIN usuarios u ON u.id = e.responsable_id
-           WHERE e.orden_id = %s ORDER BY e.posicion""", (orden_id,)).fetchall()
+           WHERE e.orden_id = %(orden)s ORDER BY e.posicion""", {"orden": orden_id, "actor": usuario.id}).fetchall()
     orden["disenos"] = conn.execute(
         """SELECT d.id, d.version, d.descripcion, d.referencia, d.estado, d.observaciones,
                   d.registrado_en, ur.nombre AS registrado_por, d.revisado_en, uv.nombre AS revisado_por
@@ -204,7 +205,8 @@ def mi_trabajo(usuario: Usuario = Depends(requiere(*OPERAN)),
                o.id AS orden_id, o.codigo, o.cliente, o.descripcion, o.fecha_compromiso,
                r.estado_diseno, sig.actividad AS siguiente_actividad, sig.area AS siguiente_area,
                -- Disponible: ya empezó o la ruta permite iniciarla (secuencial, en paralelo o con traspaso).
-               (e.estado <> 'pendiente' OR motivo_espera(e.id) IS NULL) AS es_actual,
+               etapa_disponible(e.id) AS disponible, bloqueo_etapa(e.id) AS bloqueo,
+               acciones_etapa(e.id, %(actor)s) AS acciones,
                CASE WHEN e.estado = 'pendiente' THEN motivo_espera(e.id) END AS espera,
                unidades_recibidas(e.id) AS recibidas, e.en_paralelo, e.traspaso_parcial,
                (SELECT coalesce(sum(p.buenas), 0)::int FROM registros_produccion p WHERE p.etapa_id = e.id) AS buenas,
@@ -240,14 +242,14 @@ def mi_trabajo(usuario: Usuario = Depends(requiere(*OPERAN)),
             ORDER BY x.posicion LIMIT 1
         ) sig ON true
         WHERE e.estado <> 'completada' AND o.cierre IS NULL AND {filtro}
-        ORDER BY (e.estado <> 'pendiente' OR motivo_espera(e.id) IS NULL) DESC, (e.estado = 'en_proceso') DESC,
+        ORDER BY etapa_disponible(e.id) DESC, (e.estado = 'en_proceso') DESC,
                  (o.prioridad = 'urgente') DESC, o.fecha_compromiso NULLS LAST, e.posicion
         LIMIT 100"""
-    asignadas = conn.execute(consulta.format(filtro="e.responsable_id = %s"), (usuario.id,)).fetchall()
+    asignadas = conn.execute(consulta.format(filtro="e.responsable_id = %(actor)s"), {"actor": usuario.id}).fetchall()
     del_area = []
     if usuario.area_id:
-        del_area = conn.execute(consulta.format(filtro="e.responsable_id IS NULL AND e.area_id = %s"),
-                                (usuario.area_id,)).fetchall()
+        del_area = conn.execute(consulta.format(filtro="e.responsable_id IS NULL AND e.area_id = %(area)s"),
+                                {"actor": usuario.id, "area": usuario.area_id}).fetchall()
     return {"asignadas": asignadas, "sin_asignar_area": del_area}
 
 

@@ -141,7 +141,7 @@ def test_mi_trabajo_muestra_siguiente(sesiones, evidencia):
     Datos: GET /api/mi-trabajo como lmunoz.
     Esperado: aparece FLUJO-01 "Bordar prendas" como actual, con siguiente "Revisar calidad y cortar hilos" en Terminaciones."""
     tareas = sesiones("lmunoz").get("/api/mi-trabajo").json()["asignadas"]
-    t = next(x for x in tareas if x["codigo"] == CODIGO and x["es_actual"])
+    t = next(x for x in tareas if x["codigo"] == CODIGO and x["disponible"])
     assert t["actividad"] == "Bordar prendas" and t["siguiente_actividad"] == "Revisar calidad y cortar hilos"
     evidencia["obtenido"] = f"{t['codigo']}: '{t['actividad']}' → luego '{t['siguiente_actividad']}' ({t['siguiente_area']})"
 

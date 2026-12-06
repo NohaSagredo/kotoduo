@@ -16,7 +16,7 @@ def test_avance_demo_visible(sesiones, evidencia):
     r = sesiones("lmunoz").get("/api/mi-trabajo")
     assert r.status_code == 200, r.text
     t = next(x for x in r.json()["asignadas"]
-             if x["codigo"] == "OT-2026-0101" and x["es_actual"])
+             if x["codigo"] == "OT-2026-0101" and x["disponible"])
     assert (t["buenas"], t["merma"], t["cantidad_total"]) == (35, 2, 60)
     evidencia["obtenido"] = f"{t['buenas']} buenas, {t['merma']} merma de {t['cantidad_total']}"
 
