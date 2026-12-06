@@ -392,11 +392,13 @@ with sync_playwright() as p:
         pa = pagina(False)
         taller.entrar(pa, "admin")
         chat = pa.locator(".chat", has_text="+56911110001")
-        for _ in range(20):                                              # el despachador envía cada 5 s
-            pa.goto(URL + "/#/whatsapp-simulador"); pa.wait_for_selector("#vista h1")
+        pa.goto(URL + "/#/whatsapp-simulador"); pa.wait_for_selector("#vista h1")
+        for _ in range(30):                                              # el despachador envía cada 5 s
             if chat.count() and "El plotter no toma la lona" in chat.inner_text():
                 break
             pa.wait_for_timeout(1000)
+            # «Actualizar» vuelve a pedir las conversaciones (Firefox no redibuja con goto al mismo hash).
+            pa.locator("#vista").get_by_role("button", name="Actualizar").click(); pa.wait_for_selector("#vista h1")
         mensaje = chat.locator(".globo.de-kotoduo").last
         expect(mensaje).to_contain_text("Reportó: Diego Lagos, a las")
         expect(mensaje).to_contain_text("Producto:")
