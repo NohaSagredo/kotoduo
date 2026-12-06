@@ -1,8 +1,8 @@
 {
-  "ejecutado_en": "2026-12-05T20:47:52-03:00",
+  "ejecutado_en": "2026-12-06T09:56:34-03:00",
   "entorno": {
     "python": "3.12.16",
-    "sistema": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.43",
+    "sistema": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.43",
     "postgresql": "16 (pgserver, temporal)"
   },
   "casos": [
@@ -14,7 +14,7 @@
       "prueba": "tests/test_01_autenticacion.py::test_ingreso_valido",
       "resultado": "APROBADA",
       "obtenido": "HTTP 200; rol=coordinacion; cookie: HttpOnly; Max-Age=36000; Path=/; SameSite=strict",
-      "duracion_s": 0.057,
+      "duracion_s": 0.076,
       "error": ""
     },
     {
@@ -25,7 +25,7 @@
       "prueba": "tests/test_01_autenticacion.py::test_mensaje_unico_para_fallos",
       "resultado": "APROBADA",
       "obtenido": "HTTP 401/401; mensaje='Usuario o contraseña incorrectos' en ambos",
-      "duracion_s": 0.101,
+      "duracion_s": 0.13,
       "error": ""
     },
     {
@@ -36,7 +36,7 @@
       "prueba": "tests/test_01_autenticacion.py::test_bloqueo_por_intentos",
       "resultado": "APROBADA",
       "obtenido": "Intentos fallidos: [401, 401, 401, 401, 401]; intento correcto posterior: HTTP 429 ('Demasiados intentos fallidos. Espera 15 min antes de intentar de nuevo.')",
-      "duracion_s": 0.381,
+      "duracion_s": 0.53,
       "error": ""
     },
     {
@@ -47,7 +47,7 @@
       "prueba": "tests/test_01_autenticacion.py::test_hash_argon2id_y_token_no_guardado",
       "resultado": "APROBADA",
       "obtenido": "hash='$argon2id$v=19$m=65536,t=3,p=4…'; coincidencias del token en claro en sesiones: 0",
-      "duracion_s": 0.052,
+      "duracion_s": 0.08,
       "error": ""
     },
     {
@@ -58,7 +58,7 @@
       "prueba": "tests/test_01_autenticacion.py::test_cierre_sesion_invalida_token",
       "resultado": "APROBADA",
       "obtenido": "cierre HTTP 204; reutilizar token → HTTP 401",
-      "duracion_s": 0.061,
+      "duracion_s": 0.075,
       "error": ""
     },
     {
@@ -69,7 +69,7 @@
       "prueba": "tests/test_01_autenticacion.py::test_cuenta_desactivada",
       "resultado": "APROBADA",
       "obtenido": "sesión abierta → HTTP 401; nuevo ingreso → HTTP 401",
-      "duracion_s": 0.167,
+      "duracion_s": 0.212,
       "error": ""
     },
     {
@@ -80,7 +80,7 @@
       "prueba": "tests/test_01_autenticacion.py::test_cambio_password_cierra_otras_sesiones",
       "resultado": "APROBADA",
       "obtenido": "cambio HTTP 204; otra sesión → 401; nueva clave → 200",
-      "duracion_s": 0.305,
+      "duracion_s": 0.394,
       "error": ""
     },
     {
@@ -91,7 +91,7 @@
       "prueba": "tests/test_01_autenticacion.py::test_password_corta_rechazada",
       "resultado": "APROBADA",
       "obtenido": "HTTP 422; campo=password",
-      "duracion_s": 0.004,
+      "duracion_s": 0.005,
       "error": ""
     },
     {
@@ -102,7 +102,7 @@
       "prueba": "tests/test_02_autorizacion.py::test_matriz_permisos[operacion-post-/api/ordenes]",
       "resultado": "APROBADA",
       "obtenido": "operacion POST /api/ordenes → HTTP 403",
-      "duracion_s": 0.055,
+      "duracion_s": 0.074,
       "error": ""
     },
     {
@@ -113,7 +113,7 @@
       "prueba": "tests/test_02_autorizacion.py::test_matriz_permisos[diseno-post-/api/ordenes]",
       "resultado": "APROBADA",
       "obtenido": "diseno POST /api/ordenes → HTTP 403",
-      "duracion_s": 0.054,
+      "duracion_s": 0.07,
       "error": ""
     },
     {
@@ -124,7 +124,7 @@
       "prueba": "tests/test_02_autorizacion.py::test_matriz_permisos[ventas-post-/api/ordenes]",
       "resultado": "APROBADA",
       "obtenido": "ventas POST /api/ordenes → HTTP 201",
-      "duracion_s": 0.058,
+      "duracion_s": 0.108,
       "error": ""
     },
     {
@@ -146,7 +146,7 @@
       "prueba": "tests/test_02_autorizacion.py::test_matriz_permisos[coordinacion-get-/api/admin/usuarios]",
       "resultado": "APROBADA",
       "obtenido": "coordinacion GET /api/admin/usuarios → HTTP 403",
-      "duracion_s": 0.054,
+      "duracion_s": 0.07,
       "error": ""
     },
     {
@@ -157,7 +157,7 @@
       "prueba": "tests/test_02_autorizacion.py::test_matriz_permisos[operacion-get-/api/personas]",
       "resultado": "APROBADA",
       "obtenido": "operacion GET /api/personas → HTTP 403",
-      "duracion_s": 0.003,
+      "duracion_s": 0.004,
       "error": ""
     },
     {
@@ -168,7 +168,7 @@
       "prueba": "tests/test_02_autorizacion.py::test_matriz_permisos[ventas-post-/api/ordenes/1/etapas]",
       "resultado": "APROBADA",
       "obtenido": "ventas POST /api/ordenes/1/etapas → HTTP 403",
-      "duracion_s": 0.004,
+      "duracion_s": 0.005,
       "error": ""
     },
     {
@@ -179,7 +179,7 @@
       "prueba": "tests/test_02_autorizacion.py::test_matriz_permisos[operacion-get-/api/mi-trabajo]",
       "resultado": "APROBADA",
       "obtenido": "operacion GET /api/mi-trabajo → HTTP 200",
-      "duracion_s": 0.015,
+      "duracion_s": 0.026,
       "error": ""
     },
     {
@@ -190,7 +190,29 @@
       "prueba": "tests/test_02_autorizacion.py::test_matriz_permisos[ventas-get-/api/mi-trabajo]",
       "resultado": "APROBADA",
       "obtenido": "ventas GET /api/mi-trabajo → HTTP 403",
-      "duracion_s": 0.032,
+      "duracion_s": 0.004,
+      "error": ""
+    },
+    {
+      "id": "CP-AUZ-01",
+      "titulo": "Matriz de permisos por perfil",
+      "datos": "cada combinación perfil / operación de la tabla MATRIZ.",
+      "esperado": "403 cuando el perfil no tiene la atribución; 200/201 cuando sí.",
+      "prueba": "tests/test_02_autorizacion.py::test_matriz_permisos[operacion-post-/api/ordenes/1/cierre]",
+      "resultado": "APROBADA",
+      "obtenido": "operacion POST /api/ordenes/1/cierre → HTTP 403",
+      "duracion_s": 0.005,
+      "error": ""
+    },
+    {
+      "id": "CP-AUZ-01",
+      "titulo": "Matriz de permisos por perfil",
+      "datos": "cada combinación perfil / operación de la tabla MATRIZ.",
+      "esperado": "403 cuando el perfil no tiene la atribución; 200/201 cuando sí.",
+      "prueba": "tests/test_02_autorizacion.py::test_matriz_permisos[ventas-post-/api/ordenes/1/cierre]",
+      "resultado": "APROBADA",
+      "obtenido": "ventas POST /api/ordenes/1/cierre → HTTP 403",
+      "duracion_s": 0.005,
       "error": ""
     },
     {
@@ -201,7 +223,7 @@
       "prueba": "tests/test_02_autorizacion.py::test_sin_sesion",
       "resultado": "APROBADA",
       "obtenido": "códigos: [401, 401, 401]",
-      "duracion_s": 0.007,
+      "duracion_s": 0.008,
       "error": ""
     },
     {
@@ -212,7 +234,7 @@
       "prueba": "tests/test_02_autorizacion.py::test_csrf_obligatorio",
       "resultado": "APROBADA",
       "obtenido": "sin token → 403; token falso → 403; órdenes creadas: 0",
-      "duracion_s": 0.011,
+      "duracion_s": 0.013,
       "error": ""
     },
     {
@@ -223,7 +245,7 @@
       "prueba": "tests/test_02_autorizacion.py::test_operario_no_asignado",
       "resultado": "APROBADA",
       "obtenido": "HTTP 403: Etapa no asignada al usuario",
-      "duracion_s": 0.009,
+      "duracion_s": 0.011,
       "error": ""
     },
     {
@@ -234,7 +256,7 @@
       "prueba": "tests/test_02_autorizacion.py::test_ventas_no_aprueba_diseno",
       "resultado": "APROBADA",
       "obtenido": "HTTP 403; estado del diseño después: pendiente",
-      "duracion_s": 0.019,
+      "duracion_s": 0.024,
       "error": ""
     },
     {
@@ -245,6 +267,39 @@
       "prueba": "tests/test_02_autorizacion.py::test_admin_no_se_bloquea_a_si_mismo",
       "resultado": "APROBADA",
       "obtenido": "HTTP 409: No puedes desactivar ni quitar el rol de administración a tu propia cuenta",
+      "duracion_s": 0.005,
+      "error": ""
+    },
+    {
+      "id": "CP-AUZ-07",
+      "titulo": "La matriz rol × capacidad es la acordada",
+      "datos": "tabla capacidades_rol de la base, comparada con la copia explícita CAPACIDADES de esta prueba.",
+      "esperado": "cada rol tiene exactamente sus capacidades; ninguna capacidad queda sin rol.",
+      "prueba": "tests/test_02_autorizacion.py::test_matriz_capacidades",
+      "resultado": "APROBADA",
+      "obtenido": "5 roles y 11 capacidades, idénticos a la matriz acordada",
+      "duracion_s": 0.002,
+      "error": ""
+    },
+    {
+      "id": "CP-AUZ-08",
+      "titulo": "La sesión informa las capacidades del rol",
+      "datos": "GET /api/sesion de una persona por rol.",
+      "esperado": "el campo capacidades coincide con la matriz CAPACIDADES.",
+      "prueba": "tests/test_02_autorizacion.py::test_sesion_trae_capacidades",
+      "resultado": "APROBADA",
+      "obtenido": "ventas: 3; diseno: 2; operacion: 2; coordinacion: 8; administracion: 10",
+      "duracion_s": 0.086,
+      "error": ""
+    },
+    {
+      "id": "CP-AUZ-09",
+      "titulo": "Toda capacidad que nombra el código existe en la base",
+      "datos": "requiere(\"…\") en app/, tiene('…') y capacidad: '…' en app.js, tiene_capacidad(…, '…') en las migraciones.",
+      "esperado": "todas están en la tabla capacidades (una mal escrita negaría el permiso sin avisar).",
+      "prueba": "tests/test_02_autorizacion.py::test_capacidades_usadas_existen",
+      "resultado": "APROBADA",
+      "obtenido": "11 capacidades nombradas en el código, todas definidas",
       "duracion_s": 0.004,
       "error": ""
     },
@@ -256,7 +311,7 @@
       "prueba": "tests/test_03_flujo.py::test_ventas_registra_orden_con_ruta",
       "resultado": "APROBADA",
       "obtenido": "HTTP 201; código=FLUJO-01; etapas=4; estado=pendiente; diseño=sin_diseno; actual='Preparar matriz y cargar diseño en bordadora' en Bordado",
-      "duracion_s": 0.011,
+      "duracion_s": 0.014,
       "error": ""
     },
     {
@@ -267,7 +322,7 @@
       "prueba": "tests/test_03_flujo.py::test_coordinacion_asigna_responsables",
       "resultado": "APROBADA",
       "obtenido": "asignaciones: [200, 200, 200, 200]; responsable actual: Luis Muñoz",
-      "duracion_s": 0.039,
+      "duracion_s": 0.054,
       "error": ""
     },
     {
@@ -277,8 +332,8 @@
       "esperado": "HTTP 409 \"El diseño de la orden no está aprobado\"; la etapa sigue pendiente; sin historial.",
       "prueba": "tests/test_03_flujo.py::test_produccion_bloqueada_sin_diseno",
       "resultado": "APROBADA",
-      "obtenido": "HTTP 409: El diseño de la orden no está aprobado; etapa=pendiente; historial=0",
-      "duracion_s": 0.099,
+      "obtenido": "HTTP 409: El diseño de esta orden aún no está aprobado; etapa=pendiente; historial=0",
+      "duracion_s": 0.031,
       "error": ""
     },
     {
@@ -289,7 +344,7 @@
       "prueba": "tests/test_03_flujo.py::test_rechazo_exige_observaciones",
       "resultado": "APROBADA",
       "obtenido": "sin observaciones → 409 (El rechazo requiere observaciones); con observaciones → 200; estado=rechazado",
-      "duracion_s": 0.022,
+      "duracion_s": 0.03,
       "error": ""
     },
     {
@@ -300,7 +355,7 @@
       "prueba": "tests/test_03_flujo.py::test_aprobacion_version_2",
       "resultado": "APROBADA",
       "obtenido": "aprobar v2 → 200; repetir → 409; revisar v1 → 409; estado=aprobado",
-      "duracion_s": 0.033,
+      "duracion_s": 0.046,
       "error": ""
     },
     {
@@ -311,7 +366,7 @@
       "prueba": "tests/test_03_flujo.py::test_no_se_salta_etapas",
       "resultado": "APROBADA",
       "obtenido": "HTTP 409: Existen etapas anteriores sin completar",
-      "duracion_s": 0.013,
+      "duracion_s": 0.019,
       "error": ""
     },
     {
@@ -322,7 +377,7 @@
       "prueba": "tests/test_03_flujo.py::test_operario_inicia_pausa_reanuda_completa",
       "resultado": "APROBADA",
       "obtenido": "códigos [200, 422, 200, 200, 200]; ahora: 'Bordar prendas', luego: 'Revisar calidad y cortar hilos' (Terminaciones)",
-      "duracion_s": 0.033,
+      "duracion_s": 0.043,
       "error": ""
     },
     {
@@ -333,7 +388,7 @@
       "prueba": "tests/test_03_flujo.py::test_transicion_invalida",
       "resultado": "APROBADA",
       "obtenido": "pendiente→completada: 409 (Transición no permitida: pendiente -> completada); completada→en_proceso: 409",
-      "duracion_s": 0.016,
+      "duracion_s": 0.023,
       "error": ""
     },
     {
@@ -344,7 +399,7 @@
       "prueba": "tests/test_03_flujo.py::test_mi_trabajo_muestra_siguiente",
       "resultado": "APROBADA",
       "obtenido": "FLUJO-01: 'Bordar prendas' → luego 'Revisar calidad y cortar hilos' (Terminaciones)",
-      "duracion_s": 0.008,
+      "duracion_s": 0.013,
       "error": ""
     },
     {
@@ -355,7 +410,7 @@
       "prueba": "tests/test_03_flujo.py::test_completar_ruta_y_historial",
       "resultado": "APROBADA",
       "obtenido": "estado=completada (4/4); eventos=10; motivos=['Rotura de aguja']; nueva versión de diseño → 409",
-      "duracion_s": 0.052,
+      "duracion_s": 0.069,
       "error": ""
     },
     {
@@ -366,7 +421,7 @@
       "prueba": "tests/test_03_flujo.py::test_tablero_filtros",
       "resultado": "APROBADA",
       "obtenido": "q → ['OT-2026-0101']; pausada → ['OT-2026-0103']; rechazado → ['OT-2026-0104']; indicadores={'en_proceso': 1, 'pausadas': 1, 'por_iniciar': 4, 'completadas': 2, 'diseno_pendiente': 4, 'atrasadas': 0, 'urgentes': 2}",
-      "duracion_s": 0.018,
+      "duracion_s": 0.022,
       "error": ""
     },
     {
@@ -377,7 +432,7 @@
       "prueba": "tests/test_03_flujo.py::test_planificacion_manual",
       "resultado": "APROBADA",
       "obtenido": "201, 201, 204; etapas=1; estado=pendiente",
-      "duracion_s": 0.028,
+      "duracion_s": 0.038,
       "error": ""
     },
     {
@@ -388,7 +443,7 @@
       "prueba": "tests/test_03_flujo.py::test_auditoria_registra_cambios",
       "resultado": "APROBADA",
       "obtenido": "9 registros; acciones: ['crear', 'editar_etapa', 'registrar_diseno', 'revisar_diseno']",
-      "duracion_s": 0.008,
+      "duracion_s": 0.011,
       "error": ""
     },
     {
@@ -399,7 +454,7 @@
       "prueba": "tests/test_03_flujo.py::test_ventas_edita_orden",
       "resultado": "APROBADA",
       "obtenido": "edición → 200 (compromiso 2026-12-20); vacía → 422; auditado: sí",
-      "duracion_s": 0.02,
+      "duracion_s": 0.027,
       "error": ""
     },
     {
@@ -410,7 +465,7 @@
       "prueba": "tests/test_03_flujo.py::test_admin_gestiona_areas",
       "resultado": "APROBADA",
       "obtenido": "crear → 201 (SER); desactivar → 200; usar inactiva → 422",
-      "duracion_s": 0.017,
+      "duracion_s": 0.021,
       "error": ""
     },
     {
@@ -421,7 +476,7 @@
       "prueba": "tests/test_03_flujo.py::test_responsable_debe_ser_operativo",
       "resultado": "APROBADA",
       "obtenido": "HTTP 422: El responsable debe ser un usuario activo de operación o coordinación",
-      "duracion_s": 0.027,
+      "duracion_s": 0.04,
       "error": ""
     },
     {
@@ -432,7 +487,7 @@
       "prueba": "tests/test_03_flujo.py::test_indicadores_coinciden_con_filtros",
       "resultado": "APROBADA",
       "obtenido": "en_proceso: 1=1; pausadas: 1=1; por_iniciar: 4=4; diseno_pendiente: 4=4; atrasadas: 0=0; urgentes: 2=2; completadas: 2=2",
-      "duracion_s": 0.035,
+      "duracion_s": 0.042,
       "error": ""
     },
     {
@@ -443,7 +498,7 @@
       "prueba": "tests/test_04_datos.py::test_bordes_orden[cantidad cero]",
       "resultado": "APROBADA",
       "obtenido": "cantidad cero: HTTP 422 (lineas.0.cantidad)",
-      "duracion_s": 0.003,
+      "duracion_s": 0.004,
       "error": ""
     },
     {
@@ -465,7 +520,7 @@
       "prueba": "tests/test_04_datos.py::test_bordes_orden[cantidad m\\xe1xima 100000]",
       "resultado": "APROBADA",
       "obtenido": "cantidad máxima 100000: HTTP 201 (BORDE-03)",
-      "duracion_s": 0.005,
+      "duracion_s": 0.007,
       "error": ""
     },
     {
@@ -487,7 +542,7 @@
       "prueba": "tests/test_04_datos.py::test_bordes_orden[sin productos]",
       "resultado": "APROBADA",
       "obtenido": "sin productos: HTTP 422 (lineas)",
-      "duracion_s": 0.003,
+      "duracion_s": 0.004,
       "error": ""
     },
     {
@@ -498,7 +553,7 @@
       "prueba": "tests/test_04_datos.py::test_bordes_orden[descripci\\xf3n 500 caracteres]",
       "resultado": "APROBADA",
       "obtenido": "descripción 500 caracteres: HTTP 201 (BORDE-06)",
-      "duracion_s": 0.005,
+      "duracion_s": 0.006,
       "error": ""
     },
     {
@@ -509,7 +564,7 @@
       "prueba": "tests/test_04_datos.py::test_bordes_orden[descripci\\xf3n 501 caracteres]",
       "resultado": "APROBADA",
       "obtenido": "descripción 501 caracteres: HTTP 422 (descripcion)",
-      "duracion_s": 0.003,
+      "duracion_s": 0.004,
       "error": ""
     },
     {
@@ -520,7 +575,7 @@
       "prueba": "tests/test_04_datos.py::test_bordes_orden[descripci\\xf3n solo espacios]",
       "resultado": "APROBADA",
       "obtenido": "descripción solo espacios: HTTP 422 (descripcion)",
-      "duracion_s": 0.003,
+      "duracion_s": 0.004,
       "error": ""
     },
     {
@@ -531,7 +586,7 @@
       "prueba": "tests/test_04_datos.py::test_bordes_orden[c\\xf3digo con espacios internos]",
       "resultado": "APROBADA",
       "obtenido": "código con espacios internos: HTTP 422 (codigo)",
-      "duracion_s": 0.003,
+      "duracion_s": 0.004,
       "error": ""
     },
     {
@@ -553,7 +608,7 @@
       "prueba": "tests/test_04_datos.py::test_bordes_orden[campo no previsto (precio)]",
       "resultado": "APROBADA",
       "obtenido": "campo no previsto (precio): HTTP 422 (precio)",
-      "duracion_s": 0.003,
+      "duracion_s": 0.004,
       "error": ""
     },
     {
@@ -575,7 +630,7 @@
       "prueba": "tests/test_04_datos.py::test_bordes_orden[fecha a\\xf1o 1900]",
       "resultado": "APROBADA",
       "obtenido": "fecha año 1900: HTTP 422 (fecha_compromiso)",
-      "duracion_s": 0.003,
+      "duracion_s": 0.004,
       "error": ""
     },
     {
@@ -597,7 +652,7 @@
       "prueba": "tests/test_04_datos.py::test_bordes_orden[tipo de trabajo inexistente]",
       "resultado": "APROBADA",
       "obtenido": "tipo de trabajo inexistente: HTTP 422 ()",
-      "duracion_s": 0.003,
+      "duracion_s": 0.004,
       "error": ""
     },
     {
@@ -608,7 +663,7 @@
       "prueba": "tests/test_04_datos.py::test_bordes_orden[cantidad como texto]",
       "resultado": "APROBADA",
       "obtenido": "cantidad como texto: HTTP 422 (lineas.0.cantidad)",
-      "duracion_s": 0.003,
+      "duracion_s": 0.004,
       "error": ""
     },
     {
@@ -619,7 +674,7 @@
       "prueba": "tests/test_04_datos.py::test_codigo_duplicado_sin_distinguir_mayusculas",
       "resultado": "APROBADA",
       "obtenido": "HTTP 409: Ya existe un registro con ese código o identificador",
-      "duracion_s": 0.004,
+      "duracion_s": 0.005,
       "error": ""
     },
     {
@@ -630,7 +685,7 @@
       "prueba": "tests/test_04_datos.py::test_identificador_duplicado",
       "resultado": "APROBADA",
       "obtenido": "HTTP 409: Ya existe un registro con ese código o identificador",
-      "duracion_s": 0.073,
+      "duracion_s": 0.074,
       "error": ""
     },
     {
@@ -641,7 +696,7 @@
       "prueba": "tests/test_04_datos.py::test_ids_inexistentes",
       "resultado": "APROBADA",
       "obtenido": "códigos: [404, 404, 404]",
-      "duracion_s": 0.012,
+      "duracion_s": 0.015,
       "error": ""
     },
     {
@@ -663,7 +718,7 @@
       "prueba": "tests/test_04_datos.py::test_historial_inalterable",
       "resultado": "APROBADA",
       "obtenido": "app: privilegio denegado; app: privilegio denegado; propietario: La tabla historial_etapas es de solo inserción; propietario: La tabla auditoria es de solo inserción",
-      "duracion_s": 0.002,
+      "duracion_s": 0.003,
       "error": ""
     },
     {
@@ -685,7 +740,7 @@
       "prueba": "tests/test_04_datos.py::test_etapa_iniciada_protegida",
       "resultado": "APROBADA",
       "obtenido": "eliminar → 409; cambiar área → 409 (Una etapa iniciada no cambia de actividad, área, posición ni forma de avance); reasignar → 200",
-      "duracion_s": 0.02,
+      "duracion_s": 0.024,
       "error": ""
     },
     {
@@ -696,7 +751,7 @@
       "prueba": "tests/test_04_datos.py::test_restricciones_check_en_bd",
       "resultado": "APROBADA",
       "obtenido": "cantidad 0: CheckViolation; especificaciones arreglo: CheckViolation; rol inexistente: CheckViolation; rechazo sin observaciones: CheckViolation",
-      "duracion_s": 0.002,
+      "duracion_s": 0.004,
       "error": ""
     },
     {
@@ -706,8 +761,8 @@
       "esperado": "0 claves foráneas sin índice que comience por esa columna; 0 tablas sin PK.",
       "prueba": "tests/test_04_datos.py::test_normalizacion_e_indices",
       "resultado": "APROBADA",
-      "obtenido": "27 claves foráneas, todas indexadas; tablas sin PK: 0",
-      "duracion_s": 0.002,
+      "obtenido": "29 claves foráneas, todas indexadas; tablas sin PK: 0",
+      "duracion_s": 0.003,
       "error": ""
     },
     {
@@ -718,7 +773,7 @@
       "prueba": "tests/test_05_seguridad.py::test_inyeccion_sql_en_busqueda",
       "resultado": "APROBADA",
       "obtenido": "HTTP 200, 0 resultados; '%' → 0 resultados; tabla intacta=True",
-      "duracion_s": 0.009,
+      "duracion_s": 0.011,
       "error": ""
     },
     {
@@ -729,7 +784,7 @@
       "prueba": "tests/test_05_seguridad.py::test_xss_se_guarda_como_texto",
       "resultado": "APROBADA",
       "obtenido": "almacenado literal; asignaciones innerHTML/eval/document.write en app.js: 0; CSP: script-src 'self' 'wasm-unsafe-eval'",
-      "duracion_s": 0.032,
+      "duracion_s": 0.036,
       "error": ""
     },
     {
@@ -739,8 +794,8 @@
       "esperado": "CSP, X-Content-Type-Options=nosniff, X-Frame-Options=DENY, Referrer-Policy=no-referrer, aislamiento COEP/CORP; API con Cache-Control=no-store y la versión instalada.",
       "prueba": "tests/test_05_seguridad.py::test_cabeceras_seguridad",
       "resultado": "APROBADA",
-      "obtenido": "nosniff, DENY, no-referrer, CSP con frame-ancestors 'none', COEP require-corp, CORP same-origin; API Cache-Control=no-store; versión 1.6.0",
-      "duracion_s": 0.008,
+      "obtenido": "nosniff, DENY, no-referrer, CSP con frame-ancestors 'none', COEP require-corp, CORP same-origin; API Cache-Control=no-store; versión 1.7.0",
+      "duracion_s": 0.01,
       "error": ""
     },
     {
@@ -762,7 +817,7 @@
       "prueba": "tests/test_05_seguridad.py::test_errores_no_filtran_detalles",
       "resultado": "APROBADA",
       "obtenido": "HTTP 409: Ya existe un registro con ese código o identificador",
-      "duracion_s": 0.004,
+      "duracion_s": 0.005,
       "error": ""
     },
     {
@@ -773,7 +828,7 @@
       "prueba": "tests/test_05_seguridad.py::test_lista_personas_sin_datos_sensibles",
       "resultado": "APROBADA",
       "obtenido": "sin hashes en respuestas; orden sin campos de contacto ni dinero",
-      "duracion_s": 0.016,
+      "duracion_s": 0.022,
       "error": ""
     },
     {
@@ -784,7 +839,7 @@
       "prueba": "tests/test_05_seguridad.py::test_documentacion_api_sin_inyectar_csp",
       "resultado": "APROBADA",
       "obtenido": "HTTP 200; 42 rutas documentadas",
-      "duracion_s": 0.045,
+      "duracion_s": 0.057,
       "error": ""
     },
     {
@@ -795,7 +850,7 @@
       "prueba": "tests/test_05_seguridad.py::test_cuerpo_excesivo_chunked",
       "resultado": "APROBADA",
       "obtenido": "HTTP 413: Solicitud demasiado grande (sin Content-Length)",
-      "duracion_s": 0.008,
+      "duracion_s": 0.009,
       "error": ""
     },
     {
@@ -806,7 +861,7 @@
       "prueba": "tests/test_05_seguridad.py::test_auditoria_solo_coordinacion",
       "resultado": "APROBADA",
       "obtenido": "operación: 0 registros; coordinación: 2 registros",
-      "duracion_s": 0.016,
+      "duracion_s": 0.026,
       "error": ""
     },
     {
@@ -817,7 +872,7 @@
       "prueba": "tests/test_06_concurrencia_carga.py::test_doble_inicio_simultaneo",
       "resultado": "APROBADA",
       "obtenido": "200 x1, 409 x9; eventos en historial: 1",
-      "duracion_s": 0.606,
+      "duracion_s": 0.797,
       "error": ""
     },
     {
@@ -827,8 +882,8 @@
       "esperado": "100 % de respuestas 200; percentil 95 de latencia < 1 s.",
       "prueba": "tests/test_06_concurrencia_carga.py::test_estres_lectura_tablero",
       "resultado": "APROBADA",
-      "obtenido": "400/400 respuestas 200; p50=45 ms; p95=76 ms; 414 solicitudes/s",
-      "duracion_s": 1.993,
+      "obtenido": "400/400 respuestas 200; p50=66 ms; p95=102 ms; 283 solicitudes/s",
+      "duracion_s": 3.012,
       "error": ""
     },
     {
@@ -838,8 +893,8 @@
       "esperado": "100 respuestas 201, sin códigos duplicados ni errores 5xx; p95 < 2 s.",
       "prueba": "tests/test_06_concurrencia_carga.py::test_estres_escritura",
       "resultado": "APROBADA",
-      "obtenido": "201 x100; p95=32 ms",
-      "duracion_s": 0.754,
+      "obtenido": "201 x100; p95=44 ms",
+      "duracion_s": 0.996,
       "error": ""
     },
     {
@@ -849,8 +904,8 @@
       "esperado": "cada consulta responde 200 en menos de 1,5 s.",
       "prueba": "tests/test_06_concurrencia_carga.py::test_volumen_5000_ordenes",
       "resultado": "APROBADA",
-      "obtenido": "búsqueda: 8 ms; filtro estado: 88 ms; indicadores: 72 ms; detalle: 11 ms",
-      "duracion_s": 0.666,
+      "obtenido": "búsqueda: 11 ms; filtro estado: 132 ms; indicadores: 106 ms; detalle: 16 ms",
+      "duracion_s": 0.981,
       "error": ""
     },
     {
@@ -861,7 +916,7 @@
       "prueba": "tests/test_07_produccion.py::test_avance_demo_visible",
       "resultado": "APROBADA",
       "obtenido": "35 buenas, 2 merma de 60",
-      "duracion_s": 1.653,
+      "duracion_s": 3.162,
       "error": ""
     },
     {
@@ -872,7 +927,7 @@
       "prueba": "tests/test_07_produccion.py::test_registrar_buenas_y_merma",
       "resultado": "APROBADA",
       "obtenido": "201, 201; acumulado 50 buenas / 3 merma; 4 registros",
-      "duracion_s": 0.036,
+      "duracion_s": 0.048,
       "error": ""
     },
     {
@@ -883,7 +938,7 @@
       "prueba": "tests/test_07_produccion.py::test_validaciones_produccion[sin cantidades]",
       "resultado": "APROBADA",
       "obtenido": "{'buenas': 0, 'merma': 0} → HTTP 422: Datos no válidos",
-      "duracion_s": 0.019,
+      "duracion_s": 0.026,
       "error": ""
     },
     {
@@ -894,7 +949,7 @@
       "prueba": "tests/test_07_produccion.py::test_validaciones_produccion[merma sin explicaci\\xf3n]",
       "resultado": "APROBADA",
       "obtenido": "{'merma': 2} → HTTP 422: Datos no válidos",
-      "duracion_s": 0.019,
+      "duracion_s": 0.026,
       "error": ""
     },
     {
@@ -905,7 +960,7 @@
       "prueba": "tests/test_07_produccion.py::test_validaciones_produccion[negativo]",
       "resultado": "APROBADA",
       "obtenido": "{'buenas': -1} → HTTP 422: Datos no válidos",
-      "duracion_s": 0.019,
+      "duracion_s": 0.027,
       "error": ""
     },
     {
@@ -916,7 +971,7 @@
       "prueba": "tests/test_07_produccion.py::test_validaciones_produccion[supera el total]",
       "resultado": "APROBADA",
       "obtenido": "{'buenas': 11} → HTTP 409: Las unidades buenas (61) superarían el total de la orden (60)",
-      "duracion_s": 0.02,
+      "duracion_s": 0.03,
       "error": ""
     },
     {
@@ -927,7 +982,7 @@
       "prueba": "tests/test_07_produccion.py::test_produccion_solo_en_proceso_y_asignada",
       "resultado": "APROBADA",
       "obtenido": "pendiente → 409; no asignada → 403; ventas → 403",
-      "duracion_s": 0.027,
+      "duracion_s": 0.039,
       "error": ""
     },
     {
@@ -938,7 +993,7 @@
       "prueba": "tests/test_07_produccion.py::test_produccion_inalterable",
       "resultado": "APROBADA",
       "obtenido": "INSERT app: denegado; UPDATE propietario: La tabla registros_produccion es de solo inserción",
-      "duracion_s": 0.001,
+      "duracion_s": 0.002,
       "error": ""
     },
     {
@@ -949,7 +1004,7 @@
       "prueba": "tests/test_08_negocio.py::test_archivo_diseno_visible_para_operario",
       "resultado": "APROBADA",
       "obtenido": "201; sha256 1051cdfa3829… coincide; operario GET 200 image/png, 138 bytes, CSP con sandbox",
-      "duracion_s": 0.047,
+      "duracion_s": 0.063,
       "error": ""
     },
     {
@@ -960,7 +1015,7 @@
       "prueba": "tests/test_08_negocio.py::test_archivo_diseno_validaciones[svg]",
       "resultado": "APROBADA",
       "obtenido": "image/svg+xml, 21 bytes → HTTP 415",
-      "duracion_s": 0.018,
+      "duracion_s": 0.024,
       "error": ""
     },
     {
@@ -971,7 +1026,7 @@
       "prueba": "tests/test_08_negocio.py::test_archivo_diseno_validaciones[html disfrazado de png]",
       "resultado": "APROBADA",
       "obtenido": "image/png, 31 bytes → HTTP 415",
-      "duracion_s": 0.018,
+      "duracion_s": 0.025,
       "error": ""
     },
     {
@@ -982,7 +1037,7 @@
       "prueba": "tests/test_08_negocio.py::test_archivo_diseno_validaciones[pdf declarado como png]",
       "resultado": "APROBADA",
       "obtenido": "image/png, 18 bytes → HTTP 415",
-      "duracion_s": 0.018,
+      "duracion_s": 0.024,
       "error": ""
     },
     {
@@ -993,7 +1048,7 @@
       "prueba": "tests/test_08_negocio.py::test_archivo_diseno_validaciones[vac\\xedo]",
       "resultado": "APROBADA",
       "obtenido": "image/png, 0 bytes → HTTP 422",
-      "duracion_s": 0.018,
+      "duracion_s": 0.025,
       "error": ""
     },
     {
@@ -1004,7 +1059,7 @@
       "prueba": "tests/test_08_negocio.py::test_archivo_diseno_validaciones[m\\xe1s de 5 MB]",
       "resultado": "APROBADA",
       "obtenido": "image/png, 5242888 bytes → HTTP 413",
-      "duracion_s": 0.02,
+      "duracion_s": 0.027,
       "error": ""
     },
     {
@@ -1015,7 +1070,7 @@
       "prueba": "tests/test_08_negocio.py::test_archivo_diseno_permisos_y_version_revisada",
       "resultado": "APROBADA",
       "obtenido": "operación 403; versión aprobada 409 (Solo se adjuntan archivos a una versión por revisar); DELETE directo rechazado",
-      "duracion_s": 0.027,
+      "duracion_s": 0.036,
       "error": ""
     },
     {
@@ -1026,7 +1081,7 @@
       "prueba": "tests/test_08_negocio.py::test_operario_toma_trabajo_de_su_area",
       "resultado": "APROBADA",
       "obtenido": "otra área 409; aperez 200 (aparece en su lista); repetir 409",
-      "duracion_s": 0.082,
+      "duracion_s": 0.112,
       "error": ""
     },
     {
@@ -1037,7 +1092,7 @@
       "prueba": "tests/test_08_negocio.py::test_solo_operacion_toma_trabajo",
       "resultado": "APROBADA",
       "obtenido": "ventas 403; diseño 403",
-      "duracion_s": 0.014,
+      "duracion_s": 0.017,
       "error": ""
     },
     {
@@ -1048,7 +1103,7 @@
       "prueba": "tests/test_08_negocio.py::test_notas_de_la_orden",
       "resultado": "APROBADA",
       "obtenido": "201; vacía 422; primera nota de Luis Muñoz (operacion); UPDATE rechazado",
-      "duracion_s": 0.024,
+      "duracion_s": 0.033,
       "error": ""
     },
     {
@@ -1059,7 +1114,7 @@
       "prueba": "tests/test_08_negocio.py::test_prioridad_urgente_primero",
       "resultado": "APROBADA",
       "obtenido": "posición 2 (primera normal en 3); urgentes antes: ['OT-2026-0103', 'OT-2026-0101', 'URG-01']; después: ['OT-2026-0103', 'OT-2026-0101']",
-      "duracion_s": 0.189,
+      "duracion_s": 0.273,
       "error": ""
     },
     {
@@ -1070,7 +1125,7 @@
       "prueba": "tests/test_08_negocio.py::test_entrega_de_orden_terminada",
       "resultado": "APROBADA",
       "obtenido": "0105 200 → entregada; 0104 409: Solo se entrega una orden con todas sus etapas completadas; filtro entregada = ['OT-2026-0105']",
-      "duracion_s": 0.109,
+      "duracion_s": 0.149,
       "error": ""
     },
     {
@@ -1081,7 +1136,7 @@
       "prueba": "tests/test_08_negocio.py::test_anulacion_con_motivo_y_bloqueo",
       "resultado": "APROBADA",
       "obtenido": "ventas 403; sin motivo 422; anulada 200; avanzar/editar/producir → (409, 409, 409)",
-      "duracion_s": 0.055,
+      "duracion_s": 0.07,
       "error": ""
     },
     {
@@ -1103,7 +1158,7 @@
       "prueba": "tests/test_08_negocio.py::test_editar_productos_antes_de_producir",
       "resultado": "APROBADA",
       "obtenido": "antes: 200, 201 (total 17); después: 409, 409",
-      "duracion_s": 0.054,
+      "duracion_s": 0.076,
       "error": ""
     },
     {
@@ -1114,7 +1169,7 @@
       "prueba": "tests/test_08_negocio.py::test_reordenar_etapas_pendientes",
       "resultado": "APROBADA",
       "obtenido": "200 → ['Paso 2', 'Paso 1', 'Paso 3']; extremo 409; iniciada 409",
-      "duracion_s": 0.056,
+      "duracion_s": 0.115,
       "error": ""
     },
     {
@@ -1125,7 +1180,7 @@
       "prueba": "tests/test_08_negocio.py::test_materiales_bloquean_inicio",
       "resultado": "APROBADA",
       "obtenido": "409: Faltan materiales: Gabardina negra; tras marcar 200; Paso 2 409: Faltan materiales: Etiquetas",
-      "duracion_s": 0.063,
+      "duracion_s": 0.083,
       "error": ""
     },
     {
@@ -1136,7 +1191,7 @@
       "prueba": "tests/test_08_negocio.py::test_material_de_otra_orden",
       "resultado": "APROBADA",
       "obtenido": "etapa ajena 409: La etapa no pertenece a la orden; operación 403",
-      "duracion_s": 0.029,
+      "duracion_s": 0.039,
       "error": ""
     },
     {
@@ -1146,8 +1201,8 @@
       "esperado": "el tablero muestra categoria_detencion=maquina, motivo y detenida_desde; 422 inválida; sin categoría se guarda \"otro\".",
       "prueba": "tests/test_08_negocio.py::test_detencion_con_categoria",
       "resultado": "APROBADA",
-      "obtenido": "tablero: maquina / 'Se cortó la correa' desde 2026-12-05T20:47:49; inválida 422; sin categoría → otro",
-      "duracion_s": 0.062,
+      "obtenido": "tablero: maquina / 'Se cortó la correa' desde 2026-12-06T09:56:26; inválida 422; sin categoría → otro",
+      "duracion_s": 0.08,
       "error": ""
     },
     {
@@ -1158,7 +1213,7 @@
       "prueba": "tests/test_08_negocio.py::test_limite_cuerpo_solo_se_amplia_para_archivos",
       "resultado": "APROBADA",
       "obtenido": "100 KB en /notas → HTTP 413",
-      "duracion_s": 0.009,
+      "duracion_s": 0.012,
       "error": ""
     },
     {
@@ -1169,7 +1224,7 @@
       "prueba": "tests/test_09_gestion.py::test_indicadores_coordinacion",
       "resultado": "APROBADA",
       "obtenido": "45 entregadas (80.0 % a tiempo), 4.5 días promedio, merma 2.5 %, 32 detenciones; 8 áreas; mayor tiempo total: Confección",
-      "duracion_s": 0.02,
+      "duracion_s": 0.029,
       "error": ""
     },
     {
@@ -1180,7 +1235,7 @@
       "prueba": "tests/test_09_gestion.py::test_indicadores_consistentes",
       "resultado": "APROBADA",
       "obtenido": "semanas 45 = entregadas 45; merma 151 = 151; detenciones 32 = 32",
-      "duracion_s": 0.018,
+      "duracion_s": 0.026,
       "error": ""
     },
     {
@@ -1191,7 +1246,7 @@
       "prueba": "tests/test_09_gestion.py::test_indicadores_periodo",
       "resultado": "APROBADA",
       "obtenido": "entregadas 7 d = 1, 30 d = 11, 365 d = 45; fuera de rango → (422, 422)",
-      "duracion_s": 0.06,
+      "duracion_s": 0.085,
       "error": ""
     },
     {
@@ -1202,7 +1257,7 @@
       "prueba": "tests/test_09_gestion.py::test_indicadores_permisos[administracion-200]",
       "resultado": "APROBADA",
       "obtenido": "administracion → 200",
-      "duracion_s": 0.018,
+      "duracion_s": 0.025,
       "error": ""
     },
     {
@@ -1213,7 +1268,7 @@
       "prueba": "tests/test_09_gestion.py::test_indicadores_permisos[coordinacion-200]",
       "resultado": "APROBADA",
       "obtenido": "coordinacion → 200",
-      "duracion_s": 0.018,
+      "duracion_s": 0.025,
       "error": ""
     },
     {
@@ -1224,7 +1279,7 @@
       "prueba": "tests/test_09_gestion.py::test_indicadores_permisos[ventas-403]",
       "resultado": "APROBADA",
       "obtenido": "ventas → 403",
-      "duracion_s": 0.003,
+      "duracion_s": 0.004,
       "error": ""
     },
     {
@@ -1235,7 +1290,7 @@
       "prueba": "tests/test_09_gestion.py::test_indicadores_permisos[diseno-403]",
       "resultado": "APROBADA",
       "obtenido": "diseno → 403",
-      "duracion_s": 0.003,
+      "duracion_s": 0.004,
       "error": ""
     },
     {
@@ -1257,7 +1312,7 @@
       "prueba": "tests/test_09_gestion.py::test_historial_demo_coherente",
       "resultado": "APROBADA",
       "obtenido": "46 órdenes; fuera de orden 0, incompletas 0, excedidas 0, pausas sin motivo 0",
-      "duracion_s": 0.005,
+      "duracion_s": 0.008,
       "error": ""
     },
     {
@@ -1268,7 +1323,7 @@
       "prueba": "tests/test_09_gestion.py::test_exportar_datos_personales",
       "resultado": "APROBADA",
       "obtenido": "200 adjunto; 73 cambios de etapa, 32 registros de producción, 11 accesos; sin hash ni tokens; bitácora 1",
-      "duracion_s": 0.012,
+      "duracion_s": 0.016,
       "error": ""
     },
     {
@@ -1279,7 +1334,7 @@
       "prueba": "tests/test_09_gestion.py::test_exportar_datos_solo_admin[coordinacion]",
       "resultado": "APROBADA",
       "obtenido": "coordinacion → 403",
-      "duracion_s": 0.003,
+      "duracion_s": 0.004,
       "error": ""
     },
     {
@@ -1301,7 +1356,7 @@
       "prueba": "tests/test_09_gestion.py::test_exportar_datos_solo_admin[lmunoz]",
       "resultado": "APROBADA",
       "obtenido": "lmunoz → 403",
-      "duracion_s": 0.003,
+      "duracion_s": 0.004,
       "error": ""
     },
     {
@@ -1312,7 +1367,7 @@
       "prueba": "tests/test_10_mejoras.py::test_imagen_sin_metadatos_y_copia_para_el_taller",
       "resultado": "APROBADA",
       "obtenido": "subida 38564 B con EXIF → guardada 14462 B sin EXIF/GPS, 1000×2400; operación recibe 500×1200",
-      "duracion_s": 0.105,
+      "duracion_s": 0.148,
       "error": ""
     },
     {
@@ -1323,7 +1378,7 @@
       "prueba": "tests/test_10_mejoras.py::test_imagen_bomba_de_descompresion_rechazada",
       "resultado": "APROBADA",
       "obtenido": "69 bytes, 81 megapíxeles → HTTP 415: La imagen tiene demasiados píxeles (máximo 40 megapíxeles)",
-      "duracion_s": 0.019,
+      "duracion_s": 0.024,
       "error": ""
     },
     {
@@ -1334,7 +1389,7 @@
       "prueba": "tests/test_10_mejoras.py::test_codigo_qr_de_la_hoja_de_trabajo",
       "resultado": "APROBADA",
       "obtenido": "200 image/svg+xml, 1551 B, contenido idéntico al QR de /#/orden/1; inexistente 404",
-      "duracion_s": 0.02,
+      "duracion_s": 0.027,
       "error": ""
     },
     {
@@ -1345,7 +1400,7 @@
       "prueba": "tests/test_10_mejoras.py::test_etapas_en_paralelo",
       "resultado": "APROBADA",
       "obtenido": "paralela 200; Despacho con ambas abiertas 409 (Existen etapas anteriores sin completar), con una abierta 409, con ambas completas 200",
-      "duracion_s": 0.071,
+      "duracion_s": 0.097,
       "error": ""
     },
     {
@@ -1356,7 +1411,7 @@
       "prueba": "tests/test_10_mejoras.py::test_traspaso_parcial_de_unidades",
       "resultado": "APROBADA",
       "obtenido": "sin unidades 409 (La etapa anterior aún no entrega unidades); inicio 200 con 3 recibidas; 4 buenas 409 (Solo se han recibido 3 unidades de la etapa anterior); 3 buenas 201; completar antes 409; después 200",
-      "duracion_s": 0.075,
+      "duracion_s": 0.116,
       "error": ""
     },
     {
@@ -1367,7 +1422,7 @@
       "prueba": "tests/test_10_mejoras.py::test_forma_de_avance_validada",
       "resultado": "APROBADA",
       "obtenido": "ambas formas 422; etapa completada 409 (Una etapa completada no se modifica)",
-      "duracion_s": 0.022,
+      "duracion_s": 0.036,
       "error": ""
     },
     {
@@ -1378,7 +1433,7 @@
       "prueba": "tests/test_10_mejoras.py::test_rutas_modelo_desde_administracion",
       "resultado": "APROBADA",
       "obtenido": "coordinación 403; admin 201; SER-01 copió 3 etapas (paralelo: [False, True, False]); tras editar el tipo, SER-01 conserva 3 y el tipo inactivo no se ofrece",
-      "duracion_s": 0.041,
+      "duracion_s": 0.065,
       "error": ""
     },
     {
@@ -1389,7 +1444,7 @@
       "prueba": "tests/test_10_mejoras.py::test_importar_planilla_revisa_y_luego_importa",
       "resultado": "APROBADA",
       "obtenido": "revisión: 2 válidas, errores ['cantidad «diez» no es un número', 'fecha «31-02-2027» no reconocida (usa DD-MM-AAAA)']; con errores 422; corregida 200 → 2 órdenes (IMP-0001: 2 productos, 5 etapas, Ñ conservada); repetir → 'ya existe'; operación 403",
-      "duracion_s": 0.053,
+      "duracion_s": 0.07,
       "error": ""
     },
     {
@@ -1400,7 +1455,7 @@
       "prueba": "tests/test_10_mejoras.py::test_plantilla_de_importacion",
       "resultado": "APROBADA",
       "obtenido": "521 B con BOM; revisión: 2 órdenes, 0 errores",
-      "duracion_s": 0.008,
+      "duracion_s": 0.009,
       "error": ""
     },
     {
@@ -1411,7 +1466,7 @@
       "prueba": "tests/test_10_mejoras.py::test_avisos_por_perfil",
       "resultado": "APROBADA",
       "obtenido": "coordinación: detenida OT-2026-0103 (insumos: Falta tinta negra; se pidió reposición al proveedor); lmunoz: disponible «Paso 2» de AVI-01 al completarse la anterior; diseño sin detenciones",
-      "duracion_s": 0.081,
+      "duracion_s": 0.112,
       "error": ""
     },
     {
@@ -1422,7 +1477,7 @@
       "prueba": "tests/test_10_mejoras.py::test_indicadores_en_planilla",
       "resultado": "APROBADA",
       "obtenido": "200 text/csv, 96 filas; «Resumen;Entregas a tiempo;%;79,5» = vista 79.5 %; rango invertido 422; operación 403",
-      "duracion_s": 0.045,
+      "duracion_s": 0.07,
       "error": ""
     },
     {
@@ -1433,7 +1488,7 @@
       "prueba": "tests/test_10_mejoras.py::test_bloqueo_por_cuenta_y_equipo",
       "resultado": "APROBADA",
       "obtenido": "5 fallos 401; mismo equipo 429 (Retry-After 900 s); dueño desde su teléfono 200",
-      "duracion_s": 0.361,
+      "duracion_s": 0.463,
       "error": ""
     },
     {
@@ -1444,7 +1499,7 @@
       "prueba": "tests/test_10_mejoras.py::test_demora_progresiva_ante_ataque_distribuido",
       "resultado": "APROBADA",
       "obtenido": "10 fallos desde 10 IP: {401}; siguiente intento 429, Retry-After 15 s",
-      "duracion_s": 0.559,
+      "duracion_s": 0.722,
       "error": ""
     },
     {
@@ -1454,8 +1509,8 @@
       "esperado": "sw.js con la versión de la app, sin caché y con alcance \"/\"; manifiesto con íconos PNG 192/512 y enmascarable; la CSP permite el worker propio.",
       "prueba": "tests/test_10_mejoras.py::test_app_instalable",
       "resultado": "APROBADA",
-      "obtenido": "sw.js v1.6.0 (no-cache, alcance /); 5 íconos disponibles; CSP con worker-src 'self'",
-      "duracion_s": 0.022,
+      "obtenido": "sw.js v1.7.0 (no-cache, alcance /); 5 íconos disponibles; CSP con worker-src 'self'",
+      "duracion_s": 0.026,
       "error": ""
     },
     {
@@ -1466,7 +1521,7 @@
       "prueba": "tests/test_10_mejoras.py::test_nuevas_rutas_exigen_sesion[/api/avisos]",
       "resultado": "APROBADA",
       "obtenido": "/api/avisos sin sesión → 401",
-      "duracion_s": 0.002,
+      "duracion_s": 0.003,
       "error": ""
     },
     {
@@ -1488,7 +1543,7 @@
       "prueba": "tests/test_10_mejoras.py::test_nuevas_rutas_exigen_sesion[/api/ordenes/plantilla.csv]",
       "resultado": "APROBADA",
       "obtenido": "/api/ordenes/plantilla.csv sin sesión → 401",
-      "duracion_s": 0.002,
+      "duracion_s": 0.003,
       "error": ""
     },
     {
@@ -1510,7 +1565,7 @@
       "prueba": "tests/test_10_mejoras.py::test_comparar_piloto",
       "resultado": "APROBADA",
       "obtenido": "Entregas a tiempo → 82 % → 54,5 % → −27,5 ⚠️ empeora; Consultas a la encargada por día → 6 → 3 → −3 ✅ mejora",
-      "duracion_s": 0.398,
+      "duracion_s": 0.513,
       "error": ""
     },
     {
@@ -1521,7 +1576,7 @@
       "prueba": "tests/test_10_mejoras.py::test_ventas_materiales_antes_de_producir",
       "resultado": "APROBADA",
       "obtenido": "crear 201; con disponible 403 (Solo coordinación marca un material como disponible); agregar 201; marcar 403 (Tu perfil no tiene permiso para esta acción); quitar 204; coordinación marca 200",
-      "duracion_s": 0.054,
+      "duracion_s": 0.066,
       "error": ""
     },
     {
@@ -1532,7 +1587,7 @@
       "prueba": "tests/test_10_mejoras.py::test_materiales_con_produccion_iniciada",
       "resultado": "APROBADA",
       "obtenido": "ventas agrega 403; ventas quita 403; coord agrega Paso 1 409; coord agrega general 409; coord quita general 409; coord agrega Paso 2 201; coord quita Paso 2 204",
-      "duracion_s": 0.073,
+      "duracion_s": 0.097,
       "error": ""
     },
     {
@@ -1543,7 +1598,7 @@
       "prueba": "tests/test_10_mejoras.py::test_materiales_solo_por_funciones",
       "resultado": "APROBADA",
       "obtenido": "INSERT, UPDATE, DELETE directos sin privilegio; marcar_material con ventas: rechazado por la función",
-      "duracion_s": 0.002,
+      "duracion_s": 0.003,
       "error": ""
     },
     {
@@ -1554,7 +1609,7 @@
       "prueba": "tests/test_10_mejoras.py::test_acceso_rapido_solo_en_demostracion",
       "resultado": "APROBADA",
       "obtenido": "por defecto 404; activado: 12 cuentas, la primera de ventas; ingreso con «ventas» y la clave entregada 200",
-      "duracion_s": 0.057,
+      "duracion_s": 0.075,
       "error": ""
     },
     {
@@ -1565,7 +1620,7 @@
       "prueba": "tests/test_10_mejoras.py::test_commit_antes_de_responder",
       "resultado": "APROBADA",
       "obtenido": "50 usos de la conexión, todos con commit antes de responder; 5 ingresos seguidos de una consulta inmediata: 200",
-      "duracion_s": 0.293,
+      "duracion_s": 0.382,
       "error": ""
     },
     {
@@ -1576,7 +1631,7 @@
       "prueba": "tests/test_10_mejoras.py::test_tema_antes_de_pintar",
       "resultado": "APROBADA",
       "obtenido": "tema.js bloqueante antes de styles.css y en la caché sin conexión; CSP sin 'unsafe-inline'; elección en kotoduo-tema; 69 reglas por data-tema y ninguna por prefers-color-scheme",
-      "duracion_s": 0.018,
+      "duracion_s": 0.022,
       "error": ""
     },
     {
@@ -1587,7 +1642,7 @@
       "prueba": "tests/test_10_mejoras.py::test_reloj_en_todas_las_pantallas",
       "resultado": "APROBADA",
       "obtenido": "reloj en la barra y en la píldora pública, fuera de #vista y sin región viva; hora de Temuco en 24 h con un solo temporizador",
-      "duracion_s": 0.016,
+      "duracion_s": 0.021,
       "error": ""
     },
     {
@@ -1598,7 +1653,7 @@
       "prueba": "tests/test_10_mejoras.py::test_ingreso_se_despliega_con_iniciar_sesion",
       "resultado": "APROBADA",
       "obtenido": "«Iniciar sesión» con aria-expanded/aria-controls; diálogo «Ingreso al taller» (h2) con «Volver»; Esc, escenario inerte y foco de vuelta; sin animar con «reducir movimiento» o en pausa; Web Animations sin estilos en línea; QR pendiente la abre",
-      "duracion_s": 0.022,
+      "duracion_s": 0.031,
       "error": ""
     },
     {
@@ -1610,6 +1665,39 @@
       "resultado": "APROBADA",
       "obtenido": "lang=es; primer elemento: enlace «Saltar al contenido» → #vista; zonas de anuncio {'sin-red': 'status', 'toast': 'status', 'anuncio-error': 'alert'}; #/accesibilidad pública",
       "duracion_s": 0.004,
+      "error": ""
+    },
+    {
+      "id": "CP-ETA-01",
+      "titulo": "Lo que se ofrece en pantalla es lo que la base acepta, y con el mismo mensaje",
+      "datos": "todas las etapas de la demostración × todas las personas activas × cada cambio de estado (iniciar, reanudar, completar, detener), cada intento dentro de un punto de guardado que se deshace.",
+      "esperado": "la acción se ofrece sin impedimento ⇔ cambiar_estado_etapa() la acepta; con impedimento, el rechazo trae el mismo mensaje; sin permiso, la acción no se ofrece y se rechaza.",
+      "prueba": "tests/test_12_acciones_etapa.py::test_accion_ofrecida_si_y_solo_si_se_acepta",
+      "resultado": "APROBADA",
+      "obtenido": "11472 intentos sobre 239 etapas y 12 personas: 41 ofrecidas y aceptadas, 74 con impedimento y mismo mensaje, 0 diferencias",
+      "duracion_s": 4.613,
+      "error": ""
+    },
+    {
+      "id": "CP-ETA-02",
+      "titulo": "La etapa bloqueada por diseño llega con su bloqueo y la acción deshabilitada",
+      "datos": "detalle de OT-2026-0102 (diseño aún sin aprobar) visto por coordinación.",
+      "esperado": "la primera etapa disponible tiene bloqueo de causa \"diseno\", e «iniciar» se ofrece con ese mismo mensaje como impedimento.",
+      "prueba": "tests/test_12_acciones_etapa.py::test_etapa_bloqueada_llega_con_su_bloqueo",
+      "resultado": "APROBADA",
+      "obtenido": "«Imprimir papel de transferencia»: bloqueo diseno «El diseño de esta orden aún no está aprobado»; acciones [{'accion': 'iniciar', 'impedimento': 'El diseño de esta orden aún no está aprobado'}]",
+      "duracion_s": 0.027,
+      "error": ""
+    },
+    {
+      "id": "CP-ETA-03",
+      "titulo": "Quien no opera la etapa ve su estado, pero no acciones",
+      "datos": "detalle de OT-2026-0101 visto por ventas y por coordinación.",
+      "esperado": "ventas recibe cada etapa con acciones vacías; coordinación recibe al menos una acción en la etapa en proceso.",
+      "prueba": "tests/test_12_acciones_etapa.py::test_quien_no_opera_no_recibe_acciones",
+      "resultado": "APROBADA",
+      "obtenido": "ventas: 4 etapas sin acciones; coordinación en «Bordar prendas»: completar, registrar, detener",
+      "duracion_s": 0.036,
       "error": ""
     }
   ]

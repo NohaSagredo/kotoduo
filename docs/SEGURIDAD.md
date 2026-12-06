@@ -40,7 +40,7 @@ Controles implementados, la amenaza que mitigan y la prueba que los verifica. Re
 
 | Herramienta | Resultado | Evidencia |
 |---|---|---|
-| **OWASP ZAP** (escaneo pasivo `zap-baseline` sobre la versión 1.6.0) | 0 fallos, 65 controles aprobados, 3 avisos informativos: "comentario sospechoso" (falso positivo: la palabra española *todo* en "todo dato se inserta con textContent"), "contenido no almacenable en caché" (intencional: así cada teléfono recibe la versión nueva al actualizar) y "aplicación web moderna" (informativo). | `evidencia/seguridad/zap_baseline.json` |
+| **OWASP ZAP** (escaneo pasivo `zap-baseline` sobre la versión 1.7.0) | 0 fallos, 65 controles aprobados, 3 avisos informativos: "comentario sospechoso" (falso positivo: la palabra española *todo* en "todo dato se inserta con textContent"), "contenido no almacenable en caché" (intencional: así cada teléfono recibe la versión nueva al actualizar) y "aplicación web moderna" (informativo). | `evidencia/seguridad/zap_baseline.json` |
 | **curl contra Caddy** (perfil `https`, autoridad local, 03-dic-2026) | `https://127.0.0.1` y `https://localhost` responden con HTTP/2 y `strict-transport-security: max-age=31536000`; `http://` → 308 a https; cookie `HttpOnly; Secure; SameSite=Strict`; un ingreso con `X-Forwarded-For: 6.6.6.6` queda registrado con la IP real del cliente; el puerto 8000 solo en `127.0.0.1`. | `scripts/https_local.sh` (comprobación incluida) |
 | **pip-audit** (base de vulnerabilidades de PyPI/OSV) | Antes: Starlette 0.46.2 con 7 avisos publicados (AUD-07). Después de actualizar FastAPI a 0.165.1: 0 vulnerabilidades conocidas en las 29 dependencias. | `evidencia/seguridad/pip_audit.json` |
 
