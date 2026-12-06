@@ -2580,12 +2580,13 @@ body:has(#reloj-publico:not([hidden])) main { padding-top: 64px; }
 html[data-tema=oscuro] .chat-mensajes { background: #0b141a; }
 .globo { max-width: 86%; padding: 8px 10px 6px; border-radius: 10px; font-size: 14px; line-height: 1.4; box-shadow: 0 1px 1px rgba(0, 0, 0, .12); }
 .globo p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
-.globo time { display: block; text-align: right; font-size: 11px; color: #667781; margin-top: 2px; }
+.globo time { display: block; text-align: right; font-size: 11px; color: #4f5f68; margin-top: 2px; }
 .globo.de-kotoduo { justify-self: start; background: #fff; color: #111b21; border-top-left-radius: 2px; }
 .globo.de-persona { justify-self: end; background: #d9fdd3; color: #111b21; border-top-right-radius: 2px; }
 html[data-tema=oscuro] .globo.de-kotoduo { background: #202c33; color: #e9edef; }
 html[data-tema=oscuro] .globo.de-persona { background: #005c4b; color: #e9edef; }
 html[data-tema=oscuro] .globo time { color: #8696a0; }
+html[data-tema=oscuro] .globo.de-persona time { color: #cde3dc; }
 .globo-boton { width: 100%; margin-top: 8px; min-height: 40px; border: 0; border-top: 1px solid rgba(0, 0, 0, .1); border-radius: 0 0 8px 8px;
   background: transparent; box-shadow: none; color: #027eb5; font-weight: 600; justify-content: center; }
 html[data-tema=oscuro] .globo-boton { color: #53bdeb; border-top-color: rgba(255, 255, 255, .12); }

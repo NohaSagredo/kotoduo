@@ -37,7 +37,7 @@ VISTAS_ACC = {
     "diseno": ["#/diseno"],
     "ventas": ["#/tablero", "#/nueva"],
     "coordinacion": ["#/tablero", "#/indicadores", "#/orden/1", "#/orden/1/imprimir"],
-    "admin": ["#/admin"],
+    "admin": ["#/admin", "#/whatsapp-simulador"],
 }
 
 
@@ -338,6 +338,85 @@ with sync_playwright() as p:
         taller.dialogo(pg).get_by_role("button", name="Cerrar").click()
         expect(insignia).to_have_count(0)
         return f"campana con insignia {n}; incluye «{texto}»; al abrirlos la insignia desaparece"
+
+    def e2e31():
+        """Formulario progresivo: cada paso se valida, Enter avanza, Atrás conserva y el borrador se recupera."""
+        pg = pagina(True)
+        taller.entrar(pg, "ventas")
+        pg.goto(URL + "/#/nueva"); pg.wait_for_selector("#n-codigo")
+        expect(pg.locator(".progreso-texto")).to_have_text("Paso 1 de 5 · Trabajo")
+        taller.siguiente(pg)
+        expect(pg.locator(".seccion-form[data-paso='1'] .error-campo")).to_contain_text("código")
+        expect(pg.locator("#n-codigo")).to_be_focused()
+        pg.fill("#n-codigo", "ot-2026-0201"); pg.fill("#n-desc", "Gorros bordados")
+        pg.locator("#n-codigo").press("Enter")                           # Enter avanza en vez de enviar
+        expect(pg.locator(".seccion-form[data-paso='2'] h2")).to_be_focused()
+        pg.locator(".linea-form input").nth(0).fill("Gorro")
+        pg.get_by_role("button", name="Atrás").click()
+        expect(pg.locator("#n-desc")).to_have_value("Gorros bordados")   # Atrás conserva lo escrito
+        pg.wait_for_timeout(600)
+        pg.reload(); pg.wait_for_selector("#n-codigo")
+        pg.get_by_role("button", name="Continuar").click()               # el borrador se recupera
+        expect(pg.locator(".linea-form input").nth(0)).to_have_value("Gorro")
+        expect(pg.locator(".progreso-texto")).to_have_text("Paso 1 de 5 · Trabajo")  # vuelve donde quedó
+        anchos = []
+        for _ in range(4):
+            taller.siguiente(pg)
+            anchos.append(pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"))
+        expect(pg.locator(".revision")).to_contain_text("Gorro")
+        pg.get_by_role("button", name="Registrar orden").click()
+        expect(pg.locator("h1")).to_have_text("OT-2026-0201")
+        assert max(anchos) <= 0, f"desborde horizontal en algún paso: {anchos}"
+        quedan = pg.evaluate("Object.keys(localStorage).filter(k => k.startsWith('kotoduo-borrador-orden-')).length")
+        assert quedan == 0, "el borrador quedó guardado después de registrar"
+        return "paso 1 sin código: error y foco en el campo; Enter avanzó; Atrás conservó; borrador recuperado tras recargar; registrada sin desbordes; borrador borrado"
+
+    def e2e32():
+        """Incidencia por WhatsApp (simulador): aviso con quién, producto y hora; el botón pide el comentario."""
+        pc = pagina(False)
+        taller.entrar(pc, "coordinacion")
+        pc.locator("#btn-avisos").click()
+        pc.fill("#wsp-telefono", "+56 9 1111 0001"); pc.check("#wsp-acepto")
+        pc.get_by_role("button", name="Recibir avisos por WhatsApp").click()
+        expect(pc.locator(".ajustes-whatsapp")).to_contain_text("+56911110001")
+        pc.keyboard.press("Escape")
+        po = pagina(True)
+        taller.entrar(po, "dlagos")
+        tarjeta = po.locator("article.trabajo", has_text="Imprimir en gran formato")
+        tarjeta.get_by_role("button", name="Reanudar etapa").click()
+        expect(taller.aviso(po)).to_have_text("Etapa reanudada")
+        tarjeta.get_by_role("button", name="Reportar problema").click()
+        po.select_option("#dlg-cat", "maquina"); po.fill("#dlg-texto", "El plotter no toma la lona")
+        taller.dialogo(po).get_by_role("button", name="Detener").click()
+        expect(taller.aviso(po)).to_contain_text("Etapa detenida")
+        pa = pagina(False)
+        taller.entrar(pa, "admin")
+        chat = pa.locator(".chat", has_text="+56911110001")
+        for _ in range(20):                                              # el despachador envía cada 5 s
+            pa.goto(URL + "/#/whatsapp-simulador"); pa.wait_for_selector("#vista h1")
+            if chat.count() and "El plotter no toma la lona" in chat.inner_text():
+                break
+            pa.wait_for_timeout(1000)
+        mensaje = chat.locator(".globo.de-kotoduo").last
+        expect(mensaje).to_contain_text("Reportó: Diego Lagos, a las")
+        expect(mensaje).to_contain_text("Producto:")
+        texto = mensaje.locator("p").inner_text()
+        mensaje.get_by_role("button", name="Marcar resuelta").click()
+        expect(chat.locator(".globo.de-kotoduo").last).to_contain_text("Escribe en un mensaje cómo se resolvió")
+        chat.locator("input").fill("Se cambió el rodillo de arrastre")
+        chat.get_by_role("button", name="Enviar").click()
+        expect(pa.locator(".chat", has_text="+56911110001").locator(".globo.de-kotoduo").last).to_contain_text("quedó resuelta")
+        po.reload()
+        tarjeta = po.locator("article.trabajo", has_text="Imprimir en gran formato")
+        expect(tarjeta.locator(".resolucion")).to_contain_text("Se cambió el rodillo de arrastre")
+        tarjeta.locator("a.enlace-notas", has_text="incidencia").click()
+        expect(po.locator("#tab-incidencias")).to_have_attribute("aria-selected", "true")
+        expect(po.locator("#panel-incidencias")).to_contain_text("El plotter no toma la lona")
+        expect(po.locator("#panel-incidencias")).to_contain_text("Resuelta por")
+        pc.reload(); pc.locator("#btn-avisos").click()
+        expect(taller.dialogo(pc).locator(".lista-avisos li.aviso-detenida", has_text="plotter")).to_have_count(0)
+        taller.dialogo(pc).get_by_role("button", name="Cerrar").click()
+        return f"aviso «{texto[:90]}…»; el botón pidió el comentario; la respuesta la resolvió; dlagos ve el comentario; fuera de la campana"
 
     def e2e20():
         pg = pagina(False)
@@ -722,6 +801,7 @@ with sync_playwright() as p:
     paso("CP-E2E-04", "Etapa bloqueada por diseño pendiente", "Botón Iniciar deshabilitado", e2e04)
     paso("CP-E2E-05", "Diseño aprueba, se recibe el material y producción se desbloquea", "El operario puede iniciar", e2e05)
     paso("CP-E2E-06", "Ventas registra una orden con el formulario", "Orden con ruta de 4 etapas", e2e06)
+    paso("CP-E2E-31", "Nueva orden paso a paso, con borrador", "Cada paso se valida; Enter avanza; el borrador se recupera", e2e31)
     paso("CP-E2E-07", "Coordinación filtra detenidas y ve el historial", "1 orden; motivo en historial", e2e07)
     paso("CP-E2E-08", "Navegación a sección no permitida", "Mensaje de permiso", e2e08)
     paso("CP-E2E-09", "Cada indicador del tablero filtra lo que cuenta", "N.º del indicador = filas mostradas", e2e09)
@@ -731,6 +811,7 @@ with sync_playwright() as p:
     paso("CP-E2E-17", "El QR de la hoja lleva a la orden, aun sin sesión abierta", "Tras ingresar se abre la orden escaneada", e2e17)
     paso("CP-E2E-18", "Hoja de trabajo imprimible con código QR", "QR cargado; al imprimir solo queda la hoja", e2e18)
     paso("CP-E2E-19", "Avisos de coordinación", "Campana con insignia; detenciones con su causa", e2e19)
+    paso("CP-E2E-32", "Incidencia avisada por WhatsApp y resuelta con un comentario", "Aviso con quién, producto y hora; el botón pide el comentario y la respuesta la resuelve", e2e32)
     paso("CP-E2E-20", "Ventas importa órdenes desde la planilla", "Revisión previa sin errores; órdenes en el tablero", e2e20)
     paso("CP-E2E-21", "Administración crea un tipo de trabajo con etapa en paralelo", "Tipo creado con su ruta modelo", e2e21)
     paso("CP-E2E-22", "Coordinación pone una etapa en paralelo", "Dos etapas disponibles a la vez", e2e22)

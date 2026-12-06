@@ -2007,7 +2007,11 @@ async function vistaNuevaOrden() {
     secciones[n].scrollIntoView({ block: 'nearest' });
     if (progreso.getBoundingClientRect().top < 0) progreso.scrollIntoView({ block: 'start' });
     anuncio.textContent = `Paso ${n + 1} de ${PASOS_ORDEN.length}: ${PASOS_ORDEN[n]}`;
-    mover(secciones[n], { opacity: [0, 1], x: [dir * 24, 0] }, { duration: 0.18, ease: 'easeOut' });
+    // Mientras desliza, el paso no debe asomar por el borde (en el teléfono abría un desplazamiento horizontal).
+    const caja = secciones[n].parentElement;
+    caja.style.overflowX = 'clip';
+    mover(secciones[n], { opacity: [0, 1], x: [dir * 24, 0] }, { duration: 0.18, ease: 'easeOut' })
+      .then(() => { caja.style.overflowX = ''; });
   }
   function pintarPasos() {
     const ok = completos();
