@@ -67,9 +67,10 @@ def entrar(pg, usuario: str, *, ruta: str = "#/acceso", clave: str = PW) -> None
     """Entra como `usuario` desde un documento nuevo y sin sesión previa, y espera la barra de la app.
     `ruta` es la pantalla de llegada (p. ej. la orden de un QR): la app vuelve a ella tras ingresar."""
     pg.context.clear_cookies()
-    # Documento nuevo: nada de la sesión anterior queda en memoria. Se pasa por /api/salud y no por
-    # about:blank, que Firefox interrumpe en pestañas recién abiertas o tras emulate_media.
-    pg.goto(f"{URL}/api/salud")
+    # Documento nuevo: nada de la sesión anterior queda en memoria. Firefox interrumpe about:blank en
+    # pestañas recién abiertas o tras emulate_media, así que pasa por /api/salud; WebKit no puede pasar
+    # por ahí, porque su visor de JSON usa estilos en línea y la CSP de la API los rechaza.
+    pg.goto(f"{URL}/api/salud" if pg.context.browser.browser_type.name == "firefox" else "about:blank")
     pg.goto(f"{URL}/{ruta}")
     abrir_ingreso(pg)
     pg.fill("#usuario", usuario)
