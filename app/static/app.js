@@ -1167,6 +1167,8 @@ function desplegarIngreso({ seccion, escena, cinta, kCaja, marca, capa, lamina, 
     estado(true); seccion.classList.remove('desplegando');
     limpiar(todo());
     animando = false;
+    // Si el temporizador llegó tarde (equipo lento), el foco igual termina en «Usuario».
+    if (!tarjeta.contains(document.activeElement)) usuario.focus({ preventScroll: true });
   }
 
   async function cerrar() {
