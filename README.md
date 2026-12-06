@@ -8,13 +8,13 @@ Aplicación web adaptable a teléfonos para que cada trabajador de Kotoduo sepa 
 
 | Perfil | Puede |
 |---|---|
-| **Ventas** | Registrar órdenes (normales o urgentes) con productos, especificaciones y materiales necesarios (sin contactos ni montos); elegir el tipo de trabajo que carga la ruta; registrar versiones de diseño **con su imagen o PDF**; corregir productos mientras no comience la producción; registrar la **entrega**; **importar** los trabajos vigentes desde la planilla Excel (CSV) con revisión fila por fila. |
+| **Ventas** | Registrar órdenes **paso a paso** (normales o urgentes, con borrador si se interrumpe) con productos, especificaciones y materiales necesarios (sin contactos ni montos); elegir el tipo de trabajo que carga la ruta; registrar versiones de diseño **con su imagen o PDF**; corregir productos mientras no comience la producción; registrar la **entrega**; **importar** los trabajos vigentes desde la planilla Excel (CSV) con revisión fila por fila. |
 | **Diseño** | Revisar la bandeja de diseños **viendo la imagen** y aprobar o pedir corrección con observaciones. Sin aprobación, producción queda bloqueada. |
-| **Coordinación** | Ver el tablero (en proceso, detenidas con su causa y hace cuánto, atrasadas, urgentes, listas para entregar), ajustar y **reordenar** rutas, asignar responsables, marcar **materiales** disponibles, operar cualquier etapa, **entregar o anular** órdenes; poner etapas **en paralelo** o con **traspaso parcial** de unidades; imprimir la **hoja de trabajo con código QR**. Revisar los **indicadores** del taller y descargarlos para Excel. |
-| **Operación** | Ver "Mi trabajo" con la **imagen del diseño** que debe producir: iniciar, detener con tipo de impedimento y motivo, reanudar y completar etapas; registrar unidades buenas y merma; **tomar** trabajo sin responsable de su área; al terminar ve la actividad y el área siguientes. Recibe **avisos** cuando una etapa suya queda disponible. |
+| **Coordinación** | Ver el tablero (en proceso, detenidas con su causa y hace cuánto, atrasadas, urgentes, listas para entregar), ajustar y **reordenar** rutas, asignar responsables, marcar **materiales** disponibles, operar cualquier etapa, **entregar o anular** órdenes; poner etapas **en paralelo** o con **traspaso parcial** de unidades; imprimir la **hoja de trabajo con código QR**; marcar **resueltas las incidencias** con un comentario, en la app o desde **WhatsApp**. Revisar los **indicadores** del taller y descargarlos para Excel. |
+| **Operación** | Ver "Mi trabajo" con la **imagen del diseño** que debe producir: iniciar, detener con tipo de impedimento y motivo, reanudar y completar etapas; registrar unidades buenas y merma; **tomar** trabajo sin responsable de su área; al terminar ve la actividad y el área siguientes. Recibe **avisos** cuando una etapa suya queda disponible y ve en su tarjeta cómo se resolvió el problema que reportó. |
 | **Administración** | Crear y desactivar cuentas, cambiar perfiles, gestionar áreas, definir los **tipos de trabajo y sus rutas modelo**, revisar la bitácora de auditoría, ver los indicadores y **exportar los datos personales** de una persona cuando los pida. |
 
-Todos los perfiles consultan el estado de cualquier orden y su historial (quién, cuándo y por qué), dejan **notas** en la orden para avisarse entre áreas y reciben **avisos** de lo que les toca (en la campana y, con HTTPS, como notificación del teléfono). La app se **instala** en el teléfono y abre aunque se corte la red, avisando que lo que se ve puede no estar al día.
+Todos los perfiles consultan el estado de cualquier orden y su historial (quién, cuándo y por qué), dejan **notas** en la orden para avisarse entre áreas y reciben **avisos** de lo que les toca (en la campana, con HTTPS como notificación del teléfono y, si lo aceptan, **por WhatsApp**). La app se **instala** en el teléfono y abre aunque se corte la red, avisando que lo que se ve puede no estar al día.
 
 **Indicadores del taller:** cumplimiento de entregas, días del ingreso a la entrega, merma por área, causas de detención y dónde se demora el trabajo (espera, trabajo y detención por área), calculados con lo que ya se registra al trabajar. Cada gráfico trae su tabla de datos.
 
@@ -77,9 +77,9 @@ En producción no se carga la demostración: `python -m app.cli crear-admin --id
 ## Pruebas
 
 ```bash
-uv run pytest                                  # 146 casos: funcionales, borde, seguridad, BD, concurrencia, carga, indicadores, privacidad y v1.2
+uv run pytest                                  # 163 casos: funcionales, borde, seguridad, BD, concurrencia, carga, indicadores, privacidad, WhatsApp…
 uv run python scripts/generar_registro.py      # actualiza docs/REGISTRO_PRUEBAS.md
-uv run --script scripts/prueba_e2e.py          # 29 pasos con navegador real (3 de accesibilidad WCAG 2.2 AA) (requiere el servidor local; NAVEGADOR=firefox|webkit)
+uv run --script scripts/prueba_e2e.py          # 36 pasos con navegador real (4 de accesibilidad WCAG 2.2 AA) (requiere el servidor local; NAVEGADOR=firefox|webkit)
 uvx pip-audit -r requirements.txt              # vulnerabilidades conocidas en las dependencias
 ```
 
@@ -127,7 +127,7 @@ evidencia/           resultados.json y e2e.json de la última ejecución; seguri
 - [Manual de usuario](docs/MANUAL_USUARIO.md) (uso de la aplicación por perfil)
 - [Manual de uso del sistema](docs/MANUAL_USO.md) (puesta en marcha, operación diaria, respaldos y problemas)
 - [Implementación y configuración del entorno](docs/IMPLEMENTACION.md)
-- [Modelo de datos](docs/MODELO_DATOS.md)
+- [Modelo de datos](docs/MODELO_DATOS.md) · [Glosario](GLOSSARY.md) · Decisiones: [ADR 0001](docs/adr/0001-reglas-en-postgresql.md), [ADR 0002](docs/adr/0002-avisos-whatsapp.md)
 - [Seguridad](docs/SEGURIDAD.md)
 - [Plan de pruebas](docs/PLAN_PRUEBAS.md) · [Registro de ejecución](docs/REGISTRO_PRUEBAS.md)
 - [Resultados, discrepancias y recomendaciones](docs/RESULTADOS_Y_RECOMENDACIONES.md)

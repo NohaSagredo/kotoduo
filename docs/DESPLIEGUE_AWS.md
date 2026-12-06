@@ -61,6 +61,7 @@ deploy/aws/desplegar.sh demo                               # opcional: base de d
 | Respaldo inmediato / probar restauración | `deploy/aws/desplegar.sh respaldo` · `verificar` |
 | Ahorrar costos fuera de uso | `deploy/aws/desplegar.sh detener` · `iniciar` |
 | Acceso rápido para una presentación | `deploy/aws/desplegar.sh acceso-rapido 1` y **después** `acceso-rapido 0` |
+| Activar WhatsApp real (Meta) | Guardar `TOKEN=`, `PHONE_NUMBER_ID=` y `APP_SECRET=` en `~/.config/kotoduo-aws/whatsapp` (permisos 600) y ejecutar `deploy/aws/desplegar.sh whatsapp`: los sube a SSM como SecureString, genera el token de verificación y reinicia la API. Luego, en Meta, configurar el webhook `https://SITIO/api/whatsapp/webhook` con ese token y suscribir `messages`. Sin estos datos, la API usa el simulador |
 | Dejar la demostración como recién instalada (antes de presentar) | `deploy/aws/desplegar.sh demo-restablecer BORRAR-TODO`: respalda en S3, **borra todos los datos** y recarga la demostración. Nunca con datos reales |
 | Actualización automática | `deploy/aws/desplegar.sh auto 1` / `auto 0` · forzarla ya: `actualizar-ahora` |
 | Eliminar todo | `deploy/aws/desplegar.sh borrar` (la base deja una copia final; el bucket de respaldos se conserva) |
@@ -108,7 +109,8 @@ git push origin v1.3.0      # esa noche el servidor la instala, si CI está en v
 
 Los datos quedan en la región `us-east-1` (Estados Unidos): es una transferencia internacional.
 AWS actúa como encargado del tratamiento bajo su acuerdo de tratamiento de datos; el aviso de
-privacidad de la app lo informa.
+privacidad de la app lo informa. Con WhatsApp activado, Meta también actúa como encargado: recibe solo el
+número de quien aceptó y el texto del aviso.
 
 ## Costos de referencia
 

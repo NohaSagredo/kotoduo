@@ -138,6 +138,10 @@ Opciones: `--reiniciar` (borra la base local y la recrea, útil antes de una dem
 | `LOGIN_MAX_FALLOS` | `5` | Intentos fallidos por usuario antes del bloqueo. |
 | `LOGIN_MAX_FALLOS_IP` | `30` | Intentos fallidos por IP antes del bloqueo. |
 | `LOGIN_VENTANA_MIN` | `15` | Ventana y duración del bloqueo, en minutos. |
+| `WHATSAPP_PROVEEDOR` | `apagado` | Avisos por WhatsApp: `apagado`, `simulado` (se ven en `#/whatsapp-simulador`; `servidor_local.py` lo usa por defecto) o `meta` (Cloud API de Meta). |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN` | — | Datos de la app de Meta. Con `meta` son obligatorios: sin ellos la API no arranca. Nunca en el repositorio. |
+| `WHATSAPP_API_VERSION` | `v26.0` | Versión de la Graph API. |
+| `KOTODUO_DESPACHADOR` | `1` | `0` apaga el envío en segundo plano (las pruebas lo llaman a mano). |
 
 ## 6. Migraciones
 
@@ -152,6 +156,9 @@ Opciones: `--reiniciar` (borra la base local y la recrea, útil antes de una dem
 | `007_operacion_completa.sql` | Archivos de diseño (imagen/PDF con SHA-256), prioridad, entrega y anulación, notas, materiales que bloquean el inicio, categoría de la detención, productos congelados al iniciar. |
 | `008_mejoras_taller.sql` | Copia reducida de las imágenes para el taller; rutas modelo editables (permisos de administración); etapas en paralelo y traspaso parcial (funciones `motivo_espera`, `unidades_recibidas`, `inicio_grupo`), con las reglas en `cambiar_estado_etapa` y `registrar_produccion`. |
 | `009_permisos_materiales.sql` | Materiales solo mediante funciones (`agregar_material`, `marcar_material`, `quitar_material`): marcar disponible, solo coordinación y administración; ventas, solo antes de que empiece la producción; nadie cambia los de una etapa iniciada. |
+| `010_capacidades.sql` | Permisos por perfil en las tablas `capacidades` y `capacidades_rol`, con `tiene_capacidad()` (ADR 0001). |
+| `011_acciones_etapa.sql` | Qué se puede hacer con cada etapa lo decide la base: `impedimento_etapa`, `etapa_disponible`, `bloqueo_etapa` y `acciones_etapa`. |
+| `012_notificaciones.sql` | Incidencias (una por detención, resueltas con comentario), teléfono y consentimiento de WhatsApp, bandeja de salida `notificaciones` con sus triggers y las funciones del botón «Marcar resuelta» (ADR 0002). |
 
 Regla del equipo: una migración aplicada **no se edita**; los cambios van en una migración nueva.
 
