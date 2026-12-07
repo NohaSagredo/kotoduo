@@ -32,6 +32,10 @@ CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; "
        "style-src 'self' 'sha256-yhlpZVZMy2vXExwTGihUWVSrOxyhMuvj+Ygg7pyBWek='; img-src 'self' data:; "
        "connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; "
        "form-action 'self'; object-src 'none'")
+# Los SVG de la marca traen su propio <style> (degradados del logo). Con la política de la app, WebKit los
+# dibujaba sin estilo y lo anotaba como error en la página: un SVG lleva una política propia, que permite
+# sus estilos internos y nada más (ni scripts ni recursos externos).
+CSP_SVG = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'"
 
 
 class LimiteCuerpo:
@@ -126,7 +130,8 @@ def crear_app(config: Config | None = None) -> FastAPI:
         respuesta = await call_next(request)
         h = respuesta.headers
         if not request.url.path.startswith("/api/docs"):
-            h.setdefault("Content-Security-Policy", CSP)  # un archivo de diseño trae su propia política
+            h.setdefault("Content-Security-Policy",  # un archivo de diseño trae su propia política
+                         CSP_SVG if request.url.path.endswith(".svg") else CSP)
         h["X-Content-Type-Options"] = "nosniff"
         h["X-Frame-Options"] = "DENY"
         h["Referrer-Policy"] = "no-referrer"

@@ -25,10 +25,13 @@ El proyecto usa versiones semánticas `MAYOR.MENOR.PARCHE`:
 ### Corregido (antes de publicar)
 - El despachador y el webhook consultaban la base dentro del bucle de eventos: si el pool estaba ocupado, la API entera dejaba de responder hasta 30 s. Ahora esas consultas corren en un hilo.
 - En Safari, el primer clic en «Siguiente» después de escribir en un campo no avanzaba: el botón se redibujaba entre que se presionaba y se soltaba. Ahora solo cambia cuando cambia su texto.
+- Al presionar «Siguiente» dos veces seguidas, el paso se salía 10 px de la pantalla mientras deslizaba.
+- Los SVG de la marca recibían la política de seguridad de la página, que bloqueaba su propio `<style>`: en Safari el logo podía verse sin sus degradados. Ahora llevan una política propia (sus estilos internos, nada más).
 
 ### Pruebas
 - **CP-WSP-01** a **CP-WSP-09**: aviso con quién, producto y hora; consentimiento; firma del webhook; botón → comentario → resuelta; cancelar, pendiente vencido y otro número; vistas; reintentos; demás eventos una sola vez; permisos y reanudación.
 - **CP-E2E-31** (formulario paso a paso con borrador) y **CP-E2E-32** (incidencia por WhatsApp en el simulador). CP-ACC-01 revisa también el simulador.
+- La E2E cierra las pestañas de cada caso al terminar: WebKit baja de más de 40 minutos a unos 5 en local. WebKit de Playwright en Linux a veces pierde la pestaña del caso siguiente (también con la 1.7.0); solo ante ese error el caso se repite, hasta dos veces, y la evidencia anota los intentos.
 
 ## 1.7.0 · 2026-12-06
 

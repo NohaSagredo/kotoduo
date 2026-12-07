@@ -41,23 +41,46 @@ VISTAS_ACC = {
 }
 
 
+# WebKit de Playwright en Linux a veces pierde la pestaña de un caso al cerrarse las del caso anterior
+# (pasa igual con la 1.7.0; no ocurre en Chromium ni en Firefox). Ese error, y solo ese, repite el caso
+# —hasta dos veces— y la evidencia anota cuántos intentos tomó.
+PESTANA_PERDIDA = "Target page, context or browser has been closed"
+
+
+def cerrar_pestanas():
+    # Ningún caso usa las pestañas de otro: se cierran al terminar. Abiertas, cada una seguía consultando
+    # avisos y animando, y WebKit se hacía cada vez más lento hasta agotar el equipo del CI.
+    abiertas = paginas[:]
+    paginas.clear()
+    for pg in abiertas:
+        try:
+            pg.context.close()
+        except Exception:  # noqa: BLE001  (ya cerrada por el propio caso)
+            pass
+
+
 def paso(id_, descripcion, esperado, fn):
     t = time.perf_counter()
-    try:
-        obtenido = fn()
-        resultado = "APROBADA"
-    except Exception as e:  # noqa: BLE001
-        obtenido, resultado = (str(e) or repr(e)).splitlines()[0], "FALLIDA"
-        # Captura de la última pantalla abierta, para diagnosticar sin repetir la prueba.
-        if paginas:
-            FALLAS.mkdir(parents=True, exist_ok=True)
-            try:
-                paginas[-1].screenshot(path=FALLAS / f"{NAVEGADOR}-{id_}.png", full_page=True)
-            except Exception:  # noqa: BLE001
-                pass
+    for intento in (1, 2, 3):
+        try:
+            obtenido = fn()
+            resultado = "APROBADA"
+        except Exception as e:  # noqa: BLE001
+            obtenido, resultado = (str(e) or repr(e)).splitlines()[0], "FALLIDA"
+            # Captura de la última pantalla abierta, para diagnosticar sin repetir la prueba.
+            if paginas:
+                FALLAS.mkdir(parents=True, exist_ok=True)
+                try:
+                    paginas[-1].screenshot(path=FALLAS / f"{NAVEGADOR}-{id_}.png", full_page=True)
+                except Exception:  # noqa: BLE001
+                    pass
+        cerrar_pestanas()
+        if resultado == "APROBADA" or PESTANA_PERDIDA not in obtenido or intento == 3:
+            break
+        print(f"   ↻ {id_}: el navegador perdió la pestaña; se repite el caso")
     pasos.append({"id": id_, "descripcion": descripcion, "esperado": esperado, "obtenido": obtenido,
-                  "resultado": resultado, "duracion_s": round(time.perf_counter() - t, 2)})
-    print("✔" if resultado == "APROBADA" else "✘", id_, descripcion, "→", obtenido)
+                  "resultado": resultado, "duracion_s": round(time.perf_counter() - t, 2), "intentos": intento})
+    print("✔" if resultado == "APROBADA" else "✘", id_, descripcion, "→", obtenido + (f" ({intento} intentos)" if intento > 1 else ""))
 
 
 with sync_playwright() as p:
@@ -66,9 +89,11 @@ with sync_playwright() as p:
     def pagina(movil=True):
         pg = taller.pagina(nav, movil, errores=errores_js)
         paginas.append(pg)
+        pg.on("crash", lambda: print("   ⚠ la pestaña se cayó:", pg.url))
         # Un bloqueo de la política de seguridad (CSP) también cuenta como error de la interfaz.
         pg.on("console", lambda m: m.type == "error" and "Content Security Policy" in m.text
-              and errores_js.append(f"{m.text} [{pg.url.removeprefix(URL)}]"))
+              and errores_js.append(f"{m.text} [{pg.url.removeprefix(URL)}; origen: "
+                                    f"{m.location.get('url', '').removeprefix(URL)}:{m.location.get('lineNumber')}]"))
         return pg
 
     def e2e01():
@@ -363,11 +388,17 @@ with sync_playwright() as p:
         anchos = []
         for _ in range(4):
             taller.siguiente(pg)
-            anchos.append(pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth"))
+            anchos.append(pg.evaluate("""() => {
+              const d = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+              if (d <= 0) return d;
+              const fuera = [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > document.documentElement.clientWidth + 0.5)
+                .slice(0, 4).map(e => e.tagName.toLowerCase() + '.' + [...e.classList].join('.') + '→' + Math.round(e.getBoundingClientRect().right));
+              return d + ' (' + fuera.join(', ') + ')';
+            }"""))
         expect(pg.locator(".revision")).to_contain_text("Gorro")
         pg.get_by_role("button", name="Registrar orden").click()
         expect(pg.locator("h1")).to_have_text("OT-2026-0201")
-        assert max(anchos) <= 0, f"desborde horizontal en algún paso: {anchos}"
+        assert all(a == 0 for a in anchos), f"desborde horizontal en algún paso: {anchos}"
         quedan = pg.evaluate("Object.keys(localStorage).filter(k => k.startsWith('kotoduo-borrador-orden-')).length")
         assert quedan == 0, "el borrador quedó guardado después de registrar"
         return "paso 1 sin código: error y foco en el campo; Enter avanzó; Atrás conservó; borrador recuperado tras recargar; registrada sin desbordes; borrador borrado"
