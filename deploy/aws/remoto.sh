@@ -5,6 +5,7 @@
 #   remoto.sh demo            # carga la demostración y el historial sintético (solo base vacía)
 #   remoto.sh demo-restablecer BORRAR-TODO  # presentaciones: respaldo a S3, borra TODOS los datos y recarga la demostración
 #   remoto.sh acceso-rapido 1 # 1 = tarjetas de demostración en el ingreso; 0 = apagado
+#   remoto.sh whatsapp        # vuelve a leer de SSM los datos de WhatsApp (Meta) y reinicia la API
 #   remoto.sh respaldo        # pg_dump comprobado y copia a S3
 #   remoto.sh verificar       # restaura el último respaldo de S3 en una base temporal y cuenta órdenes
 #   remoto.sh estado          # contenedores, salud y últimas líneas del registro
@@ -32,6 +33,8 @@ token=$(curl -fsS -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-m
 export AWS_DEFAULT_REGION=$(curl -fsS -H "X-aws-ec2-metadata-token: $token" http://169.254.169.254/latest/meta-data/placement/region)
 
 parametro() { aws ssm get-parameter --name "$1" --with-decryption --query Parameter.Value --output text; }
+# Los datos de WhatsApp son opcionales: sin ellos, los avisos se ven solo en el simulador de la app.
+opcional() { aws ssm get-parameter --name "$1" --with-decryption --query Parameter.Value --output text 2>/dev/null || true; }
 
 escribir_env() {
     local acceso
@@ -44,6 +47,11 @@ APP_DB_PASSWORD=$(parametro /kotoduo/bd/app)
 SITIO=$(parametro /kotoduo/sitio)
 BUCKET_RESPALDOS=$(parametro /kotoduo/respaldos/bucket)
 KOTODUO_ACCESO_RAPIDO=${acceso:-0}
+WHATSAPP_PROVEEDOR=$(opcional /kotoduo/whatsapp/proveedor | grep -x meta || echo simulado)
+WHATSAPP_TOKEN=$(opcional /kotoduo/whatsapp/token)
+WHATSAPP_PHONE_NUMBER_ID=$(opcional /kotoduo/whatsapp/phone_id)
+WHATSAPP_APP_SECRET=$(opcional /kotoduo/whatsapp/app_secret)
+WHATSAPP_VERIFY_TOKEN=$(opcional /kotoduo/whatsapp/verify_token)
 EOF
 }
 
@@ -184,6 +192,12 @@ case "${1:-}" in
         "${COMPOSE[@]}" up -d api
         salud > /dev/null
         echo "$(ahora) acceso rápido = $valor"
+        ;;
+    whatsapp)
+        escribir_env
+        "${COMPOSE[@]}" up -d api
+        salud > /dev/null
+        echo "$(ahora) WhatsApp = $(grep '^WHATSAPP_PROVEEDOR=' .env | cut -d= -f2)"
         ;;
     respaldo)
         set -a; . ./.env; set +a

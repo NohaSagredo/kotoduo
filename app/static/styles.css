@@ -2519,3 +2519,78 @@ body:has(#reloj-publico:not([hidden])) main { padding-top: 64px; }
   .barra .marca-logo { height: 28px; }
 }
 @media print { .reloj-barra, .reloj-publico { display: none !important; } }
+
+/* ---------- nueva orden: formulario progresivo (un paso por pantalla) */
+.progreso-form { display: grid; gap: 8px; }
+.progreso-texto { font-family: var(--mono); font-size: 12.5px; font-weight: 600; letter-spacing: .02em; color: var(--texto-2); }
+.progreso-barra { display: block; height: 6px; border-radius: 99px; background: var(--superficie-3); overflow: hidden; }
+.progreso-barra > span { display: block; height: 100%; width: 100%; border-radius: inherit; background: var(--marca);
+  transform-origin: left; transform: scaleX(var(--avance, .2)); transition: transform .3s var(--suave); }
+.progresivo .seccion-titulo h2:focus { outline: none; }
+.progresivo .seccion-titulo h2:focus-visible { outline: 2px solid var(--foco, var(--marca)); outline-offset: 3px; border-radius: 4px; }
+.form-acciones { display: flex; gap: 10px; justify-content: flex-end; align-items: center; }
+.form-acciones .siguiente { min-width: 148px; }
+.form-acciones button.grande { width: auto; min-width: 220px; }
+.paso-nav[aria-current=step] { color: var(--texto); background: var(--superficie-3); border-radius: var(--radio-md); }
+.paso-nav[aria-current=step] .paso-num { background: var(--marca); color: var(--sobre-marca); }
+.borrador { align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-left: 3px solid var(--acento); }
+.borrador p { margin: 0; }
+.revision-bloque { display: grid; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--linea); }
+.revision-bloque:last-child { border-bottom: 0; padding-bottom: 0; }
+.revision-bloque h3 { margin: 0; font-size: 15px; }
+.revision-bloque dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; font-size: 14px; }
+.revision-bloque dt { color: var(--texto-2); }
+.revision-bloque dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 1100px) {
+  .progresivo .resumen { display: none; }
+}
+@media (max-width: 860px) {
+  /* En el teléfono los botones del paso quedan al alcance del pulgar, sobre la barra de navegación. */
+  .form-acciones { position: sticky; bottom: calc(78px + env(safe-area-inset-bottom)); z-index: 5; padding: 10px; margin: 0 -4px;
+    border-radius: 16px; background: color-mix(in srgb, var(--superficie) 92%, transparent); backdrop-filter: blur(8px);
+    box-shadow: 0 6px 20px -10px rgba(17, 21, 40, .35); }
+  .form-acciones > button { flex: 1; min-width: 0; }
+  .form-acciones button.grande { min-width: 0; }
+}
+
+/* ---------- incidencias (1.8): cómo se resolvió cada problema reportado */
+.stack-mini { display: grid; gap: 6px; min-width: 0; }
+.resolucion { display: flex; gap: 8px; align-items: flex-start; margin-top: 4px; font-size: 13.5px; color: var(--texto-2); }
+.resolucion > .ic { flex: none; width: 16px; height: 16px; margin-top: 2px; color: var(--ok); }
+.resolucion .nota { margin-top: 4px; }
+.aviso.resuelta { background: var(--ok-bg); border-color: color-mix(in srgb, var(--ok) 30%, var(--linea)); }
+.aviso .resolver, .lista-incidencias .resolver { justify-self: start; }
+.lista-incidencias li { display: grid; gap: 4px; }
+.lista-incidencias li.abierta::before { border-color: var(--pausa); background: var(--pausa); }
+.lista-incidencias li.resuelta::before { border-color: var(--ok); }
+.lista-avisos li > .resolver { grid-column: 2 / -1; justify-self: start; }
+.ajustes-whatsapp { padding-top: 14px; border-top: 1px solid var(--linea); }
+.ajustes-whatsapp:empty { display: none; }
+.ajustes-whatsapp h3 { margin: 0; font-size: 15px; }
+.ajustes-whatsapp label.check { font-weight: 400; align-items: flex-start; line-height: 1.45; }
+.ajustes-whatsapp label.check input { margin-top: 2px; }
+.ajustes-whatsapp p { margin: 0; }
+
+/* ---------- simulador de WhatsApp */
+.chats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 18px; align-items: start; }
+.chat { display: grid; gap: 0; padding: 0; overflow: hidden; }
+.chat-cabecera { display: flex; gap: 10px; align-items: center; padding: 12px 16px; background: #075e54; color: #fff; }
+.chat-cabecera .muted { color: rgba(255, 255, 255, .75); }
+.chat-cabecera .avatar { background: rgba(255, 255, 255, .2); color: #fff; display: grid; place-items: center; font-weight: 700; }
+.chat-mensajes { list-style: none; margin: 0; padding: 14px; display: grid; gap: 8px; max-height: 460px; overflow-y: auto;
+  background: color-mix(in srgb, #efeae2 85%, var(--superficie)); }
+html[data-tema=oscuro] .chat-mensajes { background: #0b141a; }
+.globo { max-width: 86%; padding: 8px 10px 6px; border-radius: 10px; font-size: 14px; line-height: 1.4; box-shadow: 0 1px 1px rgba(0, 0, 0, .12); }
+.globo p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.globo time { display: block; text-align: right; font-size: 11px; color: #4f5f68; margin-top: 2px; }
+.globo.de-kotoduo { justify-self: start; background: #fff; color: #111b21; border-top-left-radius: 2px; }
+.globo.de-persona { justify-self: end; background: #d9fdd3; color: #111b21; border-top-right-radius: 2px; }
+html[data-tema=oscuro] .globo.de-kotoduo { background: #202c33; color: #e9edef; }
+html[data-tema=oscuro] .globo.de-persona { background: #005c4b; color: #e9edef; }
+html[data-tema=oscuro] .globo time { color: #8696a0; }
+html[data-tema=oscuro] .globo.de-persona time { color: #cde3dc; }
+.globo-boton { width: 100%; margin-top: 8px; min-height: 40px; border: 0; border-top: 1px solid rgba(0, 0, 0, .1); border-radius: 0 0 8px 8px;
+  background: transparent; box-shadow: none; color: #027eb5; font-weight: 600; justify-content: center; }
+html[data-tema=oscuro] .globo-boton { color: #53bdeb; border-top-color: rgba(255, 255, 255, .12); }
+.chat-responder { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--linea); }
+.chat-responder input { flex: 1; min-width: 0; }

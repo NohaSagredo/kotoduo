@@ -7,6 +7,7 @@
 #   deploy/aws/desplegar.sh demo               # carga la base de demostración (solo con la base vacía)
 #   deploy/aws/desplegar.sh demo-restablecer BORRAR-TODO  # antes de presentar: respaldo y base de demostración desde cero
 #   deploy/aws/desplegar.sh acceso-rapido 1|0  # tarjetas de demostración en el ingreso (apagar después de presentar)
+#   deploy/aws/desplegar.sh whatsapp           # sube a SSM los datos de Meta (~/.config/kotoduo-aws/whatsapp) y activa el envío real
 #   deploy/aws/desplegar.sh respaldo|verificar # respaldo a S3 / prueba de restauración
 #   deploy/aws/desplegar.sh estado             # recursos, contenedores, salud y versión instalada
 #   deploy/aws/desplegar.sh auto 1|0           # activa o desactiva la actualización automática
@@ -22,6 +23,7 @@ PILA=kotoduo
 REPO=https://github.com/NohaSagredo/kotoduo.git
 PLANTILLA="$(cd "$(dirname "$0")" && pwd)/kotoduo.yaml"
 SECRETOS="${KOTODUO_SECRETOS:-$HOME/.config/kotoduo-aws/secretos}"
+WHATSAPP="${KOTODUO_WHATSAPP:-$HOME/.config/kotoduo-aws/whatsapp}"
 export AWS_DEFAULT_REGION="${AWS_DEFAULT_REGION:-$(aws configure get region || echo us-east-1)}"
 
 salida() { aws cloudformation describe-stacks --stack-name "$PILA" --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
@@ -83,6 +85,22 @@ case "${1:-}" in
     demo) remoto demo ;;
     demo-restablecer) remoto demo-restablecer "${2:-}" ;;
     acceso-rapido) remoto acceso-rapido "${2:?usar 1 o 0}" ;;
+    whatsapp)
+        # Archivo con TOKEN, PHONE_NUMBER_ID y APP_SECRET (de Meta); VERIFY_TOKEN se genera aquí la primera vez.
+        [ -f "$WHATSAPP" ] || { echo "Falta $WHATSAPP con TOKEN=, PHONE_NUMBER_ID= y APP_SECRET= (permisos 600)" >&2; exit 1; }
+        chmod 600 "$WHATSAPP"
+        grep -q '^VERIFY_TOKEN=' "$WHATSAPP" || printf 'VERIFY_TOKEN=%s\n' "$(openssl rand -hex 20)" >> "$WHATSAPP"
+        . "$WHATSAPP"
+        : "${TOKEN:?falta TOKEN en $WHATSAPP}" "${PHONE_NUMBER_ID:?falta PHONE_NUMBER_ID}" "${APP_SECRET:?falta APP_SECRET}"
+        guardar /kotoduo/whatsapp/token "$TOKEN" SecureString
+        guardar /kotoduo/whatsapp/phone_id "$PHONE_NUMBER_ID" SecureString
+        guardar /kotoduo/whatsapp/app_secret "$APP_SECRET" SecureString
+        guardar /kotoduo/whatsapp/verify_token "$VERIFY_TOKEN" SecureString
+        guardar /kotoduo/whatsapp/proveedor "${PROVEEDOR:-meta}" String
+        remoto whatsapp
+        echo "En Meta (WhatsApp › Configuración › Webhook): URL https://$(aws ssm get-parameter --name /kotoduo/sitio --query Parameter.Value --output text)/api/whatsapp/webhook"
+        echo "Token de verificación: el valor VERIFY_TOKEN de $WHATSAPP. Suscribir el campo «messages»."
+        ;;
     respaldo|verificar) remoto "$1" ;;
     auto) remoto auto-activar "${2:?usar 1 o 0}" ;;
     actualizar-ahora) remoto auto ;;

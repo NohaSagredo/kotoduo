@@ -87,3 +87,27 @@ def aviso(pg):
 def dialogo(pg):
     """El diálogo abierto (confirmar, detener una etapa, registrar producción…)."""
     return pg.locator("#dialogo")
+
+
+def siguiente(pg) -> None:
+    """Avanza un paso en el formulario de nueva orden («Siguiente», «Revisar» u «Omitir y revisar»)."""
+    pg.locator(".form-acciones .siguiente").click()
+
+
+def llenar_orden(pg, codigo: str, cliente: str, descripcion: str, producto: str, cantidad: str,
+                 tipo: str | None = None, dato: str | None = None) -> None:
+    """Recorre los cinco pasos de «Nueva orden» y deja la orden en «Revisar» lista para registrar."""
+    pg.wait_for_selector("#n-codigo")
+    pg.fill("#n-codigo", codigo)
+    pg.fill("#n-cliente", cliente)
+    pg.fill("#n-desc", descripcion)
+    siguiente(pg)
+    pg.locator(".linea-form input").nth(0).fill(producto)
+    pg.locator(".linea-form input[type=number]").fill(cantidad)
+    if dato:
+        pg.locator(".linea-form .kv").nth(0).locator("input").nth(1).fill(dato)
+    siguiente(pg)
+    if tipo:
+        pg.select_option("#n-tipo", label=tipo)
+    siguiente(pg)
+    siguiente(pg)

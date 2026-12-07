@@ -31,6 +31,28 @@ class Config:
     # Solo para presentaciones con la base de demostración: la pantalla de ingreso muestra una
     # tarjeta por cuenta que completa usuario y contraseña. Nunca activarlo con cuentas reales.
     acceso_rapido: bool = False
+    # Avisos por WhatsApp (Meta Cloud API). «apagado» no envía nada; «simulado» guarda los mensajes en
+    # memoria y los muestra en #/whatsapp-simulador (desarrollo, pruebas y respaldo de la demo).
+    whatsapp_proveedor: str = "apagado"
+    whatsapp_token: str | None = None
+    whatsapp_phone_number_id: str | None = None
+    whatsapp_app_secret: str | None = None
+    whatsapp_verify_token: str | None = None
+    whatsapp_api_version: str = "v26.0"
+    whatsapp_idioma: str = "es"
+    # El despachador envía la bandeja de salida en segundo plano; las pruebas lo llaman paso a paso.
+    despachador: bool = True
+
+    def __post_init__(self) -> None:
+        if self.whatsapp_proveedor not in {"apagado", "simulado", "meta"}:
+            raise RuntimeError("WHATSAPP_PROVEEDOR debe ser apagado, simulado o meta")
+        if self.whatsapp_proveedor == "meta":
+            faltan = [n for n, v in (("WHATSAPP_TOKEN", self.whatsapp_token),
+                                     ("WHATSAPP_PHONE_NUMBER_ID", self.whatsapp_phone_number_id),
+                                     ("WHATSAPP_APP_SECRET", self.whatsapp_app_secret),
+                                     ("WHATSAPP_VERIFY_TOKEN", self.whatsapp_verify_token)) if not v]
+            if faltan:
+                raise RuntimeError("Con WHATSAPP_PROVEEDOR=meta faltan: " + ", ".join(faltan))
 
     @classmethod
     def desde_entorno(cls) -> "Config":
@@ -47,4 +69,11 @@ class Config:
             login_fallos_demora=int(os.environ.get("LOGIN_FALLOS_DEMORA", "10")),
             url_publica=(os.environ.get("URL_PUBLICA") or "").strip().rstrip("/") or None,
             acceso_rapido=_bool("KOTODUO_ACCESO_RAPIDO", False),
+            whatsapp_proveedor=(os.environ.get("WHATSAPP_PROVEEDOR") or "apagado").strip().lower(),
+            whatsapp_token=os.environ.get("WHATSAPP_TOKEN") or None,
+            whatsapp_phone_number_id=os.environ.get("WHATSAPP_PHONE_NUMBER_ID") or None,
+            whatsapp_app_secret=os.environ.get("WHATSAPP_APP_SECRET") or None,
+            whatsapp_verify_token=os.environ.get("WHATSAPP_VERIFY_TOKEN") or None,
+            whatsapp_api_version=os.environ.get("WHATSAPP_API_VERSION") or "v26.0",
+            despachador=_bool("KOTODUO_DESPACHADOR", True),
         )

@@ -16,6 +16,12 @@ services:
       KOTODUO_DEMO_PASSWORD: ${KOTODUO_DEMO_PASSWORD:-}
       # Solo para una presentación con la base de demostración; nunca con cuentas reales.
       KOTODUO_ACCESO_RAPIDO: ${KOTODUO_ACCESO_RAPIDO:-0}
+      # Avisos por WhatsApp (Meta Cloud API); sin datos de Meta, «simulado» (se ven en la app).
+      WHATSAPP_PROVEEDOR: ${WHATSAPP_PROVEEDOR:-simulado}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
     # Sin puertos publicados: solo Caddy llega a la API por la red interna.
     expose: ["8000"]
 

@@ -31,6 +31,14 @@ Forma de encadenar dos **Etapas** en que la siguiente puede empezar en cuanto la
 La pausa, con tipo y motivo, de una **Etapa** que ya estaba en proceso. No es un **Bloqueo**: la etapa ya había empezado.
 _Evitar_: pausa (en textos para personas), problema
 
+**Incidencia**:
+Lo que abre cada **Detención**: el problema reportado por el operario, que coordinación marca resuelta con un comentario de cómo se resolvió. Resolverla no reanuda la **Etapa**; reanudar la etapa sí cierra la incidencia que siga abierta.
+_Evitar_: ticket, reclamo
+
+**Aviso por WhatsApp**:
+Mensaje que Kotoduo envía al teléfono de una persona que dio su consentimiento, cuando ocurre un evento de su **Rol** (incidencia, diseño por revisar, orden atrasada, orden lista).
+_Evitar_: notificación push (es otra cosa: la del navegador)
+
 **Área**:
 Una sección del taller con su equipo (impresión, sublimación, confección…); cada **Etapa** se hace en una.
 _Evitar_: departamento, sección

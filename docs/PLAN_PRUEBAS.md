@@ -41,6 +41,8 @@ Verificar que Kotoduo cumple las necesidades del negocio (cada trabajador conoce
 | CU-25 | Recibir avisos (campana y notificaciones) | Todos |
 | CU-26 | Descargar los indicadores para Excel y comparar el piloto | Coordinación, administración |
 | CU-27 | Instalar la app y usarla con la red cortada; acceso por HTTPS | Todos |
+| CU-28 | Resolver una incidencia con un comentario (en Kotoduo o desde WhatsApp) | Coordinación, administración |
+| CU-29 | Recibir avisos por WhatsApp con consentimiento | Todos |
 
 ## 4. Estrategia y niveles
 
@@ -56,6 +58,7 @@ Verificar que Kotoduo cumple las necesidades del negocio (cada trabajador conoce
 | Operación diaria (CU-12 a 18) | Reglas de negocio, permisos, archivos maliciosos y bloqueos en la BD | pytest + psycopg | `tests/test_08_negocio.py` |
 | Indicadores y datos personales (CU-19, 20) | Cálculo, consistencia entre series, período, permisos, coherencia del historial y exportación | pytest + psycopg | `tests/test_09_gestion.py` |
 | Versión 1.2 (CU-21 a 27) y acceso | Imágenes con EXIF y bombas de descompresión, QR, flujos en paralelo y traspaso, rutas modelo, importación con errores y codificación de Windows, avisos por perfil, CSV, bloqueo por equipo, demora progresiva, app instalable, piloto | pytest + Pillow + TestClient con IP de cliente | `tests/test_10_mejoras.py` |
+| Incidencias y WhatsApp (CU-28, 29) | Bandeja de salida, firma del webhook, botón → comentario, reintentos, consentimiento y permisos | pytest + simulador firmado | `tests/test_13_whatsapp.py` |
 | Concurrencia | 10 solicitudes simultáneas sincronizadas con barrera | uvicorn real + hilos | `tests/test_06_concurrencia_carga.py` |
 | Estrés y volumen | 400 lecturas con 20 usuarios; 100 escrituras paralelas; 5.000 órdenes | uvicorn real + hilos | `tests/test_06_concurrencia_carga.py` |
 | Interfaz (E2E) | Recorridos con clics en navegador real, móvil y escritorio | Playwright: Chromium, Firefox y WebKit | `scripts/prueba_e2e.py` (en GitHub, los tres navegadores en cada cambio) |
@@ -66,7 +69,7 @@ Verificar que Kotoduo cumple las necesidades del negocio (cada trabajador conoce
 | Caso de uso | Casos de prueba |
 |---|---|
 | CU-01 Ingresar | CP-AUT-01, 02, 03, 04, 05, 06 · CP-AUZ-02 · CP-E2E-01 |
-| CU-02 Registrar orden | CP-FUN-01, 14 · CP-BOR-01 (16 casos), 02 · CP-AUZ-01 · CP-SEG-02, 04, 08 · CP-CAR-02 · CP-E2E-06 |
+| CU-02 Registrar orden | CP-FUN-01, 14 · CP-BOR-01 (16 casos), 02 · CP-AUZ-01 · CP-SEG-02, 04, 08 · CP-CAR-02 · CP-E2E-06, 31 (paso a paso y borrador) |
 | CU-03 Diseño | CP-FUN-03, 04, 05, 10 · CP-AUZ-05 · CP-BD-03 · CP-E2E-04, 05 |
 | CU-04 Planificar ruta | CP-FUN-02, 12, 15, 16 · CP-BD-04 · CP-AUZ-01 |
 | CU-05 Ejecutar etapa | CP-FUN-06, 07, 08, 10 · CP-AUZ-04 · CP-BD-01 · CP-CON-01 · CP-E2E-02, 03 |
@@ -92,9 +95,11 @@ Verificar que Kotoduo cumple las necesidades del negocio (cada trabajador conoce
 | CU-25 Avisos | CP-MEJ-10, 15 · CP-E2E-19 |
 | CU-26 Indicadores para Excel y piloto | CP-MEJ-11, 15, 16 · CP-E2E-23 |
 | CU-27 App instalable, sin conexión y HTTPS | CP-MEJ-14 · CP-E2E-24 · verificación HTTPS ([SEGURIDAD](SEGURIDAD.md)) |
+| CU-28 Resolver incidencias | CP-WSP-01, 04, 05, 06, 09 · CP-E2E-32 |
+| CU-29 Avisos por WhatsApp | CP-WSP-01, 02, 03, 07, 08 · CP-AUZ-07 · CP-E2E-32 |
 | Imágenes y acceso (seguridad) | CP-MEJ-01, 02, 12, 13 |
 
-Los 27 casos de uso tienen pruebas positivas y negativas. El detalle de cada caso (datos, resultado esperado y obtenido) está en el [registro de ejecución](REGISTRO_PRUEBAS.md); el docstring de cada función de prueba es su especificación.
+Los 29 casos de uso tienen pruebas positivas y negativas. El detalle de cada caso (datos, resultado esperado y obtenido) está en el [registro de ejecución](REGISTRO_PRUEBAS.md); el docstring de cada función de prueba es su especificación.
 
 ## 6. Entorno y datos de prueba
 

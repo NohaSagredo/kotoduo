@@ -492,7 +492,8 @@ const DISENO = { sin_diseno: 'Sin diseño', pendiente: 'Por revisar', aprobado: 
 const ACCIONES = { crear: 'Creó', editar: 'Editó', agregar_etapa: 'Agregó etapa', editar_etapa: 'Modificó etapa', eliminar_etapa: 'Eliminó etapa', registrar_diseno: 'Registró diseño', revisar_diseno: 'Revisó diseño', inicio_sesion: 'Inició sesión', cierre_sesion: 'Cerró sesión', cambio_password: 'Cambió contraseña',
   tomar_etapa: 'Tomó etapa', mover_etapa: 'Reordenó etapa', entregar: 'Registró entrega', anular: 'Anuló la orden', adjuntar_archivo: 'Adjuntó archivo de diseño',
   agregar_material: 'Agregó material', marcar_material: 'Actualizó material', quitar_material: 'Quitó material',
-  exportar_datos: 'Exportó datos personales', importar: 'Importó órdenes desde planilla', agregar_producto: 'Agregó producto', editar_producto: 'Editó producto', quitar_producto: 'Quitó producto' };
+  exportar_datos: 'Exportó datos personales', importar: 'Importó órdenes desde planilla', agregar_producto: 'Agregó producto', editar_producto: 'Editó producto', quitar_producto: 'Quitó producto',
+  resolver_incidencia: 'Resolvió incidencia', activar_whatsapp: 'Activó avisos por WhatsApp', desactivar_whatsapp: 'Desactivó avisos por WhatsApp' };
 
 /* Cómo empieza una etapa respecto de la anterior (migración 008). */
 const FORMAS = { secuencial: 'Cuando termina la anterior', paralelo: 'Junto con la anterior (en paralelo)', traspaso: 'Con las primeras unidades de la anterior' };
@@ -578,7 +579,7 @@ async function apiSinCarga(metodo, url, cuerpo) {
   if (!r.ok) {
     let msg = datos.detail || 'Error ' + r.status;
     if (Array.isArray(datos.campos) && datos.campos.length) msg += ': ' + datos.campos.map(c => c.campo || 'dato').join(', ');
-    const e = new Error(msg); e.status = r.status; throw e;
+    const e = new Error(msg); e.status = r.status; e.campos = datos.campos; throw e;
   }
   return datos;
 }
@@ -658,6 +659,35 @@ async function accion(fn, exito, boton) {
     if (boton && boton.isConnected) boton.disabled = false;
   }
 }
+
+// ------------------------------------------------------------------ incidencias (1.8)
+/* Cada «Reportar problema» abre una incidencia. Coordinación la marca resuelta con un comentario (aquí o
+ * desde el aviso de WhatsApp) y el operario ve el comentario en su trabajo. La etapa sigue detenida hasta
+ * que la reanude quien la opera. */
+const VIA_RESOLUCION = { web: 'desde Kotoduo', whatsapp: 'por WhatsApp', reanudacion: 'al reanudar la etapa' };
+function resolverIncidencia(id, codigo) {
+  const campo = h('textarea', { maxlength: 500, rows: 3, placeholder: 'Ej.: se cambió el hilo y se calibró la tensión' });
+  return dialogoFormulario(`Resolver incidencia${codigo ? ' · ' + codigo : ''}`, [
+    { id: 'dlg-resolucion', etiqueta: '¿Cómo se resolvió?', el: campo },
+    { id: 'dlg-resolucion-ayuda', el: h('p', { class: 'muted', text: 'El operario verá este comentario en su trabajo. La etapa sigue detenida hasta que la reanude.' }) },
+  ], 'Marcar resuelta', async () => {
+    const t = campo.value.trim();
+    if (t.length < 3) { campo.focus(); throw new Error('Escribe cómo se resolvió (al menos 3 caracteres).'); }
+    await api('POST', `/api/incidencias/${id}/resolver`, { comentario: t });
+    aviso('Incidencia resuelta');
+    avisos = avisos.filter(a => a.incidencia_id !== id); pintarCampana();
+  });
+}
+function lineaResolucion(i) {
+  if (!i?.resuelta_en) return null;
+  const cuando = h('time', { datetime: i.resuelta_en, text: fmtHora(i.resuelta_en) });
+  return h('div', { class: 'resolucion' }, ic('check'), h('div', {},
+    i.via === 'reanudacion' ? h('span', {}, 'Cerrada al reanudar la etapa · ', cuando)
+      : h('span', {}, h('b', { text: `Resuelta por ${i.resuelta_por}` }), ` ${VIA_RESOLUCION[i.via]} · `, cuando),
+    i.comentario ? h('div', { class: 'nota', text: i.comentario }) : null));
+}
+const botonResolver = (i, codigo) => tiene('resolver_incidencias') && i && !i.resuelta_en
+  ? h('button', { type: 'button', class: 'secundario mini-boton resolver', onclick: () => resolverIncidencia(i.id, codigo) }, ic('check'), 'Marcar resuelta') : null;
 
 // ------------------------------------------------------------------ diálogos
 function dialogo(titulo, contenido, botones) {
@@ -750,6 +780,7 @@ function dialogoCuenta() {
     h('button', { type: 'button', class: 'peligro a-izquierda', onclick: async () => {
       d.close();
       try { await api('DELETE', '/api/sesion'); } catch { /* la sesión ya no es válida */ }
+      Object.keys(localStorage).filter(k => k.startsWith(BORRADOR_ORDEN)).forEach(k => localStorage.removeItem(k));
       yo = null; avisos = []; avisosCargados = false;
       // Cambiar el hash ya dibuja el ingreso; llamar además a render() lo dibujaba dos veces.
       if (location.hash === '#/acceso') render(); else location.hash = '#/acceso';
@@ -802,6 +833,7 @@ const RUTAS = [
   [/^#\/tablero$/, vistaTablero],
   [/^#\/diseno$/, vistaDiseno],
   [/^#\/nueva$/, vistaNuevaOrden],
+  [/^#\/whatsapp-simulador$/, vistaSimuladorWhatsapp],
   [/^#\/orden\/(\d+)$/, vistaOrden],
   [/^#\/orden\/(\d+)\/imprimir$/, vistaHoja],
   [/^#\/admin$/, vistaAdmin],
@@ -925,7 +957,7 @@ const TITULO_AVISO = {
   diseno_pendiente: (a) => `Diseño por revisar (${a.detalle})`,
 };
 const ICONO_AVISO = { disponible: 'play', diseno_aprobado: 'diseno', detenida: 'pausa', lista: 'entrega', diseno_pendiente: 'diseno' };
-const detalleAviso = (a) => a.tipo === 'detenida' ? `${a.codigo} · ${textoDetencion(a.categoria, a.detalle)}`
+const detalleAviso = (a) => a.tipo === 'detenida' ? `${a.codigo} · ${a.reporto ? a.reporto + ': ' : ''}${textoDetencion(a.categoria, a.detalle)}`
   : a.tipo === 'lista' && a.detalle ? `${a.codigo} · ${a.detalle}` : a.codigo;
 const claveVisto = () => `kotoduo-avisos-${yo?.id}`;
 const noVistos = () => { const visto = localStorage.getItem(claveVisto()) || ''; return avisos.filter(a => a.ocurrido_en > visto); };
@@ -981,13 +1013,79 @@ function dialogoAvisos() {
         const r = await Notification.requestPermission(); ev.currentTarget.replaceWith(h('p', { class: 'muted', text: r === 'granted' ? 'Notificaciones activadas.' : 'Notificaciones no permitidas.' }));
       } }, ic('campana'), 'Recibir avisos aunque la app esté cerrada')
     : null;
+  const zonaWhatsapp = h('section', { class: 'stack ajustes-whatsapp', 'aria-label': 'Avisos por WhatsApp' });
   const d = dialogo('Avisos', h('div', { class: 'stack' },
     avisos.length ? h('ul', { class: 'lista-avisos' }, avisos.map(a => h('li', { class: 'aviso-' + a.tipo + (a.ocurrido_en > visto ? ' nuevo' : '') },
       h('span', { class: 'aviso-ic', 'aria-hidden': 'true' }, ic(ICONO_AVISO[a.tipo])),
       h('a', { href: `#/orden/${a.orden_id}`, onclick: () => d.close() }, h('b', { text: TITULO_AVISO[a.tipo](a) }), h('span', { text: detalleAviso(a) })),
-      h('time', { datetime: a.ocurrido_en, text: hace(a.ocurrido_en) }))))
+      h('time', { datetime: a.ocurrido_en, text: hace(a.ocurrido_en) }),
+      a.tipo === 'detenida' && a.incidencia_id && tiene('resolver_incidencias')
+        ? h('button', { type: 'button', class: 'secundario mini-boton resolver', onclick: () => { d.close(); resolverIncidencia(a.incidencia_id, a.codigo); } },
+            ic('check'), 'Marcar resuelta') : null)))
       : h('p', { class: 'muted', text: 'No hay avisos de los últimos tres días.' }),
-    permiso), [h('button', { type: 'button', class: 'primario', text: 'Cerrar', onclick: () => d.close() })]);
+    permiso, zonaWhatsapp), [h('button', { type: 'button', class: 'primario', text: 'Cerrar', onclick: () => d.close() })]);
+  ajustesWhatsapp(zonaWhatsapp, () => d.close());
+}
+
+/* Avisos por WhatsApp: cada persona registra su número y da (o retira) su consentimiento (Ley 21.719). */
+async function ajustesWhatsapp(cont, cerrar) {
+  let w;
+  try { w = await apiSinCarga('GET', '/api/sesion/whatsapp'); } catch { return; }
+  if (!w.activo || !w.eventos.length) return;
+  const titulo = h('h3', { text: 'Avisos por WhatsApp' });
+  const lista = h('p', { class: 'muted', text: 'Te llegan cuando: ' + w.eventos.map(e => e.descripcion.charAt(0).toLowerCase() + e.descripcion.slice(1)).join('; ') + '.' });
+  const simulador = w.proveedor === 'simulado' && tiene('administrar')
+    ? h('a', { href: '#/whatsapp-simulador', onclick: cerrar }, 'Abrir el simulador de WhatsApp') : null;
+  if (w.whatsapp_desde) {
+    cont.replaceChildren(titulo, h('p', {}, 'Activados en el número ', h('b', { text: '+' + w.telefono }), '.'), lista,
+      h('div', { class: 'fila entre' }, simulador || h('span'), h('button', { type: 'button', class: 'quiet peligro', onclick: async () => {
+        try { await api('DELETE', '/api/sesion/whatsapp'); aviso('Ya no recibirás avisos por WhatsApp'); ajustesWhatsapp(cont, cerrar); } catch (e) { aviso(e.message, true); }
+      } }, 'Dejar de recibir')));
+    return;
+  }
+  const tel = h('input', { id: 'wsp-telefono', type: 'tel', inputmode: 'tel', autocomplete: 'tel', placeholder: '+56 9 1234 5678', maxlength: 20 });
+  const acepto = h('input', { id: 'wsp-acepto', type: 'checkbox' });
+  const err = h('p', { class: 'error-campo', role: 'alert' });
+  cont.replaceChildren(titulo, lista,
+    h('div', {}, h('label', { for: 'wsp-telefono', text: 'Tu número de WhatsApp' }), tel),
+    h('label', { class: 'check', for: 'wsp-acepto' }, acepto,
+      'Acepto que Kotoduo use este número solo para avisarme del trabajo del taller. Meta (WhatsApp) procesa el envío fuera de Chile. Puedo dejar de recibirlos cuando quiera.'),
+    err, h('div', { class: 'fila entre' }, simulador || h('span'), h('button', { type: 'button', class: 'secundario', onclick: async () => {
+      if (!/^\+?[0-9 ]{8,20}$/.test(tel.value.trim())) return marcarError(err, 'Escribe el número con código de país, por ejemplo +56 9 1234 5678.', tel);
+      if (!acepto.checked) return marcarError(err, 'Para recibir avisos tienes que aceptar el uso de tu número.', acepto);
+      try { await api('PUT', '/api/sesion/whatsapp', { telefono: tel.value.trim(), acepto: true }); aviso('Avisos por WhatsApp activados'); ajustesWhatsapp(cont, cerrar); }
+      catch (e) { marcarError(err, e.message, tel); }
+    } }, ic('check'), 'Recibir avisos por WhatsApp')));
+}
+
+/* Simulador de WhatsApp (solo administración y con WHATSAPP_PROVEEDOR=simulado): muestra los avisos como
+ * llegarían al teléfono y permite presionar «Marcar resuelta» y responder. Pasa por el mismo webhook firmado. */
+async function vistaSimuladorWhatsapp() {
+  if (!tiene('administrar')) throw new Error('El simulador es solo para administración.');
+  const conversaciones = await api('GET', '/api/whatsapp/simulador');
+  const enviar = (tel, cuerpo, boton) => accion(() => api('POST', `/api/whatsapp/simulador/${tel}`, cuerpo), null, boton);
+  const chat = (c) => {
+    const texto = h('input', { id: 'sim-' + c.telefono, maxlength: 500, placeholder: 'Escribe una respuesta', autocomplete: 'off' });
+    const mensajes = h('ol', { class: 'chat-mensajes', 'aria-label': `Conversación con ${c.nombre || c.telefono}` }, c.mensajes.map(m => h('li', { class: 'globo de-' + m.de },
+      h('p', { text: m.texto }),
+      m.boton ? h('button', { type: 'button', class: 'globo-boton', onclick: (ev) => enviar(c.telefono, { token: m.token }, ev.currentTarget) }, m.boton) : null,
+      h('time', { datetime: m.en, text: fmtHora(m.en) }))));
+    // Como en el teléfono: la conversación muestra primero lo más reciente.
+    requestAnimationFrame(() => { mensajes.scrollTop = mensajes.scrollHeight; });
+    return h('article', { class: 'card chat' },
+      h('header', { class: 'chat-cabecera' }, h('span', { class: 'avatar', text: (c.nombre || '?').slice(0, 1) }),
+        h('div', {}, h('b', { text: c.nombre || 'Número sin cuenta' }), h('span', { class: 'muted', text: ' +' + c.telefono }))),
+      mensajes,
+      h('form', { class: 'chat-responder', onsubmit: (ev) => { ev.preventDefault(); const t = texto.value.trim(); if (t) enviar(c.telefono, { texto: t }, ev.submitter); } },
+        h('label', { for: texto.id, class: 'oculto', text: `Responder como ${c.nombre || c.telefono}` }), texto,
+        h('button', { type: 'submit', class: 'primario' }, ic('flecha'), 'Enviar')));
+  };
+  return h('section', {},
+    h('div', { class: 'encabezado' }, h('div', {}, h('h1', { text: 'Simulador de WhatsApp' }),
+      h('p', { class: 'sub', text: 'Modo de prueba: los avisos no salen a WhatsApp. Aquí se ven como llegarían al teléfono de cada persona.' })),
+      h('button', { type: 'button', class: 'secundario', onclick: () => render() }, ic('refrescar'), 'Actualizar')),
+    conversaciones.length ? h('div', { class: 'chats' }, conversaciones.map(chat))
+      : h('div', { class: 'card vacio', text: 'Todavía no hay avisos. Activa WhatsApp desde la campana y reporta un problema desde Mi trabajo.' }));
 }
 
 // ------------------------------------------------------------------ instalación y conexión
@@ -1347,14 +1445,17 @@ function tarjetaTrabajo(e) {
           etiquetaForma(e),
           h('p', { class: 'muted' }, e.cliente ? e.cliente + ' · ' : '', e.descripcion)),
         archivo && !destacada ? h('figure', {}, miniatura(archivo, titulo), h('figcaption', { text: `Diseño v${e.diseno_version}` })) : null),
-      e.estado === 'pausada' && e.motivo_pausa ? h('div', { class: 'aviso' }, ic('alerta'), h('span', {}, h('b', { text: 'Detenida: ' }), textoDetencion(e.categoria_pausa, e.motivo_pausa))) : null,
+      e.estado === 'pausada' && e.motivo_pausa ? h('div', { class: 'aviso' + (e.incidencia?.resuelta_en ? ' resuelta' : '') }, ic('alerta'), h('div', { class: 'stack-mini' },
+        h('span', {}, h('b', { text: 'Detenida: ' }), textoDetencion(e.categoria_pausa, e.motivo_pausa)),
+        lineaResolucion(e.incidencia), botonResolver(e.incidencia, e.codigo))) : null,
       avance(e, e.cantidad_total),
       h('div', { class: 'siguiente' }, h('span', { class: 'sig-ic' }, ic('flecha')), h('div', {}, h('b', { text: 'Después de esta etapa' }),
         h('span', { text: e.siguiente_actividad && e.disponible ? `${e.siguiente_actividad} · ${e.siguiente_area}` : (e.disponible ? 'Orden terminada' : 'Ver ruta completa en la orden') }))),
       h('div', { class: 'meta' },
         h('span', { class: 'meta-item' + (e.fecha_compromiso && e.fecha_compromiso < hoyISO() ? ' vence' : '') }, ic('calendario'), fmtFecha(e.fecha_compromiso)),
         destacada ? null : chip(e.estado_diseno, 'Diseño: ' + DISENO[e.estado_diseno]),
-        e.notas ? h('a', { class: 'meta-item enlace-notas', href: `#/orden/${e.orden_id}` }, ic('nota'), `${e.notas} ${e.notas === 1 ? 'nota' : 'notas'}`) : null),
+        e.notas ? h('a', { class: 'meta-item enlace-notas', href: `#/orden/${e.orden_id}`, onclick: () => { pestanaOrden = { id: String(e.orden_id), nombre: 'notas' }; } }, ic('nota'), `${e.notas} ${e.notas === 1 ? 'nota' : 'notas'}`) : null,
+        e.incidencias ? h('a', { class: 'meta-item enlace-notas', href: `#/orden/${e.orden_id}`, onclick: () => { pestanaOrden = { id: String(e.orden_id), nombre: 'incidencias' }; } }, ic('alerta'), `${e.incidencias} ${e.incidencias === 1 ? 'incidencia' : 'incidencias'}`) : null),
       h('div', { class: 'acciones' }, botonesEtapa(e, { siguiente: e.siguiente_actividad, total: e.cantidad_total }))));
 }
 
@@ -1739,38 +1840,46 @@ function recibeArchivo(el, alSoltar) {
 // ------------------------------------------------------------------ nueva orden
 const TALLAS = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 
+/* Nueva orden como formulario progresivo: un paso por pantalla, cada paso se valida al avanzar y lo
+ * escrito se guarda como borrador en este equipo (se borra al registrar la orden o al cerrar sesión). */
+const PASOS_ORDEN = ['Trabajo', 'Productos', 'Proceso y plazo', 'Materiales', 'Revisar'];
+const BORRADOR_ORDEN = 'kotoduo-borrador-orden-';
+const CODIGO_VALIDO = /^[A-Z0-9][A-Z0-9-]{1,29}$/;
+
 async function vistaNuevaOrden() {
   if (!puede.crearOrden()) throw new Error('Tu perfil no registra órdenes.');
   const tipos = await api('GET', '/api/tipos-trabajo');
+  const claveBorrador = BORRADOR_ORDEN + yo.id;
   const campo = (id, etiqueta, el, ayuda) => { el.id = id; return h('div', {}, h('label', { for: id, text: etiqueta }), el, ayuda ? h('p', { class: 'muted ayuda', text: ayuda }) : null); };
-  const codigo = h('input', { required: true, maxlength: 30, placeholder: 'OT-2026-0107', autocapitalize: 'characters' });
-  const cliente = h('input', { maxlength: 120, placeholder: 'Organización (sin datos de contacto)' });
+  const codigo = h('input', { required: true, maxlength: 30, placeholder: 'OT-2026-0107', autocapitalize: 'characters', enterkeyhint: 'next' });
+  const cliente = h('input', { maxlength: 120, placeholder: 'Organización (sin datos de contacto)', enterkeyhint: 'next' });
   const desc = h('textarea', { required: true, maxlength: 500, rows: 3, placeholder: 'Qué se fabrica y para qué' });
   const fecha = h('input', { type: 'date', min: hoyISO() });
   const tipo = h('select', {}, h('option', { value: '', text: 'Sin tipo (definir ruta después)' }), tipos.map(t => h('option', { value: t.id, text: t.nombre })));
   const reqDiseno = h('input', { type: 'checkbox', id: 'n-diseno', checked: true });
   const prioridad = h('select', {}, h('option', { value: 'normal', text: 'Normal' }), h('option', { value: 'urgente', text: 'Urgente (pasa primero en la cola)' }));
   const materiales = h('div', { class: 'stack' });
-  const nuevoMaterial = () => {
+  const nuevoMaterial = (d = '', c = '', enfocar = true) => {
     const fila = h('div', { class: 'kv' },
-      h('input', { maxlength: 120, placeholder: 'Material o insumo', 'aria-label': 'Material' }),
-      h('input', { maxlength: 40, placeholder: 'Cantidad (ej.: 2 conos)', 'aria-label': 'Cantidad' }),
+      h('input', { maxlength: 120, placeholder: 'Material o insumo', 'aria-label': 'Material', value: d }),
+      h('input', { maxlength: 40, placeholder: 'Cantidad (ej.: 2 conos)', 'aria-label': 'Cantidad', value: c }),
       h('button', { type: 'button', class: 'quiet icono', 'aria-label': 'Quitar material', onclick: () => { fila.remove(); actualizar(); } }, ic('basura')));
-    materiales.append(fila); fila.querySelector('input').focus();
+    materiales.append(fila); if (enfocar) fila.querySelector('input').focus();
   };
   const vistaRuta = h('ol', { class: 'vista-ruta' });
-  tipo.addEventListener('change', () => {
+  const pintarRuta = () => {
     const t = tipos.find(x => String(x.id) === tipo.value);
     vistaRuta.replaceChildren(...(t ? t.etapas.map((e, i) => h('li', { class: i && formaDe(e) !== 'secuencial' ? 'forma-' + formaDe(e) : '' },
       h('b', { text: e.actividad }), h('span', { text: e.area + (i && e.en_paralelo ? ' · en paralelo' : i && e.traspaso_parcial ? ' · traspaso parcial' : '') }))) : []));
-    if (t) reqDiseno.checked = t.requiere_diseno;
-  });
+    return t;
+  };
+  tipo.addEventListener('change', () => { const t = pintarRuta(); if (t) reqDiseno.checked = t.requiere_diseno; });
 
   // --- productos, con tabla de tallas opcional (suma sola la cantidad total)
   const lineas = h('div', { class: 'stack' });
-  const nuevaLinea = () => {
-    const producto = h('input', { maxlength: 120, placeholder: 'Ej.: Polera piqué azul' });
-    const cantidad = h('input', { type: 'number', min: 1, max: 100000, value: 1, inputmode: 'numeric' });
+  const nuevaLinea = (datos = null) => {
+    const producto = h('input', { maxlength: 120, placeholder: 'Ej.: Polera piqué azul', value: datos?.producto || '' });
+    const cantidad = h('input', { type: 'number', min: 1, max: 100000, value: datos ? (datos.cantidad || '') : 1, inputmode: 'numeric' });
     const idSpecs = 'specs-' + (++campoSeq);
     const specs = h('div', { class: 'stack', role: 'group', 'aria-labelledby': idSpecs });
     let tabla = null;
@@ -1781,18 +1890,23 @@ async function vistaNuevaOrden() {
         h('button', { type: 'button', class: 'quiet icono', 'aria-label': 'Quitar dato', onclick: () => fila.remove() }, ic('basura')));
       specs.append(fila);
     };
-    nuevaSpec('talla'); nuevaSpec('color');
+    (datos?.specs || [['talla', ''], ['color', '']]).forEach(([k, v]) => nuevaSpec(k, v));
     const zonaTallas = h('div', {});
-    const botonTallas = h('button', { type: 'button', class: 'secundario mini-boton', 'aria-pressed': 'false', onclick: () => {
-      if (tabla) { tabla = null; zonaTallas.replaceChildren(); cantidad.readOnly = false; botonTallas.setAttribute('aria-pressed', 'false'); actualizar(); return; }
-      tabla = TALLAS.map(t => h('input', { type: 'number', min: 0, max: 100000, inputmode: 'numeric', placeholder: '0', 'aria-label': `Cantidad talla ${t}`,
-        oninput: () => { const n = tabla.reduce((s, i) => s + (Number(i.value) || 0), 0); cantidad.value = n || ''; actualizar(); } }));
+    const sumarTallas = () => { const n = tabla.reduce((s, i) => s + (Number(i.value) || 0), 0); cantidad.value = n || ''; };
+    const abrirTallas = (valores) => {
+      tabla = TALLAS.map((t, i) => h('input', { type: 'number', min: 0, max: 100000, inputmode: 'numeric', placeholder: '0', 'aria-label': `Cantidad talla ${t}`,
+        value: valores?.[i] || '', oninput: () => { sumarTallas(); actualizar(); } }));
       zonaTallas.replaceChildren(h('div', { class: 'tallas' }, TALLAS.map((t, i) => h('label', { class: 'talla' }, h('span', { text: t }), tabla[i]))));
-      cantidad.readOnly = true; cantidad.value = ''; botonTallas.setAttribute('aria-pressed', 'true');
+      cantidad.readOnly = true; botonTallas.setAttribute('aria-pressed', 'true');
       // La fila "talla" de texto libre deja de tener sentido con la tabla.
       [...specs.children].forEach(f => { if (f.querySelector('input').value.trim().toLowerCase() === 'talla') f.remove(); });
-      tabla[2].focus(); actualizar();
+      sumarTallas();
+    };
+    const botonTallas = h('button', { type: 'button', class: 'secundario mini-boton', 'aria-pressed': 'false', onclick: () => {
+      if (tabla) { tabla = null; zonaTallas.replaceChildren(); cantidad.readOnly = false; botonTallas.setAttribute('aria-pressed', 'false'); actualizar(); return; }
+      abrirTallas(); tabla[2].focus(); actualizar();
     } }, ic('capas'), 'Tabla de tallas');
+    if (datos?.tallas) abrirTallas(datos.tallas);
     const bloque = h('div', { class: 'linea-form' },
       h('div', { class: 'grid-producto' }, campo(`producto-${++campoSeq}`, 'Producto', producto), campo(`cantidad-${campoSeq}`, 'Cantidad total', cantidad)),
       h('div', { class: 'fila entre' }, h('span', { class: 'muted', text: 'Tallas' }), botonTallas), zonaTallas,
@@ -1808,14 +1922,144 @@ async function vistaNuevaOrden() {
       }
       return { producto: producto.value.trim(), cantidad: Number(cantidad.value), especificaciones };
     };
+    // Lo que se guarda en el borrador: tal como está en pantalla, también los datos a medio escribir.
+    bloque._borrador = () => ({ producto: producto.value, cantidad: cantidad.value,
+      specs: [...specs.children].map(f => [...f.querySelectorAll('input')].map(i => i.value)), tallas: tabla ? tabla.map(i => i.value) : null });
+    bloque._campos = () => [producto, cantidad];
     lineas.append(bloque);
   };
-  nuevaLinea();
 
-  // --- resumen fijo a la derecha: se actualiza mientras se escribe
+  // --- pasos
+  let paso = 0, visto = 0, turnoAnimacion = 0;
+  const errores = PASOS_ORDEN.map(() => h('p', { class: 'error-campo', role: 'alert' }));
+  const anuncio = h('p', { class: 'oculto', 'aria-live': 'polite' });
   const r = { codigo: h('b'), cliente: h('span'), fecha: h('span'), prioridad: h('span'), unidades: h('b'), productos: h('span'), ruta: h('span'), diseno: h('span'), materiales: h('span') };
-  const pasos = ['Trabajo', 'Productos', 'Proceso', 'Materiales'].map((t, i) => h('button', { type: 'button', class: 'paso-nav',
-    onclick: () => secciones[i].scrollIntoView({ behavior: 'smooth', block: 'start' }) }, h('span', { class: 'paso-num', text: i + 1 }), h('span', { text: t })));
+  const pasosNav = PASOS_ORDEN.map((t, i) => h('button', { type: 'button', class: 'paso-nav', onclick: () => irA(i) },
+    h('span', { class: 'paso-num', text: i + 1 }), h('span', { text: t }), h('span', { class: 'oculto paso-estado' })));
+  const avanceTexto = h('span', { class: 'progreso-texto' });
+  const avanceBarra = h('span', { class: 'progreso-barra' }, h('span', {}));
+  const progreso = h('div', { class: 'progreso-form' }, avanceTexto, avanceBarra);
+  const revision = h('div', { class: 'revision stack' });
+  const atras = h('button', { type: 'button', class: 'secundario', onclick: () => irA(paso - 1) }, ic('atras'), 'Atrás');
+  const siguiente = h('button', { type: 'button', class: 'primario siguiente', onclick: () => irA(paso + 1) });
+  const boton = h('button', { type: 'submit', class: 'primario grande' }, ic('check'), 'Registrar orden');
+  const acciones = h('div', { class: 'form-acciones' }, atras, siguiente, boton);
+  const seccion = (n, titulo, sub, ...hijos) => h('div', { class: 'card stack seccion-form', 'data-paso': n },
+    h('div', { class: 'seccion-titulo' }, h('span', { class: 'paso-num', text: n }),
+      h('div', {}, h('h2', { text: titulo, tabindex: -1 }), sub ? h('p', { class: 'muted', text: sub }) : null)), ...hijos, errores[n - 1]);
+  const secciones = [
+    seccion(1, 'Trabajo', 'Qué se fabrica y para quién. No registres teléfonos, correos ni montos: quedan fuera del sistema.',
+      h('div', { class: 'grid2' }, campo('n-codigo', 'Código de orden', codigo, 'Letras, números y guiones (ej.: OT-2026-0107).'), campo('n-cliente', 'Cliente (opcional)', cliente)),
+      campo('n-desc', 'Descripción del trabajo', desc)),
+    seccion(2, 'Productos', 'Usa la tabla de tallas para prendas: suma sola la cantidad total.',
+      lineas, h('button', { type: 'button', class: 'secundario', onclick: () => { nuevaLinea(); actualizar(); lineas.lastElementChild.querySelector('input').focus(); } }, ic('mas'), 'Agregar producto')),
+    seccion(3, 'Proceso y plazo', 'El tipo carga la ruta de etapas habitual; coordinación puede ajustarla.',
+      campo('n-tipo', 'Tipo de trabajo', tipo), vistaRuta,
+      h('label', { class: 'check', for: 'n-diseno' }, reqDiseno, 'Requiere aprobación de diseño antes de producir'),
+      h('div', { class: 'grid2' }, campo('n-fecha', 'Fecha de compromiso (opcional)', fecha), campo('n-prioridad', 'Prioridad', prioridad))),
+    seccion(4, 'Materiales e insumos', 'Opcional: si no hace falta conseguir nada, sigue a revisar. Quedan como «falta» hasta marcarlos disponibles; la primera etapa no inicia sin ellos.',
+      materiales, h('button', { type: 'button', class: 'secundario', onclick: () => { nuevoMaterial(); actualizar(); } }, ic('mas'), 'Agregar material')),
+    seccion(5, 'Revisar y registrar', 'Revisa los datos antes de registrar. Usa «Editar» para volver a un paso.', revision),
+  ];
+
+  // Cada paso dice qué le falta: [mensaje, campo] o null si está completo.
+  const fechaMala = () => fecha.value && (fecha.value < hoyISO() || fecha.value > '2100-12-31');
+  const revisar = [
+    () => {
+      const c = codigo.value.trim().toUpperCase();
+      if (!c) return ['Escribe el código de la orden.', codigo];
+      if (!CODIGO_VALIDO.test(c)) return ['El código lleva de 2 a 30 letras, números o guiones, y empieza con letra o número.', codigo];
+      if (!desc.value.trim()) return ['Describe el trabajo: qué se fabrica y para qué.', desc];
+      return null;
+    },
+    () => {
+      for (const b of lineas.children) {
+        const l = b._leer(); const [prod, cant] = b._campos();
+        if (!l.producto) return ['Cada producto necesita un nombre.', prod];
+        if (!(l.cantidad > 0)) return ['La cantidad debe ser mayor que cero.', cant.readOnly ? b.querySelector('.tallas input') : cant];
+      }
+      return null;
+    },
+    () => fechaMala() ? ['La fecha de compromiso no puede ser anterior a hoy.', fecha] : null,
+    () => null,
+    () => null,
+  ];
+  const completos = () => revisar.map(f => !f());
+
+  function irA(destino, { enfocar = true } = {}) {
+    if (destino < 0 || destino >= PASOS_ORDEN.length || destino === paso) return;
+    // Hacia adelante solo se pasa si los pasos anteriores están completos: se queda en el primero que falte.
+    if (destino > paso) {
+      for (let i = 0; i < destino; i++) {
+        const falta = revisar[i]();
+        if (falta) { if (i !== paso) mostrar(i, enfocar); marcarError(errores[i], falta[0], falta[1]); return; }
+      }
+    }
+    mostrar(destino, enfocar);
+  }
+  function mostrar(n, enfocar = true) {
+    const dir = n > paso ? 1 : -1;
+    paso = n; visto = Math.max(visto, n);
+    errores.forEach(e => { e.textContent = ''; });
+    secciones.forEach((s, i) => { s.hidden = i !== n; });
+    if (n === 4) pintarRevision();
+    pintarPasos();
+    guardarBorrador();
+    if (!enfocar) return;
+    secciones[n].querySelector('h2').focus({ preventScroll: true });
+    secciones[n].scrollIntoView({ block: 'nearest' });
+    if (progreso.getBoundingClientRect().top < 0) progreso.scrollIntoView({ block: 'start' });
+    anuncio.textContent = `Paso ${n + 1} de ${PASOS_ORDEN.length}: ${PASOS_ORDEN[n]}`;
+    // Mientras desliza, el paso no debe asomar por el borde (en el teléfono abría un desplazamiento horizontal).
+    // Si se avanza dos veces seguidas, el fin del deslizamiento anterior no quita el recorte del actual.
+    const caja = secciones[n].parentElement, turno = ++turnoAnimacion;
+    caja.style.overflowX = 'clip';
+    mover(secciones[n], { opacity: [0, 1], x: [dir * 24, 0] }, { duration: 0.18, ease: 'easeOut' })
+      .then(() => { if (turno === turnoAnimacion) caja.style.overflowX = ''; });
+  }
+  function pintarPasos() {
+    const ok = completos();
+    pasosNav.forEach((b, i) => {
+      if (i === paso) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current');
+      const hecho = i < 4 && i !== paso && i <= visto && ok[i];
+      b.classList.toggle('hecho', !!hecho);
+      b.querySelector('.paso-estado').textContent = i === paso ? ' (paso actual)' : hecho ? ' (completo)' : '';
+      b.querySelector('.paso-num').textContent = hecho ? '✓' : i + 1;
+    });
+    avanceTexto.textContent = `Paso ${paso + 1} de ${PASOS_ORDEN.length} · ${PASOS_ORDEN[paso]}`;
+    avanceBarra.firstChild.style.setProperty('--avance', (paso + 1) / PASOS_ORDEN.length);
+    atras.hidden = paso === 0;
+    siguiente.hidden = paso === 4;
+    boton.hidden = paso !== 4;
+    const nMat = [...materiales.children].filter(f => f.querySelector('input').value.trim()).length;
+    const etiqueta = paso === 3 ? (nMat ? 'Revisar' : 'Omitir y revisar') : 'Siguiente';
+    // Solo si cambia: al salir de un campo, el «change» llega entre que se presiona y se suelta el botón;
+    // si en ese momento se rehace su contenido, Safari no entrega el clic.
+    if (siguiente.dataset.etiqueta !== etiqueta) { siguiente.dataset.etiqueta = etiqueta; siguiente.replaceChildren(etiqueta, ic('flecha')); }
+  }
+  function pintarRevision() {
+    const ls = [...lineas.children].map(b => b._leer());
+    const t = tipos.find(x => String(x.id) === tipo.value);
+    const mats = [...materiales.children].map(f => [...f.querySelectorAll('input')].map(i => i.value.trim())).filter(([d]) => d);
+    const bloqueRev = (n, titulo, ...filas) => h('section', { class: 'revision-bloque' },
+      h('div', { class: 'fila entre' }, h('h3', { text: titulo }),
+        h('button', { type: 'button', class: 'quiet mini-boton', 'aria-label': `Editar ${PASOS_ORDEN[n].toLowerCase()}`, onclick: () => irA(n) }, ic('editar'), 'Editar')),
+      h('dl', {}, ...filas));
+    const fila = (k, v) => [h('dt', { text: k }), h('dd', {}, v)];
+    revision.replaceChildren(
+      bloqueRev(0, 'Trabajo', ...fila('Código', codigo.value.trim().toUpperCase()), ...fila('Cliente', cliente.value.trim() || 'Sin cliente'),
+        ...fila('Descripción', desc.value.trim())),
+      bloqueRev(1, 'Productos', ...ls.flatMap(l => fila(`${l.cantidad.toLocaleString('es-CL')} ×`,
+        h('span', {}, h('b', { text: l.producto }), Object.keys(l.especificaciones).length
+          ? h('small', { class: 'muted', text: ' · ' + Object.entries(l.especificaciones).map(([k, v]) => `${k}: ${v}`).join(' · ') }) : null)))),
+      bloqueRev(2, 'Proceso y plazo', ...fila('Ruta', t ? `${t.nombre} · ${t.etapas.length} etapas` : 'Se define después'),
+        ...fila('Diseño', reqDiseno.checked ? 'Requiere aprobación' : 'No requiere'),
+        ...fila('Compromiso', fecha.value ? fmtFecha(fecha.value) : 'Sin fecha'),
+        ...fila('Prioridad', prioridad.value === 'urgente' ? chip('urgente', 'Urgente') : 'Normal')),
+      bloqueRev(3, 'Materiales', ...(mats.length ? mats.flatMap(([d, c]) => fila(c || '—', d)) : fila('Ninguno', 'No hay que conseguir insumos'))));
+  }
+
+  // --- resumen lateral (escritorio): se actualiza mientras se escribe
   function actualizar() {
     const ls = [...lineas.children].map(b => b._leer());
     const unidades = ls.reduce((s, l) => s + (l.cantidad > 0 ? l.cantidad : 0), 0);
@@ -1830,63 +2074,103 @@ async function vistaNuevaOrden() {
     r.ruta.textContent = t ? `${t.etapas.length} etapas · ${t.nombre}` : 'Se define después';
     r.diseno.textContent = reqDiseno.checked ? 'Requiere aprobación' : 'No requiere';
     r.materiales.textContent = nMat ? `${nMat} por conseguir` : 'Ninguno';
-    const listo = [codigo.value.trim() && desc.value.trim(), ls.every(l => l.producto && l.cantidad > 0), !!t, true];
-    pasos.forEach((p, i) => p.classList.toggle('hecho', !!listo[i]));
+    pintarPasos();
+    programarBorrador();
   }
 
-  const err = h('p', { class: 'error-campo', role: 'alert' });
-  const boton = h('button', { type: 'submit', class: 'primario grande' }, ic('check'), 'Registrar orden');
-  const seccion = (n, titulo, sub, ...hijos) => h('div', { class: 'card stack seccion-form' },
-    h('div', { class: 'seccion-titulo' }, h('span', { class: 'paso-num', text: n }), h('div', {}, h('h2', { text: titulo }), sub ? h('p', { class: 'muted', text: sub }) : null)), ...hijos);
-  const secciones = [
-    seccion(1, 'Trabajo', 'No registres teléfonos, correos ni montos: quedan fuera del sistema.',
-      h('div', { class: 'grid2' }, campo('n-codigo', 'Código de orden', codigo), campo('n-fecha', 'Fecha de compromiso', fecha)),
-      h('div', { class: 'grid2' }, campo('n-cliente', 'Cliente', cliente), campo('n-prioridad', 'Prioridad', prioridad)),
-      campo('n-desc', 'Descripción del trabajo', desc)),
-    seccion(2, 'Productos', 'Usa la tabla de tallas para prendas: suma sola la cantidad total.',
-      lineas, h('button', { type: 'button', class: 'secundario', onclick: () => { nuevaLinea(); actualizar(); } }, ic('mas'), 'Agregar producto')),
-    seccion(3, 'Proceso', 'El tipo carga la ruta de etapas habitual; coordinación puede ajustarla.',
-      campo('n-tipo', 'Tipo de trabajo', tipo), vistaRuta,
-      h('label', { class: 'check', for: 'n-diseno' }, reqDiseno, 'Requiere aprobación de diseño antes de producir')),
-    seccion(4, 'Materiales e insumos', 'Opcional. Quedan como "falta" hasta marcarlos disponibles; la primera etapa no inicia sin ellos.',
-      materiales, h('button', { type: 'button', class: 'secundario', onclick: () => { nuevoMaterial(); actualizar(); } }, ic('mas'), 'Agregar material')),
-  ];
-  const dato = (etiqueta, valor) => h('div', { class: 'resumen-dato' }, h('span', { class: 'muted', text: etiqueta }), valor);
-
-  const form = h('form', { class: 'form-pasos', novalidate: true, oninput: actualizar, onchange: actualizar, onsubmit: async (ev) => {
-    ev.preventDefault(); err.textContent = '';
-    const cuerpo = {
-      codigo: codigo.value.trim().toUpperCase(), cliente: cliente.value.trim() || null, descripcion: desc.value.trim(),
-      fecha_compromiso: fecha.value || null, tipo_trabajo_id: tipo.value ? Number(tipo.value) : null,
-      requiere_diseno: reqDiseno.checked, lineas: [...lineas.children].map(b => b._leer()), prioridad: prioridad.value,
-      materiales: [...materiales.children].map(f => [...f.querySelectorAll('input')].map(i => i.value.trim()))
-        .filter(([d]) => d).map(([descripcion, cantidad]) => ({ descripcion, cantidad: cantidad || null })),
-    };
-    if (!cuerpo.codigo || !cuerpo.descripcion) { marcarError(err, 'Código y descripción son obligatorios.', cuerpo.codigo ? desc : codigo); return; }
-    if (cuerpo.lineas.some(l => !l.producto || !(l.cantidad > 0))) {
-      const mala = [...lineas.children].find(b => { const l = b._leer(); return !l.producto || !(l.cantidad > 0); });
-      const [prod, cant] = mala.querySelectorAll('.grid-producto input');
-      marcarError(err, 'Cada producto necesita nombre y una cantidad mayor que cero.', prod.value.trim() ? cant : prod); return;
-    }
-    boton.disabled = true;
+  // --- borrador: lo escrito sobrevive a recargar la página o a salir de la vista
+  let reloj = null;
+  const programarBorrador = () => { clearTimeout(reloj); reloj = setTimeout(guardarBorrador, 400); };
+  const conDatos = () => codigo.value.trim() || cliente.value.trim() || desc.value.trim() || [...lineas.children].some(b => b._leer().producto);
+  function guardarBorrador() {
+    clearTimeout(reloj);
+    if (!conDatos()) return;
     try {
-      const o = await api('POST', '/api/ordenes', cuerpo);
-      aviso(`Orden ${o.codigo} registrada`);
-      location.hash = `#/orden/${o.id}`;
-    } catch (e) { err.textContent = e.message; } finally { boton.disabled = false; }
-  } },
-    h('div', { class: 'stack' }, ...secciones),
+      localStorage.setItem(claveBorrador, JSON.stringify({ guardado: new Date().toISOString(), paso,
+        codigo: codigo.value, cliente: cliente.value, desc: desc.value, fecha: fecha.value, tipo: tipo.value, diseno: reqDiseno.checked,
+        prioridad: prioridad.value, lineas: [...lineas.children].map(b => b._borrador()),
+        materiales: [...materiales.children].map(f => [...f.querySelectorAll('input')].map(i => i.value)) }));
+    } catch { /* sin espacio o almacenamiento bloqueado: el formulario sigue funcionando */ }
+  }
+  function cargarBorrador(b) {
+    codigo.value = b.codigo || ''; cliente.value = b.cliente || ''; desc.value = b.desc || ''; fecha.value = b.fecha || '';
+    tipo.value = tipos.some(t => String(t.id) === b.tipo) ? b.tipo : ''; pintarRuta();
+    reqDiseno.checked = b.diseno !== false; prioridad.value = b.prioridad === 'urgente' ? 'urgente' : 'normal';
+    lineas.replaceChildren(); (b.lineas?.length ? b.lineas : [null]).forEach(l => nuevaLinea(l));
+    materiales.replaceChildren(); (b.materiales || []).forEach(([d, c]) => nuevoMaterial(d, c, false));
+    actualizar();
+  }
+  let previo = null;
+  try { previo = JSON.parse(localStorage.getItem(claveBorrador) || 'null'); } catch { previo = null; }
+  nuevaLinea();
+  const avisoBorrador = previo ? h('div', { class: 'card borrador fila entre', role: 'region', 'aria-label': 'Orden sin terminar' },
+    h('p', {}, h('b', { text: 'Tienes una orden sin terminar' }),
+      h('span', { class: 'muted', text: ` · ${previo.codigo ? previo.codigo.toUpperCase() + ' · ' : ''}guardada el ${fmtHora(previo.guardado)}` })),
+    h('div', { class: 'fila' },
+      h('button', { type: 'button', class: 'quiet', onclick: () => { localStorage.removeItem(claveBorrador); avisoBorrador.remove(); codigo.focus(); } }, 'Descartar'),
+      h('button', { type: 'button', class: 'primario', onclick: () => {
+        avisoBorrador.remove(); cargarBorrador(previo);
+        const destino = Math.min(Math.max(Number(previo.paso) || 0, 0), 4);
+        paso = -1; mostrar(0, false); irA(destino);
+        if (paso === 0) secciones[0].querySelector('h2').focus();
+      } }, 'Continuar'))) : null;
+  // Escribir sin elegir deja atrás el borrador anterior.
+  if (avisoBorrador) setTimeout(() => form.addEventListener('input', () => avisoBorrador.remove(), { once: true }));
+
+  // Errores del servidor: se vuelve al paso del campo que falla.
+  const PASO_DE_CAMPO = { codigo: 0, cliente: 0, descripcion: 0, lineas: 1, tipo_trabajo_id: 2, requiere_diseno: 2, fecha_compromiso: 2, prioridad: 2, materiales: 3 };
+  const CAMPO_DE = { codigo, cliente, descripcion: desc, tipo_trabajo_id: tipo, fecha_compromiso: fecha, prioridad };
+
+  const form = h('form', { class: 'form-pasos progresivo', novalidate: true, oninput: actualizar, onchange: actualizar,
+    onkeydown: (ev) => {
+      // Enter en un campo de una línea avanza al paso siguiente en vez de enviar el formulario.
+      if (ev.key !== 'Enter' || ev.isComposing || ev.target.tagName !== 'INPUT' || ['checkbox', 'button', 'submit'].includes(ev.target.type)) return;
+      ev.preventDefault();
+      if (paso < 4) irA(paso + 1);
+    },
+    onsubmit: async (ev) => {
+      ev.preventDefault();
+      if (paso < 4) { irA(paso + 1); return; }
+      for (let i = 0; i < 4; i++) { const falta = revisar[i](); if (falta) { mostrar(i); marcarError(errores[i], falta[0], falta[1]); return; } }
+      const cuerpo = {
+        codigo: codigo.value.trim().toUpperCase(), cliente: cliente.value.trim() || null, descripcion: desc.value.trim(),
+        fecha_compromiso: fecha.value || null, tipo_trabajo_id: tipo.value ? Number(tipo.value) : null,
+        requiere_diseno: reqDiseno.checked, lineas: [...lineas.children].map(b => b._leer()), prioridad: prioridad.value,
+        materiales: [...materiales.children].map(f => [...f.querySelectorAll('input')].map(i => i.value.trim()))
+          .filter(([d]) => d).map(([descripcion, cantidad]) => ({ descripcion, cantidad: cantidad || null })),
+      };
+      boton.disabled = true;
+      try {
+        const o = await api('POST', '/api/ordenes', cuerpo);
+        localStorage.removeItem(claveBorrador);
+        aviso(`Orden ${o.codigo} registrada`);
+        location.hash = `#/orden/${o.id}`;
+      } catch (e) {
+        if (e.status === 409) { mostrar(0); marcarError(errores[0], `${e.message} Usa otro código.`, codigo); return; }
+        const primero = (e.campos || []).map(c => String(c.campo || '').split('.')).find(([raiz]) => raiz in PASO_DE_CAMPO);
+        if (primero) {
+          const [raiz, idx, sub] = primero; const n = PASO_DE_CAMPO[raiz];
+          let el = CAMPO_DE[raiz];
+          if (raiz === 'lineas') el = lineas.children[Number(idx)]?._campos()[sub === 'cantidad' ? 1 : 0];
+          if (raiz === 'materiales') el = materiales.children[Number(idx)]?.querySelector('input');
+          mostrar(n); marcarError(errores[n], e.message, el); return;
+        }
+        marcarError(errores[4], e.message);
+      } finally { boton.disabled = false; }
+    } },
+    h('div', { class: 'stack' }, avisoBorrador, progreso, ...secciones, acciones, anuncio),
     h('aside', { class: 'card resumen', 'aria-label': 'Resumen de la orden' },
       h('h2', { text: 'Resumen' }),
-      h('nav', { class: 'pasos-nav', 'aria-label': 'Secciones del formulario' }, pasos),
+      h('nav', { class: 'pasos-nav', 'aria-label': 'Pasos del formulario' }, pasosNav),
       h('div', { class: 'resumen-datos' },
-        dato('Código', r.codigo), dato('Cliente', r.cliente), dato('Compromiso', r.fecha), dato('Prioridad', r.prioridad),
-        dato('Unidades', r.unidades), dato('Productos', r.productos), dato('Ruta', r.ruta), dato('Diseño', r.diseno), dato('Materiales', r.materiales)),
-      err, boton));
+        [['Código', r.codigo], ['Cliente', r.cliente], ['Compromiso', r.fecha], ['Prioridad', r.prioridad],
+        ['Unidades', r.unidades], ['Productos', r.productos], ['Ruta', r.ruta], ['Diseño', r.diseno], ['Materiales', r.materiales]]
+        .map(([etiqueta, valor]) => h('div', { class: 'resumen-dato' }, h('span', { class: 'muted', text: etiqueta }), valor)))));
+  mostrar(0, false);
   actualizar();
   return h('section', {},
     h('div', { class: 'encabezado' }, h('div', {}, h('h1', { text: 'Nueva orden de trabajo' }),
-      h('p', { class: 'sub', text: 'Completa las cuatro secciones; el resumen se actualiza mientras escribes.' })),
+      h('p', { class: 'sub', text: 'Cinco pasos cortos; lo que escribes queda guardado en este equipo hasta registrar la orden.' })),
       h('button', { type: 'button', class: 'secundario', onclick: dialogoImportar }, ic('subir'), 'Importar planilla')),
     form);
 }
@@ -2053,7 +2337,9 @@ async function vistaOrden(id) {
       h('span', { class: 'paso' }, e.estado === 'completada' ? ic('check') : e.estado === 'pausada' ? ic('pausa') : String(i + 1)),
       h('div', { class: 'stack' },
         h('div', { class: 'fila entre' }, h('div', {}, h('b', { text: e.actividad }), h('div', { class: 'muted', text: e.area + (selector ? '' : ' · ' + (e.responsable || 'Sin responsable')) }), i ? etiquetaForma(e) : null), chip(e.estado, ESTADOS_ETAPA[e.estado])),
-        e.estado === 'pausada' && e.motivo_pausa ? h('div', { class: 'aviso' }, h('b', { text: 'Detenida: ' }), textoDetencion(e.categoria_pausa, e.motivo_pausa)) : null,
+        e.estado === 'pausada' && e.motivo_pausa ? h('div', { class: 'aviso' + (e.incidencia?.resuelta_en ? ' resuelta' : '') }, h('div', { class: 'stack-mini' },
+          h('span', {}, h('b', { text: 'Detenida: ' }), textoDetencion(e.categoria_pausa, e.motivo_pausa)),
+          lineaResolucion(e.incidencia), botonResolver(e.incidencia, o.codigo))) : null,
         e.estado === 'pendiente' && e.materiales_faltantes.length ? h('div', { class: 'aviso info', text: 'Faltan materiales: ' + e.materiales_faltantes.join(', ') }) : null,
         avance(e, o.cantidad_total),
         selector ? h('div', { class: 'fila mini' }, selector,
@@ -2162,6 +2448,18 @@ async function vistaOrden(id) {
       h('time', { datetime: n.creada_en, text: fmtHora(n.creada_en) }), h('b', { text: n.autor }), ` · ${ROLES[n.rol_autor]}`,
       h('div', { class: 'nota', text: n.texto })))) : h('p', { class: 'muted', text: 'Sin notas. Úsalas para avisos entre áreas en vez de mensajes sueltos.' }));
 
+  // --- incidencias: lo que reportó el operario y cómo se resolvió (como las notas, del más reciente al más antiguo)
+  const productosOrden = o.lineas.map(l => `${l.cantidad} × ${l.producto}`).join(', ');
+  const incidencias = h('div', { class: 'card stack b-incidencias' }, h('h2', { text: `Incidencias (${o.incidencias.length})` }),
+    h('p', { class: 'muted', text: 'Cada problema que reportó un operario y cómo se resolvió. Coordinación las resuelve aquí o desde el aviso de WhatsApp.' }),
+    o.incidencias.length ? h('ol', { class: 'linea-tiempo lista-incidencias' }, o.incidencias.map(i => h('li', { class: i.resuelta_en ? 'resuelta' : 'abierta' },
+      h('time', { datetime: i.abierta_en, text: fmtHora(i.abierta_en) }),
+      h('div', { class: 'fila entre' }, h('b', { text: `${i.actividad} · ${i.area}` }), chip(i.resuelta_en ? 'completada' : 'pausada', i.resuelta_en ? 'Resuelta' : 'Abierta')),
+      h('div', { class: 'muted', text: `Reportó ${i.reporto} · ${productosOrden}` }),
+      h('div', { class: 'nota', text: textoDetencion(i.categoria, i.motivo) }),
+      lineaResolucion(i), botonResolver(i, o.codigo))))
+      : h('p', { class: 'muted', text: 'Sin incidencias: ninguna etapa de esta orden se ha detenido.' }));
+
   // --- historial
   const tiempos = lineaTiempoEtapas(o);
   const historial = h('div', { class: 'card b-historial' }, h('h2', { text: 'Historial de avance' }),
@@ -2238,6 +2536,7 @@ async function vistaOrden(id) {
         bloqueDiseno),
       materiales: h('div', { class: 'cols' }, bloqueMateriales || h('div', { class: 'card vacio', text: 'Sin materiales registrados.' }), bloqueProductos),
       notas,
+      incidencias,
       historial: h('div', { class: 'stack' }, tiempos, historial, produccion, auditoria),
     }));
 }
@@ -2293,6 +2592,8 @@ function pestanas(o, faltantes, paneles) {
     ['trabajo', 'Ruta y diseño', 'ruta', null],
     ['materiales', 'Materiales y productos', 'caja', faltantes ? { n: faltantes, tono: 'pausa' } : null],
     ['notas', 'Notas', 'nota', o.notas.length ? { n: o.notas.length } : null],
+    ['incidencias', 'Incidencias', 'alerta', (() => { const abiertas = o.incidencias.filter(i => !i.resuelta_en).length;
+      return abiertas ? { n: abiertas, tono: 'pausa' } : o.incidencias.length ? { n: o.incidencias.length } : null; })()],
     ['historial', 'Historial', 'reloj', null],
   ];
   const cont = h('div', { class: 'panel-pestanas' });
@@ -2572,15 +2873,18 @@ function vistaPrivacidad() {
     bloque('Qué datos guardamos',
       lista(h('span', {}, h('b', { text: 'De tu cuenta: ' }), 'usuario, nombre, perfil y área. La contraseña se guarda solo como un resumen irreversible (Argon2id): nadie puede leerla.'),
         h('span', {}, h('b', { text: 'Del acceso: ' }), 'fecha, dirección IP y resultado de cada ingreso, para detectar intentos de acceso indebido.'),
-        h('span', {}, h('b', { text: 'De tu trabajo: ' }), 'quién inició, detuvo o terminó cada etapa, la producción y merma registradas, las notas y los diseños revisados.'),
+        h('span', {}, h('b', { text: 'De tu trabajo: ' }), 'quién inició, detuvo o terminó cada etapa, la producción y merma registradas, las notas, los diseños revisados y las incidencias que resolviste, con tu comentario.'),
+        h('span', {}, h('b', { text: 'Si activas los avisos por WhatsApp: ' }), 'tu número de teléfono, la fecha en que aceptaste y los avisos que se te enviaron. Es voluntario: sin tu aceptación no se guarda el número.'),
         h('span', {}, h('b', { text: 'De los clientes: ' }), 'solo el nombre de la entidad que encarga el trabajo. No se guardan RUT, teléfonos, direcciones ni montos.'))),
     bloque('Para qué los usamos',
-      h('p', { text: 'Para organizar la producción, saber en qué etapa está cada trabajo y quién lo tiene, y proteger el acceso. El historial sirve para resolver problemas del flujo de trabajo; no se usa para vigilar a las personas ni para calcular remuneraciones.' })),
+      h('p', { text: 'Para organizar la producción, saber en qué etapa está cada trabajo y quién lo tiene, y proteger el acceso. El historial sirve para resolver problemas del flujo de trabajo; no se usa para vigilar a las personas ni para calcular remuneraciones.' }),
+      h('p', { text: 'Tu número de WhatsApp se usa solo para avisarte de incidencias, diseños por revisar, órdenes atrasadas u órdenes listas, según tu perfil, y para recibir tu respuesta cuando marcas una incidencia como resuelta.' })),
     bloque('Cuánto tiempo',
       lista('Las sesiones vencen a las 10 horas y se eliminan.',
         'Los registros de ingreso se eliminan a los 30 días.',
         'El historial de cada orden se conserva mientras exista la orden, porque es la evidencia de cómo se fabricó.',
-        'Las cuentas de quien deja la empresa se desactivan: no pueden ingresar y su historial se conserva.')),
+        'Las cuentas de quien deja la empresa se desactivan: no pueden ingresar y su historial se conserva.',
+        'Los avisos enviados por WhatsApp se eliminan a los 90 días. Si dejas de recibirlos (campana → «Dejar de recibir»), tu número se borra de inmediato.')),
     bloque('Tus derechos',
       h('p', { text: 'Puedes pedir a administración:' }),
       lista(h('span', {}, h('b', { text: 'Acceso y portabilidad: ' }), 'una copia de todos tus datos en un archivo (Administración → "Sus datos").'),
@@ -2590,7 +2894,8 @@ function vistaPrivacidad() {
     bloque('Dónde se guardan',
       lista('Los datos se alojan en Amazon Web Services (AWS), en la región us-east-1 (Virginia del Norte, Estados Unidos): es una transferencia internacional de datos.',
         'AWS actúa como encargado del tratamiento: guarda y procesa los datos por cuenta del taller, según su acuerdo de tratamiento de datos.',
-        'La base de datos, el disco del servidor y los respaldos están cifrados (AES-256).')),
+        'La base de datos, el disco del servidor y los respaldos están cifrados (AES-256).',
+        'Los avisos por WhatsApp los envía Meta Platforms (WhatsApp Business), que también actúa como encargado y procesa el número y el texto del aviso fuera de Chile. Solo se le envía lo necesario: el número y el texto del aviso.')),
     bloque('Cómo se protegen',
       lista('Cada persona tiene su propia cuenta y solo ve y hace lo que su perfil permite.',
         'Los permisos se verifican en el servidor y otra vez en la base de datos.',

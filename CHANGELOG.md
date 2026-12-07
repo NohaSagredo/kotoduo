@@ -3,6 +3,36 @@
 El proyecto usa versiones semánticas `MAYOR.MENOR.PARCHE`:
 **MAYOR** cuando un cambio obliga a modificar datos o procedimientos existentes, **MENOR** cuando se agregan funciones compatibles y **PARCHE** para correcciones. La versión instalada se ve en `/api/salud` y en *Mi cuenta*.
 
+## 1.8.0 · 2026-12-07
+
+### Nuevo
+- **Incidencias que se resuelven con un comentario** (migración 012).
+  - Cada «Reportar problema» abre una incidencia. Coordinación y administración la marcan **resuelta** con un comentario obligatorio de cómo se resolvió; la etapa sigue detenida hasta que el operario la reanude (reanudar también la cierra).
+  - Se ven en la pestaña **Incidencias** del detalle de la orden (como las notas: lo que reportó el operario, quién y cuándo, y cómo se resolvió) y en la tarjeta de **Mi trabajo** («Resuelta por …» con el comentario).
+  - La campana deja de avisar una incidencia ya resuelta y tiene su botón «Marcar resuelta».
+- **Avisos por WhatsApp** (Meta Cloud API, ADR 0002).
+  - Eventos: incidencia (con botón «Marcar resuelta»), diseño por revisar, orden atrasada y orden lista. Cada uno llega a quien tiene la capacidad correspondiente.
+  - El aviso de incidencia dice quién la reportó, el producto, la etapa, la hora y el motivo. Al presionar «Marcar resuelta», WhatsApp pide el comentario y la respuesta resuelve la incidencia.
+  - Cada persona registra su número y acepta recibirlos desde la campana; puede dejar de recibirlos y su número se borra.
+  - La base encola los avisos en la misma transacción del evento; un despachador los envía con reintentos (1, 5, 15 y 60 min). El webhook solo acepta envíos firmados por Meta.
+  - Sin datos de Meta, la app usa el **simulador** (`#/whatsapp-simulador`, administración): muestra los avisos como llegarían y permite responder.
+- **Nueva orden en cinco pasos** (Trabajo, Productos, Proceso y plazo, Materiales, Revisar): un paso por pantalla, cada paso se valida al avanzar, Enter avanza, «Atrás» conserva lo escrito y el paso **Revisar** muestra todo antes de registrar. Lo escrito queda como **borrador** en el equipo hasta registrar o cerrar sesión.
+
+### Cambiado
+- El aviso de privacidad informa el teléfono voluntario, a Meta como encargado y la conservación de 90 días de los avisos. La exportación de datos personales incluye el teléfono, los avisos enviados y las incidencias resueltas.
+- Capacidad nueva `resolver_incidencias` (coordinación y administración).
+
+### Corregido (antes de publicar)
+- El despachador y el webhook consultaban la base dentro del bucle de eventos: si el pool estaba ocupado, la API entera dejaba de responder hasta 30 s. Ahora esas consultas corren en un hilo.
+- En Safari, el primer clic en «Siguiente» después de escribir en un campo no avanzaba: el botón se redibujaba entre que se presionaba y se soltaba. Ahora solo cambia cuando cambia su texto.
+- Al presionar «Siguiente» dos veces seguidas, el paso se salía 10 px de la pantalla mientras deslizaba.
+- Los SVG de la marca recibían la política de seguridad de la página, que bloqueaba su propio `<style>`: en Safari el logo podía verse sin sus degradados. Ahora llevan una política propia (sus estilos internos, nada más).
+
+### Pruebas
+- **CP-WSP-01** a **CP-WSP-09**: aviso con quién, producto y hora; consentimiento; firma del webhook; botón → comentario → resuelta; cancelar, pendiente vencido y otro número; vistas; reintentos; demás eventos una sola vez; permisos y reanudación.
+- **CP-E2E-31** (formulario paso a paso con borrador) y **CP-E2E-32** (incidencia por WhatsApp en el simulador). CP-ACC-01 revisa también el simulador.
+- La E2E cierra las pestañas de cada caso al terminar: WebKit baja de más de 40 minutos a unos 5 en local. WebKit de Playwright en Linux a veces pierde la pestaña del caso siguiente (también con la 1.7.0); solo ante ese error el caso se repite, hasta dos veces, y la evidencia anota los intentos.
+
 ## 1.7.0 · 2026-12-06
 
 Versión de arquitectura: el comportamiento para las personas es el mismo, pero cada regla vive en un solo lugar.

@@ -1,9 +1,12 @@
 """Punto de entrada de la API y del frontend de Kotoduo."""
 
+import asyncio
+import contextlib
 from contextlib import asynccontextmanager
 import logging
 from pathlib import Path
 import re
+import secrets
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -13,10 +16,11 @@ from starlette.middleware.gzip import GZipMiddleware
 import psycopg
 from psycopg import errors
 
-from . import VERSION
+from . import VERSION, despachador
 from .config import Config
 from .db import crear_pool
-from .routers import admin, auth, avisos, importacion, indicadores, operacion, ordenes
+from .routers import admin, auth, avisos, importacion, indicadores, operacion, ordenes, whatsapp
+from .whatsapp import crear_proveedor
 
 log = logging.getLogger("kotoduo")
 ESTATICOS = Path(__file__).parent / "static"
@@ -28,6 +32,10 @@ CSP = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; "
        "style-src 'self' 'sha256-yhlpZVZMy2vXExwTGihUWVSrOxyhMuvj+Ygg7pyBWek='; img-src 'self' data:; "
        "connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; "
        "form-action 'self'; object-src 'none'")
+# Los SVG de la marca traen su propio <style> (degradados del logo). Con la política de la app, WebKit los
+# dibujaba sin estilo y lo anotaba como error en la página: un SVG lleva una política propia, que permite
+# sus estilos internos y nada más (ni scripts ni recursos externos).
+CSP_SVG = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'"
 
 
 class LimiteCuerpo:
@@ -97,21 +105,33 @@ def crear_app(config: Config | None = None) -> FastAPI:
     @asynccontextmanager
     async def ciclo(app: FastAPI):
         app.state.pool = crear_pool(config.database_url)
+        tarea = None
+        if config.despachador and app.state.whatsapp.nombre != "apagado":
+            tarea = asyncio.create_task(despachador.ciclo(app.state.pool, app.state.whatsapp))
         try:
             yield
         finally:
+            if tarea:
+                tarea.cancel()
+                with contextlib.suppress(asyncio.CancelledError):
+                    await tarea
             app.state.pool.close()
 
     app = FastAPI(title="Kotoduo", version=VERSION, lifespan=ciclo,
                   docs_url="/api/docs", redoc_url=None, openapi_url="/api/openapi.json")
     app.state.config = config
+    app.state.whatsapp = crear_proveedor(config)
+    # En modo simulado no hay App Secret de Meta: el simulador firma con uno propio de este proceso.
+    app.state.secreto_whatsapp = config.whatsapp_app_secret or (
+        secrets.token_hex(32) if config.whatsapp_proveedor == "simulado" else None)
 
     @app.middleware("http")
     async def cabeceras_seguridad(request: Request, call_next):
         respuesta = await call_next(request)
         h = respuesta.headers
         if not request.url.path.startswith("/api/docs"):
-            h.setdefault("Content-Security-Policy", CSP)  # un archivo de diseño trae su propia política
+            h.setdefault("Content-Security-Policy",  # un archivo de diseño trae su propia política
+                         CSP_SVG if request.url.path.endswith(".svg") else CSP)
         h["X-Content-Type-Options"] = "nosniff"
         h["X-Frame-Options"] = "DENY"
         h["Referrer-Policy"] = "no-referrer"
@@ -174,6 +194,7 @@ def crear_app(config: Config | None = None) -> FastAPI:
     app.include_router(admin.router)
     app.include_router(indicadores.router)
     app.include_router(avisos.router)
+    app.include_router(whatsapp.router)
 
     @app.get("/api/salud", tags=["operación"])
     def salud(request: Request) -> dict:

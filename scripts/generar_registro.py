@@ -27,6 +27,7 @@ GRUPOS = {
     "CP-MEJ": "Versión 1.2: imágenes, hoja con QR, rutas en paralelo, rutas modelo, importación, avisos, acceso y app instalable",
     "CP-ACC": "Accesibilidad WCAG 2.2 AA (sin navegador; con navegador en la E2E)",
     "CP-ETA": "Acciones de etapa: lo que se ofrece es lo que la base acepta",
+    "CP-WSP": "Incidencias y avisos por WhatsApp",
 }
 
 
@@ -101,14 +102,18 @@ def main() -> None:
 
     otros = sorted((RAIZ / "evidencia").glob("e2e-*.json"))
     if otros:
-        out += ["", "### Otros navegadores", "", "Mismos pasos, cada uno con la base de demostración recién creada.", "",
-                "| Navegador | Fecha | Pasos aprobados | Errores de JavaScript | Pasos fallidos |", "|---|---|---:|---:|---|"]
+        out += ["", "### Otros navegadores", "", "Mismos pasos, cada uno con la base de demostración recién creada. "
+                "WebKit de Playwright en Linux a veces pierde la pestaña de un caso al cerrarse las del anterior, "
+                "o la deja sin responder; solo entonces el caso se repite (hasta dos veces) y aquí se indica.", "",
+                "| Navegador | Fecha | Pasos aprobados | Errores de JavaScript | Pasos fallidos | Repetidos (pestaña perdida) |",
+                "|---|---|---:|---:|---|---|"]
         for ruta in otros:
             e = json.loads(ruta.read_text(encoding="utf-8"))
             ok = sum(x["resultado"] == "APROBADA" for x in e["pasos"])
             fallidos = ", ".join(x["id"] for x in e["pasos"] if x["resultado"] != "APROBADA") or "—"
+            repetidos = ", ".join(f"{x['id']} ({x['intentos']} intentos)" for x in e["pasos"] if x.get("intentos", 1) > 1) or "—"
             out.append(f"| {celda(e['navegador'])} | {e['ejecutado_en']} | {ok}/{len(e['pasos'])} | "
-                       f"{len(e['errores_javascript'])} | {fallidos} |")
+                       f"{len(e['errores_javascript'])} | {fallidos} | {repetidos} |")
 
     DESTINO.write_text("\n".join(out) + "\n", encoding="utf-8")
     print(f"{DESTINO.relative_to(RAIZ)}: {len(casos)} ejecuciones ({conteo.get('APROBADA', 0)} aprobadas)")

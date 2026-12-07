@@ -32,7 +32,7 @@ Este plan asegura que el sistema siga funcionando, seguro y útil para el taller
 | **Correctivo** | Corregir fallas de funcionamiento | Reporte de un usuario, prueba fallida, error en registros | AUD-09: una acción quedaba sin terminar si dos animaciones se cruzaban; se corrigió con una prueba E2E que lo cubre. |
 | **Preventivo** | Evitar fallas antes de que ocurran | Calendario (sección 4) | Respaldo diario y verificación semanal de la restauración; revisión de cuentas inactivas. |
 | **Adaptativo** | Ajustar el sistema a cambios del entorno: leyes, dependencias, infraestructura | Nueva versión de una dependencia, cambio legal, cambio de servidor | AUD-07: actualización de FastAPI/Starlette por 7 vulnerabilidades publicadas; aviso de privacidad y exportación de datos por la Ley 21.719. |
-| **Perfectivo** | Mejorar o agregar funciones según el uso | Solicitudes de coordinación, indicadores de uso | Vista de indicadores (v1.1.0); hoja con QR, rutas en paralelo, rutas modelo, importación, avisos, app instalable y HTTPS (v1.2.0); accesibilidad WCAG 2.2 AA (v1.3.0); próximas mejoras en la sección 9. |
+| **Perfectivo** | Mejorar o agregar funciones según el uso | Solicitudes de coordinación, indicadores de uso | Vista de indicadores (v1.1.0); hoja con QR, rutas en paralelo, rutas modelo, importación, avisos, app instalable y HTTPS (v1.2.0); accesibilidad WCAG 2.2 AA (v1.3.0); incidencias y avisos por WhatsApp, y nueva orden paso a paso (v1.8.0); próximas mejoras en la sección 9. |
 
 ## 4. Calendario de tareas
 
@@ -87,7 +87,7 @@ Este plan asegura que el sistema siga funcionando, seguro y útil para el taller
 
 **Publicar una versión** (la instalación en AWS es automática, `docs/DESPLIEGUE_AWS.md`):
 1. Coordinación valida la versión candidata con los datos de demostración.
-2. El responsable técnico anota el cambio en `CHANGELOG.md` y la publica con una etiqueta: `git tag -a v1.5.0` y `git push origin v1.5.0`.
+2. El responsable técnico anota el cambio en `CHANGELOG.md` y la publica con una etiqueta: `git tag -a v1.8.0` y `git push origin v1.8.0`.
 3. Esa noche, a las 22:00 (fuera del horario del taller), el servidor la instala **solo si la integración continua está en verde**: antes sube un respaldo a S3 y aplica únicamente las migraciones pendientes.
 4. Si la versión nueva no responde, vuelve sola a la anterior y lo deja en `/var/log/kotoduo-actualizacion.log`.
 5. Al día siguiente, `/api/salud` muestra la versión nueva y coordinación abre el tablero y una orden.

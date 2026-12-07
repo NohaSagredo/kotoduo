@@ -44,8 +44,9 @@ jobs:
     runs-on: ubuntu-24.04  # Playwright 1.52 aún no soporta 26.04
     # WebKit en los equipos de GitHub tarda 30 minutos o más (Chromium y Firefox, 5 a 8): con un límite corto
     # se cancelaba sin que fallara ninguna prueba, y sin CI en verde el servidor no instala la versión.
-    # Desde la 1.6 cada ingreso espera la animación de «Iniciar sesión» (~2 s), por eso 55.
-    timeout-minutes: ${{ matrix.navegador == 'webkit' && 55 || 20 }}
+    # Desde la 1.6 cada ingreso espera la animación de «Iniciar sesión» (~2 s); la 1.8 suma dos casos (~3 min)
+    # y una corrida aprobable llegó a los 55 min: por eso 80.
+    timeout-minutes: ${{ matrix.navegador == 'webkit' && 80 || 20 }}
     strategy:
       fail-fast: false
       matrix:
