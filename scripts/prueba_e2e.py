@@ -41,9 +41,10 @@ VISTAS_ACC = {
 }
 
 
-# WebKit de Playwright en Linux a veces pierde la pestaña de un caso al cerrarse las del caso anterior
-# (pasa igual con la 1.7.0; no ocurre en Chromium ni en Firefox). Ese error, y solo ese, repite el caso
-# —hasta dos veces— y la evidencia anota cuántos intentos tomó.
+# WebKit de Playwright en Linux a veces pierde la pestaña de un caso al cerrarse las del caso anterior, o
+# la deja sin responder (pasa igual con la 1.7.0; no ocurre en Chromium ni en Firefox). Solo en ese caso
+# —el error de pestaña perdida, o una pestaña que ni siquiera deja tomar una captura— se repite el caso,
+# hasta dos veces, y la evidencia anota cuántos intentos tomó.
 PESTANA_PERDIDA = "Target page, context or browser has been closed"
 
 
@@ -67,17 +68,18 @@ def paso(id_, descripcion, esperado, fn):
             resultado = "APROBADA"
         except Exception as e:  # noqa: BLE001
             obtenido, resultado = (str(e) or repr(e)).splitlines()[0], "FALLIDA"
+            perdida = PESTANA_PERDIDA in obtenido
             # Captura de la última pantalla abierta, para diagnosticar sin repetir la prueba.
-            if paginas:
+            if paginas and not perdida:
                 FALLAS.mkdir(parents=True, exist_ok=True)
                 try:
-                    paginas[-1].screenshot(path=FALLAS / f"{NAVEGADOR}-{id_}.png", full_page=True)
-                except Exception:  # noqa: BLE001
-                    pass
+                    paginas[-1].screenshot(path=FALLAS / f"{NAVEGADOR}-{id_}.png", full_page=True, timeout=15_000)
+                except Exception:  # noqa: BLE001  (la pestaña no responde)
+                    perdida = True
         cerrar_pestanas()
-        if resultado == "APROBADA" or PESTANA_PERDIDA not in obtenido or intento == 3:
+        if resultado == "APROBADA" or not perdida or intento == 3:
             break
-        print(f"   ↻ {id_}: el navegador perdió la pestaña; se repite el caso")
+        print(f"   ↻ {id_}: el navegador perdió la pestaña o no responde; se repite el caso")
     pasos.append({"id": id_, "descripcion": descripcion, "esperado": esperado, "obtenido": obtenido,
                   "resultado": resultado, "duracion_s": round(time.perf_counter() - t, 2), "intentos": intento})
     print("✔" if resultado == "APROBADA" else "✘", id_, descripcion, "→", obtenido + (f" ({intento} intentos)" if intento > 1 else ""))
