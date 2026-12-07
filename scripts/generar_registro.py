@@ -103,7 +103,7 @@ def main() -> None:
     otros = sorted((RAIZ / "evidencia").glob("e2e-*.json"))
     if otros:
         out += ["", "### Otros navegadores", "", "Mismos pasos, cada uno con la base de demostración recién creada. "
-                "WebKit de Playwright en Linux a veces pierde la pestaña de un caso al cerrarse las del anterior; "
+                "WebKit de Playwright en Linux a veces pierde la pestaña de un caso al cerrarse las del anterior, "
                 "o la deja sin responder; solo entonces el caso se repite (hasta dos veces) y aquí se indica.", "",
                 "| Navegador | Fecha | Pasos aprobados | Errores de JavaScript | Pasos fallidos | Repetidos (pestaña perdida) |",
                 "|---|---|---:|---:|---|---|"]
