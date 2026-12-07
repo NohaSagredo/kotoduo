@@ -9,7 +9,7 @@ anyio==4.16.0
     #   fastapi
     #   starlette
     #   watchfiles
-argon2-cffi==23.1.0
+argon2-cffi==25.1.0
     # via kotoduo
 argon2-cffi-bindings==26.2.0
     # via argon2-cffi
@@ -25,25 +25,25 @@ h11==0.16.0
     # via uvicorn
 httptools==0.9.0
     # via uvicorn
-idna==3.20
+idna==3.21
     # via anyio
 opentelemetry-api==1.45.3
     # via fastapi
 pillow==13.0.0
     # via kotoduo
-psycopg==3.2.9
+psycopg==3.3.9
     # via kotoduo
-psycopg-binary==3.2.9 ; implementation_name != 'pypy'
+psycopg-binary==3.3.9 ; implementation_name != 'pypy'
     # via psycopg
 psycopg-pool==3.3.3
     # via psycopg
 pycparser==3.12 ; implementation_name != 'PyPy'
     # via cffi
-pydantic==2.11.4
+pydantic==2.14.4
     # via
     #   fastapi
     #   kotoduo
-pydantic-core==2.33.2
+pydantic-core==2.50.5
     # via pydantic
 python-dotenv==1.2.4
     # via uvicorn
@@ -70,7 +70,7 @@ typing-inspection==0.4.5
     #   pydantic
 tzdata==2026.6 ; sys_platform == 'win32'
     # via psycopg
-uvicorn==0.34.2
+uvicorn==0.55.0
     # via kotoduo
 uvloop==0.23.0 ; platform_python_implementation != 'PyPy' and sys_platform != 'cygwin' and sys_platform != 'win32'
     # via uvicorn
